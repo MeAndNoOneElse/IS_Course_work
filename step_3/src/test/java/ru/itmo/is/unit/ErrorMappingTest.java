@@ -3,8 +3,10 @@ package ru.itmo.is.unit;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import ru.itmo.is.common.error.ApiException;
+import ru.itmo.is.common.error.DbConstraintTranslator;
 import ru.itmo.is.common.error.ErrorCode;
 import ru.itmo.is.common.error.FieldErrorItem;
+import ru.itmo.is.common.error.PlpgsqlExceptionTranslator;
 
 import java.util.List;
 
@@ -12,8 +14,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Covers PLAYBOOK §7.1, §7.3, §7.4 (C-06, M-10R), unit-набор M1 (§10.5, M-08).
+ *
+ * <p>Трансляторы вызываются напрямую (реализация M1); рефлексия осталась только в
+ * {@link PsqlErrors} — для создания реального {@code PSQLException} (драйвер runtimeOnly).
  */
 class ErrorMappingTest {
+
+    private final PlpgsqlExceptionTranslator plpgsqlTranslator = new PlpgsqlExceptionTranslator();
+    private final DbConstraintTranslator dbConstraintTranslator = new DbConstraintTranslator();
 
     // Covers §7.1 / REQ §3.2: полная таблица кодов и HTTP-статусов.
     @Test
@@ -51,60 +59,68 @@ class ErrorMappingTest {
     // Covers §7.3, строка 8 (C-06): «booked без подходящей брони» → BOOKING_CONFLICT, а не NOT_FOUND.
     @Test
     void bookedWithoutSuitableBookingIsBookingConflict() {
-        ErrorCode code = ErrorTranslatorSupport.translatePlpgsql(ErrorTranslatorSupport.psqlDataAccess(
-                "Инвентарь имеет статус booked, но подходящая бронь для клиента 7 не найдена"));
+        String message = "Инвентарь имеет статус booked, но подходящая бронь для клиента 7 не найдена";
 
-        assertThat(code).as("подстрока «не найдена» не должна давать NOT_FOUND")
+        ApiException error = plpgsqlTranslator.translate(PsqlErrors.plpgsql(message));
+
+        assertThat(error.code()).as("подстрока «не найдена» не должна давать NOT_FOUND")
                 .isEqualTo(ErrorCode.BOOKING_CONFLICT);
+        assertThat(error.detail()).as("§7.3: detail — сообщение БД как есть").isEqualTo(message);
     }
 
     // Covers §7.3 / M-10R: реальный PSQLException с префиксом "ERROR:" не мешает поиску.
     @Test
     void realPsqlExceptionWithErrorPrefixIsTranslated() {
-        ErrorCode code = ErrorTranslatorSupport.translatePlpgsql(ErrorTranslatorSupport.psqlDataAccess(
-                "ERROR: Аренда с ID 5 уже закрыта"));
+        String message = "ERROR: Аренда с ID 5 уже закрыта";
 
-        assertThat(code).isEqualTo(ErrorCode.RENT_ALREADY_CLOSED);
+        ApiException error = plpgsqlTranslator.translate(PsqlErrors.plpgsql(message));
+
+        assertThat(error.code()).isEqualTo(ErrorCode.RENT_ALREADY_CLOSED);
+        assertThat(error.detail()).isEqualTo(message);
     }
 
     // Covers §7.3: неизвестное сообщение → INTERNAL_ERROR.
     @Test
     void unknownMessageIsInternalError() {
-        assertThat(ErrorTranslatorSupport.translatePlpgsql(
-                ErrorTranslatorSupport.psqlDataAccess("какая-то новая ошибка БД")))
-                .isEqualTo(ErrorCode.INTERNAL_ERROR);
+        ApiException error = plpgsqlTranslator.translate(PsqlErrors.plpgsql("какая-то новая ошибка БД"));
+
+        assertThat(error.code()).isEqualTo(ErrorCode.INTERNAL_ERROR);
+        assertThat(error.detail()).isEqualTo("какая-то новая ошибка БД");
     }
 
     // Covers §7.4: регистронезависимая уникальность email сотрудника.
     @Test
     void duplicateEmployeeEmailIsEmailTaken() {
-        ErrorCode code = ErrorTranslatorSupport.translateDbConstraint(
-                ErrorTranslatorSupport.psqlIntegrityViolation("23505",
-                        "ERROR: duplicate key value violates unique constraint \"ux_employee_email_lower\""));
+        String message = "ERROR: duplicate key value violates unique constraint \"ux_employee_email_lower\"";
 
-        assertThat(code).isEqualTo(ErrorCode.EMAIL_TAKEN);
+        ApiException error = dbConstraintTranslator
+                .translate(PsqlErrors.integrity("23505", message));
+
+        assertThat(error.code()).isEqualTo(ErrorCode.EMAIL_TAKEN);
+        assertThat(error.detail()).isNotBlank();
     }
 
     // Covers §7.4: уникальность email клиента.
     @Test
     void duplicateClientEmailIsEmailTaken() {
-        ErrorCode code = ErrorTranslatorSupport.translateDbConstraint(
-                ErrorTranslatorSupport.psqlIntegrityViolation("23505",
-                        "ERROR: duplicate key value violates unique constraint \"client_email_key\""));
+        String message = "ERROR: duplicate key value violates unique constraint \"client_email_key\"";
 
-        assertThat(code).isEqualTo(ErrorCode.EMAIL_TAKEN);
+        ApiException error = dbConstraintTranslator
+                .translate(PsqlErrors.integrity("23505", message));
+
+        assertThat(error.code()).isEqualTo(ErrorCode.EMAIL_TAKEN);
     }
 
     // Covers §7.4: прочие нарушения целостности → INTERNAL_ERROR (входные данные предпроверяются).
     @Test
     void otherIntegrityViolationsAreInternalErrors() {
-        assertThat(ErrorTranslatorSupport.translateDbConstraint(
-                ErrorTranslatorSupport.psqlIntegrityViolation("23503",
-                        "ERROR: insert or update on table \"rent\" violates foreign key constraint \"rent_spotid_fkey\"")))
+        assertThat(dbConstraintTranslator.translate(PsqlErrors.integrity("23503",
+                "ERROR: insert or update on table \"rent\" violates foreign key constraint \"rent_spotid_fkey\""))
+                .code())
                 .isEqualTo(ErrorCode.INTERNAL_ERROR);
-        assertThat(ErrorTranslatorSupport.translateDbConstraint(
-                ErrorTranslatorSupport.psqlIntegrityViolation("23502",
-                        "ERROR: null value in column \"price\" violates not-null constraint")))
+        assertThat(dbConstraintTranslator.translate(PsqlErrors.integrity("23502",
+                "ERROR: null value in column \"price\" violates not-null constraint"))
+                .code())
                 .isEqualTo(ErrorCode.INTERNAL_ERROR);
     }
 

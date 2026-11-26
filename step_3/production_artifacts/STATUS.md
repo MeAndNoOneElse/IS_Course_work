@@ -6,7 +6,7 @@
 Артефакты конвейера: `step_3/production_artifacts/`
 
 PROJECT_STATUS: IN_PROGRESS
-PIPELINE_PHASE: 4. Implementation loop — M1 COMPLETED; ожидается подтверждение на M2
+PIPELINE_PHASE: 4. Implementation loop — M2 COMPLETED; ожидается подтверждение на M3
 ARCH_AUDIT: APPROVED (cycle 3 targeted, user-approved). Лично проверены C-01R (inventory 1 = rented), C-10 (overlapsDates), C-11 (spring-boot-starter-test), springdoc 3.0.0, oauth2-jose.
 TEST_SCOPE: per-module (сначала shared infra + M1), чтобы сборка оставалась зелёной; тесты следующих модулей добавляются перед их реализацией.
 RETRY_COUNTER: 0
@@ -52,8 +52,8 @@ RETRY_COUNTER: 0
 | Модуль | FR | Статус | Приёмочный тест | Коммит |
 |---|---|---|---|---|
 | M1 Foundation | FR-SYS-1 + FR-AVL-2 (early, см. deviations); инфраструктура для всех FR | **COMPLETED** (58/58 tests, commit `49bfaf1`) | `gradlew test --tests "ru.itmo.is.m1.*" --tests "ru.itmo.is.unit.*"` | `49bfaf1 feat(m1): foundation, security, persistence, health` |
-| M2 Auth + Employees(create) | FR-AUTH-1…5, FR-EMP-1 | **NEXT (ожидает go)** | `gradlew test --tests "ru.itmo.is.m2.*"` | `feat(m2): auth and employee creation` |
-| M3 Catalog + Availability | FR-CAT-1/2/6, FR-AVL-1…3 | PENDING | `gradlew test --tests "ru.itmo.is.m3.*"` | `feat(m3): catalog and availability` |
+| M2 Auth + Employees(create) | FR-AUTH-1…5, FR-EMP-1 | **COMPLETED** (97/97 total; m2=38, m1=43, unit=16) | `gradlew test --tests "ru.itmo.is.m2.*"` | `feat(m2): auth and employee creation` |
+| M3 Catalog + Availability | FR-CAT-1/2/6, FR-AVL-1…3 | **NEXT (ожидает go)** | `gradlew test --tests "ru.itmo.is.m3.*"` | `feat(m3): catalog and availability` |
 | M4 Inventory | FR-INV-1…5 | PENDING | `gradlew test --tests "ru.itmo.is.m4.*"` | `feat(m4): inventory p0` |
 | M5 Bookings + компенсации №1,2 | FR-BKG-1…5 | PENDING | `gradlew test --tests "ru.itmo.is.m5.*"` | `feat(m5): bookings and state compensation` |
 | M6 Rents + Repairs | FR-RNT-1…5, FR-REP-1…4 | PENDING | `gradlew test --tests "ru.itmo.is.m6.*"` | `feat(m6): rents and repairs` |
@@ -74,6 +74,12 @@ RETRY_COUNTER: 0
 - 2026-11-26: замечание пользователя: engineer не должен писать/править тесты — это роль test-designer, запуск — tester. Правило зафиксировано выше; тестовые правки M1 будут переданы test-designer.
 - 2026-11-26: `tester` M1: REVIEW_STATUS=PASSED, TEST_STATUS=PASSED (58/58: m1 — 42, unit — 16; `compileJava`/`bootJar` OK; Java 17 artifact). Замечаний нет. M1 → COMPLETED.
 - 2026-11-26: выявлен риск репродуктивности: `db/01_migration.sql` (и `db/00_setup.sql`, `db/03_rollback.sql`, `db/99_reset.sql`, `db/README.md`, `docs/`, `step_3/README.md`) untracked — чистый checkout не сможет поднять Testcontainers. Запрошена финализирующая книга-коммит (без `step_2/dml.sql`).
+- 2026-11-26: финализирующий bookkeeping-коммит `68f0a64` (db/docs/README/STATUS). `Requirements.md`/`PLAYBOOK.md` пока untracked — добавить в финализацию M2. `step_2/dml.sql` не трогали.
+- 2026-11-26: пользователь подтвердил M2. Запущен `test-designer`: тесты M2 + владение/ревью тестовых правок M1 (убрать reflection-мост `ErrorTranslatorSupport`, если классы M1 уже есть; зафиксировать root URI `AbstractIntegrationTest`). Engineer на M2 тесты не пишет и не запускает.
+- 2026-11-26: `test-designer` READY: 36 тестов M2 (`m2.*`), reflection-мост удалён, добавлен `SeedBootstrapIT`; `compileTestJava` OK, регресс M1 43/43 и unit 16/16. M2-эндпоинтов пока нет (ожидаемый 404). Запущен `engineer` на M2 (только `src/main`, без тестов/прогонов/коммита).
+- 2026-11-26: `engineer` M2 IMPLEMENTED: AuthController/Service, EmployeeController/Service (только POST), DTO по openapi; `compileJava`/`bootJar` OK; тесты не запускались (процесс). Отклонение: `FilterRegistrationBean<JwtFilter>` disabled (защита от двойной регистрации фильтра). Коммит ожидает tester. Запущен `tester` на M2 + регрессию.
+- 2026-11-26: `tester` M2: REVIEW_STATUS=PASSED, TEST_STATUS=PASSED (97/97: m2 — 38, m1 — 43 c `SeedBootstrapIT`, unit — 16). M2 → COMPLETED. Запрошен bookkeeping-коммит (M2 main+tests, STATUS, Requirements/PLAYBOOK).
+- 2026-11-26: заметки tester для M3+: (1) `PaginationSupport` не валидирует `page/size` — `@Min/@Max` на контроллерах M4+; (2) enum из query (OI-11) проверить в M4; (3) `HttpMessageNotReadableException` → `field=body`; (4) `FilterRegistrationBean`-паттерн сохранять для новых `Filter`; (5) `principal.email()` = `null` — не использовать; (6) `Client.Email` уникален регистрозависимо — гонка регистраций (OQ-1); (7) `SeedBootstrapIT` — только последовательный запуск; (8) M2-тестов фактически 38.
 - 2026-11-26: заметки tester для M2+: (1) `PaginationSupport` не валидирует `page/size` — `@Min(0) @Max(100)` ставить на контроллерах; (2) `SecuritySmokeIT` пока без 403 — добавить при появлении role-protected endpoint; (3) `DurationIntervalUserType` 365.25/30 сут — сравнивать `toDays()`, не `Duration.ofDays`; (4) `PlpgsqlExceptionTranslator` матчит по сообщению без SQLState — учитывать при новых ошибках; (5) `SeedFixtureIT` проверяет `reset.sql`, а не чистый `02_seed.sql` — при желании добавить `SeedBootstrapIT`; (6) `step_2/dml.sql` имеет незакоммиченную правку-комментарий — откатить перед финальной сдачей. Отклонения: ранний `GET /stock-summary` (FR-AVL-2) ради `SeedFixtureIT`; Jackson 3 datetime property; Testcontainers 2.0.5; `TestRestTemplate` root URI; `DurationIntervalUserType` (365.25 дней/год → 730); `PSQLState` fallback; `PlpgsqlGateway` на `doReturningWork`. Запущен `tester` на приёмку M1.
 
 ## M1 implementation report (2026-11-26)

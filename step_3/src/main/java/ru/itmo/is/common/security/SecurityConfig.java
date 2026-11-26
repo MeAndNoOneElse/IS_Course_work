@@ -1,5 +1,6 @@
 package ru.itmo.is.common.security;
 
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -77,6 +78,17 @@ public class SecurityConfig {
         return http.build();
     }
 
+    /**
+     * JwtFilter is a Spring bean and would otherwise be auto-registered by the servlet
+     * container in addition to the security chain. The second registration happens after
+     * SecurityContextHolderFilter and can leak the SecurityContext between requests.
+     */
+    @Bean
+    public FilterRegistrationBean<JwtFilter> jwtFilterRegistration(JwtFilter jwtFilter) {
+        FilterRegistrationBean<JwtFilter> registration = new FilterRegistrationBean<>(jwtFilter);
+        registration.setEnabled(false);
+        return registration;
+    }
     @Bean
     public SecretKey jwtSecretKey(AppProperties appProperties) {
         byte[] keyBytes = appProperties.jwt().secret().getBytes(StandardCharsets.UTF_8);

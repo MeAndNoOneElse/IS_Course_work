@@ -41,7 +41,9 @@ class JwtServiceTest extends AbstractIntegrationTest {
         assertThat(jwt.getClaimAsString("type")).isEqualTo("CLIENT");
         assertThat(jwt.getClaimAsString("role")).isEqualTo("CLIENT");
         assertThat(jwt.getClaimAsString("position")).isNull();
-        assertThat((Object) jwt.getClaim("spotId")).isNull();
+        // getClaim(String) генеричен; отсутствующий claim должен быть именно null (не "" и не 0)
+        Object spotIdClaim = jwt.getClaim("spotId");
+        assertThat(spotIdClaim).as("у клиента нет claim spotId").isNull();
         assertThat(jwt.getClaimAsString("iss")).isEqualTo("winter-rental");
         assertTtlAndAlgorithm(jwt);
     }

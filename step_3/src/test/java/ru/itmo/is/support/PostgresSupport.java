@@ -18,6 +18,12 @@ import java.util.Map;
  * <p>Схема накатывается <b>внутри</b> контейнера через {@code psql -f} после старта.
  * Init-скрипты {@code /docker-entrypoint-initdb.d} не используются: они гоняются
  * параллельно с wait-strategy, а хостовой {@code psql} в окружении отсутствует.
+ *
+ * <p>Зависимости — Testcontainers 2.0.5 из Boot BOM: артефакты
+ * {@code org.testcontainers:testcontainers-postgresql} / {@code testcontainers-junit-jupiter},
+ * классы остаются в пакетах {@code org.testcontainers.containers.*} и
+ * {@code org.testcontainers.utility.*}. Дополнительный прогон скриптов в отдельную схему
+ * ({@link #bootstrapSchema(String)}) проверяет чистый seed (§10.3.0), не трогая public.
  */
 public final class PostgresSupport {
 
@@ -99,6 +105,69 @@ public final class PostgresSupport {
             POSTGRES.stop();
         } catch (RuntimeException ignored) {
             // исходное исключение важнее
+        }
+    }
+
+    /**
+     * Накатывает полный bootstrap (все 11 скриптов) в отдельную схему контейнера.
+     *
+     * <p>Нужен для проверки чистого результата {@code db/02_seed.sql} (§10.3.0): основной
+     * public-схемой владеет {@code reset.sql}, поэтому чистый seed проверяется изолированно.
+     * Схема пересоздаётся; вызывающий обязан удалить её через {@link #dropSchema(String)}.
+     */
+    public static void bootstrapSchema(String schema) {
+        requireSafeSchemaName(schema);
+        runSql("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
+        runSql("CREATE SCHEMA " + schema);
+        for (String containerName : SCRIPTS.keySet()) {
+            executeInSchema(schema, containerName);
+        }
+    }
+
+    /** Удаляет схему, созданную {@link #bootstrapSchema(String)}. */
+    public static void dropSchema(String schema) {
+        requireSafeSchemaName(schema);
+        runSql("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
+    }
+
+    private static void requireSafeSchemaName(String schema) {
+        if (schema == null || !schema.matches("[a-z_][a-z0-9_]*")) {
+            throw new IllegalArgumentException("недопустимое имя схемы: " + schema);
+        }
+    }
+
+    private static void runSql(String sql) {
+        try {
+            ExecResult result = POSTGRES.execInContainer(
+                    "psql", "-v", "ON_ERROR_STOP=1", "-U", USER, "-d", DATABASE, "-c", sql);
+            if (result.getExitCode() != 0) {
+                throw new IllegalStateException("psql '" + sql + "' failed: "
+                        + result.getStderr() + result.getStdout());
+            }
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("psql '" + sql + "' interrupted", exception);
+        } catch (IOException exception) {
+            throw new IllegalStateException("psql '" + sql + "' failed", exception);
+        }
+    }
+
+    private static void executeInSchema(String schema, String containerName) {
+        try {
+            // PGOPTIONS действует на сессию psql: search_path задаётся до выполнения скрипта.
+            ExecResult result = POSTGRES.execInContainer(
+                    "env", "PGOPTIONS=-c search_path=" + schema,
+                    "psql", "-v", "ON_ERROR_STOP=1", "-U", USER,
+                    "-d", DATABASE, "-f", "/scripts/" + containerName);
+            if (result.getExitCode() != 0) {
+                throw new IllegalStateException(containerName + " failed in schema " + schema + ": "
+                        + result.getStderr() + result.getStdout());
+            }
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(containerName + " interrupted in schema " + schema, exception);
+        } catch (IOException exception) {
+            throw new IllegalStateException(containerName + " failed in schema " + schema, exception);
         }
     }
 

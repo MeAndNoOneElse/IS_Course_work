@@ -53,8 +53,26 @@ public abstract class AbstractIntegrationTest {
     }
 
     @BeforeEach
-    void resetDatabase() {
+    void bindClientAndResetDatabase() {
+        bindRestClientToServerPort();
+        resetDatabase();
+    }
+
+    /**
+     * Boot 4.2 отдаёт {@link TestRestTemplate} с URI-builder'ом, «привязанным» к
+     * {@code LocalTestWebServer}, который учитывает servlet context-path приложения.
+     * Вместе с путями {@code /api/...} это даёт {@code /api/api/...} и 404, поэтому root URI
+     * принудительно приводится к «голому» origin: контракт (D-01, M-13) требует, чтобы
+     * context-path {@code /api} присутствовал ровно один раз — в самом пути запроса.
+     *
+     * <p>{@code port} доступен только после инъекции {@code @LocalServerPort}, поэтому
+     * привязка выполняется перед каждым тестом (операция идемпотентна).
+     */
+    private void bindRestClientToServerPort() {
         rest.setUriTemplateHandler(new DefaultUriBuilderFactory("http://localhost:" + port));
+    }
+
+    private void resetDatabase() {
         ResourceDatabasePopulator populator =
                 new ResourceDatabasePopulator(new ClassPathResource("db/reset.sql"));
         populator.setSqlScriptEncoding("UTF-8");

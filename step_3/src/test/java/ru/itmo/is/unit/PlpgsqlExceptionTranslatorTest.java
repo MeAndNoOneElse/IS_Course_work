@@ -1,7 +1,9 @@
 package ru.itmo.is.unit;
 
 import org.junit.jupiter.api.Test;
+import ru.itmo.is.common.error.ApiException;
 import ru.itmo.is.common.error.ErrorCode;
+import ru.itmo.is.common.error.PlpgsqlExceptionTranslator;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -11,6 +13,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * порядку, первое совпадение выигрывает; поиск — {@code find()} без {@code ^}, регистр не важен.
  */
 class PlpgsqlExceptionTranslatorTest {
+
+    private final PlpgsqlExceptionTranslator translator = new PlpgsqlExceptionTranslator();
 
     // Строки 1-12 таблицы §7.3.
     @Test
@@ -44,31 +48,29 @@ class PlpgsqlExceptionTranslatorTest {
     // M-10R: сообщение приходит с префиксом ERROR: — правило всё равно срабатывает.
     @Test
     void errorPrefixDoesNotBreakMatching() {
-        assertThat(ErrorTranslatorSupport.translatePlpgsql(
-                ErrorTranslatorSupport.psqlDataAccess("ERROR: Инвентарь с ID 7 не найден")))
-                .isEqualTo(ErrorCode.NOT_FOUND);
+        assertCode("ERROR: Инвентарь с ID 7 не найден", ErrorCode.NOT_FOUND);
     }
 
     // §7.3: сравнение без учёта регистра (CASE_INSENSITIVE | UNICODE_CASE).
     @Test
     void matchingIsCaseInsensitive() {
-        assertThat(ErrorTranslatorSupport.translatePlpgsql(
-                ErrorTranslatorSupport.psqlDataAccess("АРЕНДА С ID 5 УЖЕ ЗАКРЫТА")))
-                .isEqualTo(ErrorCode.RENT_ALREADY_CLOSED);
+        assertCode("АРЕНДА С ID 5 УЖЕ ЗАКРЫТА", ErrorCode.RENT_ALREADY_CLOSED);
     }
 
     // §7.3: неизвестное сообщение → INTERNAL_ERROR (500).
     @Test
     void unknownMessageFallsBackToInternalError() {
-        assertThat(ErrorTranslatorSupport.translatePlpgsql(
-                ErrorTranslatorSupport.psqlDataAccess("ERROR: division by zero")))
-                .isEqualTo(ErrorCode.INTERNAL_ERROR);
+        assertCode("ERROR: division by zero", ErrorCode.INTERNAL_ERROR);
     }
 
-    private static void assertCode(String databaseMessage, ErrorCode expected) {
-        assertThat(ErrorTranslatorSupport.translatePlpgsql(
-                ErrorTranslatorSupport.psqlDataAccess(databaseMessage)))
+    private void assertCode(String databaseMessage, ErrorCode expected) {
+        ApiException error = translator.translate(PsqlErrors.plpgsql(databaseMessage));
+
+        assertThat(error.code())
                 .as("сообщение БД: %s", databaseMessage)
                 .isEqualTo(expected);
+        assertThat(error.detail())
+                .as("§7.3: detail — сообщение БД как есть (S-4)")
+                .isEqualTo(databaseMessage);
     }
 }
