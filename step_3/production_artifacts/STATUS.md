@@ -6,13 +6,12 @@
 Артефакты конвейера: `step_3/production_artifacts/`
 
 PROJECT_STATUS: IN_PROGRESS
-PIPELINE_PHASE: 4. Implementation loop — M3 COMPLETED; ожидается подтверждение на M4
+PIPELINE_PHASE: 4. Implementation loop — M4 COMPLETED; ожидается подтверждение на M5
 ARCH_AUDIT: APPROVED (cycle 3 targeted, user-approved). Лично проверены C-01R (inventory 1 = rented), C-10 (overlapsDates), C-11 (spring-boot-starter-test), springdoc 3.0.0, oauth2-jose.
 TEST_SCOPE: per-module (сначала shared infra + M1), чтобы сборка оставалась зелёной; тесты следующих модулей добавляются перед их реализацией.
 RETRY_COUNTER: 0
 ITERATION_SCOPE: P0 — 41 операция + `/health` (P2); P1/P2 отложены
 AUTONOMY: пошагово, пауза после каждого модуля
-RETRY_COUNTER: 0
 
 ## Процессные правила (после замечания пользователя)
 
@@ -53,9 +52,9 @@ RETRY_COUNTER: 0
 |---|---|---|---|---|
 | M1 Foundation | FR-SYS-1 + FR-AVL-2 (early, см. deviations); инфраструктура для всех FR | **COMPLETED** (58/58 tests, commit `49bfaf1`) | `gradlew test --tests "ru.itmo.is.m1.*" --tests "ru.itmo.is.unit.*"` | `49bfaf1 feat(m1): foundation, security, persistence, health` |
 | M2 Auth + Employees(create) | FR-AUTH-1…5, FR-EMP-1 | **COMPLETED** (97/97; commit `fbc106f`) | `gradlew test --tests "ru.itmo.is.m2.*"` | `fbc106f feat(m2): auth and employee creation` |
-| M3 Catalog + Availability | FR-CAT-1/2/6, FR-AVL-1…3 | **COMPLETED** (119/119; m3=22, m2=38, m1=43, unit=16) | `gradlew test --tests "ru.itmo.is.m3.*"` | `feat(m3): catalog and availability` |
-| M4 Inventory | FR-INV-1…5 | **NEXT (ожидает go)** | `gradlew test --tests "ru.itmo.is.m4.*"` | `feat(m4): inventory p0` |
-| M5 Bookings + компенсации №1,2 | FR-BKG-1…5 | PENDING | `gradlew test --tests "ru.itmo.is.m5.*"` | `feat(m5): bookings and state compensation` |
+| M3 Catalog + Availability | FR-CAT-1/2/6, FR-AVL-1…3 | **COMPLETED** (119/119; commit `5c24aaf`) | `gradlew test --tests "ru.itmo.is.m3.*"` | `5c24aaf feat(m3): catalog and availability` |
+| M4 Inventory | FR-INV-1…5 | **COMPLETED** (171/171; m4=52, m3=22, m2=38, m1=43, unit=16) | `gradlew test --tests "ru.itmo.is.m4.*"` | `feat(m4): inventory p0` |
+| M5 Bookings + компенсации №1,2 | FR-BKG-1…5 | **NEXT (ожидает go)** | `gradlew test --tests "ru.itmo.is.m5.*"` | `feat(m5): bookings and state compensation` |
 | M6 Rents + Repairs | FR-RNT-1…5, FR-REP-1…4 | PENDING | `gradlew test --tests "ru.itmo.is.m6.*"` | `feat(m6): rents and repairs` |
 | M7 Transfers + Notifications | FR-TRF-1…6, FR-NTF-1…3 | PENDING | `gradlew test --tests "ru.itmo.is.m7.*"` | `feat(m7): transfers and notifications` |
 | M8 Analytics dashboard + полировка | FR-ANL-1, AC-CROSS-1…7 | PENDING | `gradlew clean build` | `feat(m8): dashboard and cross-cutting` |
@@ -83,7 +82,13 @@ RETRY_COUNTER: 0
 - 2026-11-26: пользователь подтвердил M3. Запущен `test-designer` на тесты Catalog + Availability (с учётом уже существующего `GET /stock-summary`).
 - 2026-11-26: `test-designer` READY: `CatalogIT` (6), `AvailabilityIT` (7), `StockSummaryIT` (3), `SpotSizesIT` (6); `compileTestJava` OK. Важно: `INTERVAL '5 years'` должен давать **1825** дней (текущий `DurationIntervalUserType` 365.25 даст 1826) — engineer должен исправить. Запущен `engineer` на M3 (только main).
 - 2026-11-26: `engineer` M3 IMPLEMENTED: CatalogController/Service/Mapper, Availability findAvailable/spotSizes, `DurationIntervalUserType` → 365 дней/год (2/3/5 years = 730/1095/1825); `compileJava`/`bootJar` OK; тесты не запускались. Запущен `tester` на M3 + регрессию.
-- 2026-11-26: `tester` M3: REVIEW_STATUS=PASSED, TEST_STATUS=PASSED (119/119: m3 — 22, m2 — 38, m1 — 43, unit — 16). M3 → COMPLETED. Запрошен коммит M3. Заметки для M4+: валидация `page/size` (`@Min/@Max`), OI-11 (UPPERCASE enum в query → ConverterFactory), `HttpMessageNotReadableException` → `field=body`, `FilterRegistrationBean`-паттерн, `principal.email()`=null, `sizes` — все состояния (не переиспользовать как «доступные»), `SeedBootstrapIT` — последовательно, `Client.Email` — гонка регистраций.
+- 2026-11-26: `tester` M3: REVIEW_STATUS=PASSED, TEST_STATUS=PASSED (119/119: m3 — 22, m2 — 38, m1 — 43, unit — 16). M3 → COMPLETED. Коммит M3 `5c24aaf` (15 files, +761/−10). Запущен `test-designer` на M4 (Inventory P0).
+- 2026-11-26: `test-designer` M4 READY: 52 теста (`InventoryListIT` 8, `InventoryPaginationIT` 8, `InventoryEnumQueryIT` 3, `InventoryQueryCountIT` 1, `InventoryGetIT` 7, `PurchaseIT` 3, `WriteOffIT` 9, `DamageIT` 11, `InventoryScopeIT` 2), `compileTestJava` OK. Запущен `engineer` на M4 (только main).
+- 2026-11-26: `engineer` M4 IMPLEMENTED: InventoryController/Service, PurchaseService, mapper/specs, DTO; `compileJava`/`bootJar` OK; тесты не запускались. Отклонения: `sort` как `List<String>` + raw-проверка `?sort=`; предвалидация purchases до первой процедуры. Запущен `tester` на M4 + регрессию.
+- 2026-11-26: `tester` M4: TEST_STATUS=FAILED (167/171; 4 падения). D-01: `sort=size,desc` / `sort=wearPercent,asc` / `sort=id,asc` → 400, т.к. `@RequestParam List<String>` разбивает значение по запятой. M3/M2/M1/unit зелёные. Дефект отправлен engineer (попытка 1/3).
+- 2026-11-26: `engineer` D-01 FIXED: `sort` читается через `HttpServletRequest#getParameterValues("sort")`, запятая разбирается только `SortWhitelist`; `compileJava`/`bootJar` OK. Запущен `tester` на retest M4 + регрессию.
+- 2026-11-26: `tester` M4 retest: REVIEW_STATUS=PASSED, TEST_STATUS=PASSED (171/171: m4 — 52, m3 — 22, m2 — 38, m1 — 43, unit — 16). D-01 закрыт; `InventoryQueryCountIT` (size 5 == size 20, ≤7) зелёный. M4 → COMPLETED. Запрошен коммит M4.
+- 2026-11-26: заметки M5+: не возвращать `@RequestParam List<String> sort`; tie-break `size` в тесте — потенциальная флейки; purchase rollback второй процедуры — в M8 `AtomicityIT`; OI-11 (enum query) для `BookingStatusApi`; `@Min/@Max` на page/size сохранять; `principal.email()`=null; springdoc может не показывать raw `sort` — при финальной полировке добавить `@Parameter`. Заметки для M4+: валидация `page/size` (`@Min/@Max`), OI-11 (UPPERCASE enum в query → ConverterFactory), `HttpMessageNotReadableException` → `field=body`, `FilterRegistrationBean`-паттерн, `principal.email()`=null, `sizes` — все состояния (не переиспользовать как «доступные»), `SeedBootstrapIT` — последовательно, `Client.Email` — гонка регистраций.
 - 2026-11-26: заметки tester для M3+: (1) `PaginationSupport` не валидирует `page/size` — `@Min/@Max` на контроллерах M4+; (2) enum из query (OI-11) проверить в M4; (3) `HttpMessageNotReadableException` → `field=body`; (4) `FilterRegistrationBean`-паттерн сохранять для новых `Filter`; (5) `principal.email()` = `null` — не использовать; (6) `Client.Email` уникален регистрозависимо — гонка регистраций (OQ-1); (7) `SeedBootstrapIT` — только последовательный запуск; (8) M2-тестов фактически 38.
 - 2026-11-26: заметки tester для M2+: (1) `PaginationSupport` не валидирует `page/size` — `@Min(0) @Max(100)` ставить на контроллерах; (2) `SecuritySmokeIT` пока без 403 — добавить при появлении role-protected endpoint; (3) `DurationIntervalUserType` 365.25/30 сут — сравнивать `toDays()`, не `Duration.ofDays`; (4) `PlpgsqlExceptionTranslator` матчит по сообщению без SQLState — учитывать при новых ошибках; (5) `SeedFixtureIT` проверяет `reset.sql`, а не чистый `02_seed.sql` — при желании добавить `SeedBootstrapIT`; (6) `step_2/dml.sql` имеет незакоммиченную правку-комментарий — откатить перед финальной сдачей. Отклонения: ранний `GET /stock-summary` (FR-AVL-2) ради `SeedFixtureIT`; Jackson 3 datetime property; Testcontainers 2.0.5; `TestRestTemplate` root URI; `DurationIntervalUserType` (365.25 дней/год → 730); `PSQLState` fallback; `PlpgsqlGateway` на `doReturningWork`. Запущен `tester` на приёмку M1.
 
