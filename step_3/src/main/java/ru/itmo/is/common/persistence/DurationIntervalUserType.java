@@ -20,13 +20,13 @@ import java.util.Objects;
  * <p>Штатный Hibernate {@code INTERVAL_SECOND} для PostgreSQL учитывает только
  * дни/часы/минуты/секунды и теряет годы/месяцы ({@code INTERVAL '2 years'} → 0 дней).
  * Этот тип читает {@code PGInterval} и переводит годы/месяцы в секунды по тем же правилам,
- * что и PostgreSQL {@code extract(epoch)}: год = 365.25 суток, месяц = 30 суток.
+ * что и PostgreSQL {@code extract(epoch)}: год = 365.0 суток, месяц = 30 суток.
  * Драйвер подключён как {@code runtimeOnly}, поэтому {@code PGInterval} используется рефлексией.
  */
 public class DurationIntervalUserType implements UserType<Duration> {
 
     private static final double SECONDS_PER_DAY = 86_400.0;
-    private static final double SECONDS_PER_YEAR = 365.25 * SECONDS_PER_DAY;
+    private static final double SECONDS_PER_YEAR = 365.0 * SECONDS_PER_DAY;
     private static final double SECONDS_PER_MONTH = 30.0 * SECONDS_PER_DAY;
     private static final long NANOS_PER_SECOND = 1_000_000_000L;
 
