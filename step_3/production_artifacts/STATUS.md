@@ -6,12 +6,20 @@
 Артефакты конвейера: `step_3/production_artifacts/`
 
 PROJECT_STATUS: IN_PROGRESS
-PIPELINE_PHASE: 3. Test Specification (M1 Foundation)
+PIPELINE_PHASE: 4. Implementation loop — M1 COMPLETED; ожидается подтверждение на M2
 ARCH_AUDIT: APPROVED (cycle 3 targeted, user-approved). Лично проверены C-01R (inventory 1 = rented), C-10 (overlapsDates), C-11 (spring-boot-starter-test), springdoc 3.0.0, oauth2-jose.
 TEST_SCOPE: per-module (сначала shared infra + M1), чтобы сборка оставалась зелёной; тесты следующих модулей добавляются перед их реализацией.
+RETRY_COUNTER: 0
 ITERATION_SCOPE: P0 — 41 операция + `/health` (P2); P1/P2 отложены
 AUTONOMY: пошагово, пауза после каждого модуля
 RETRY_COUNTER: 0
+
+## Процессные правила (после замечания пользователя)
+
+- **engineer**: пишет только `src/main/**` и build/config (`build.gradle`, `application*.yaml`, `db/02_seed.sql`); **не пишет и не правит тесты**, не прогоняет тесты как приёмку. Если тесты не компилируются из-за реализации — сообщает координатору.
+- **test-designer**: единственный владелец `src/test/**`, тестовой инфраструктуры и `src/test/resources/**`.
+- **tester**: только ревью и запуск тестов; код/тесты не правит.
+- Изменения тестов, сделанные engineer в M1 (`AbstractIntegrationTest` root URI, `JwtServiceTest` cast, `ErrorTranslatorSupport`), после отчёта tester передать `test-designer` на ревью и владение (ассерты не ослаблять).
 
 ## Зафиксированные решения
 
@@ -43,8 +51,8 @@ RETRY_COUNTER: 0
 
 | Модуль | FR | Статус | Приёмочный тест | Коммит |
 |---|---|---|---|---|
-| M1 Foundation | FR-SYS-1; инфраструктура для всех FR | IMPL_IN_PROGRESS | `gradlew test --tests "ru.itmo.is.m1.*" --tests "ru.itmo.is.unit.*"` | `feat(m1): foundation, security, persistence, health` |
-| M2 Auth + Employees(create) | FR-AUTH-1…5, FR-EMP-1 | PENDING | `gradlew test --tests "ru.itmo.is.m2.*"` | `feat(m2): auth and employee creation` |
+| M1 Foundation | FR-SYS-1 + FR-AVL-2 (early, см. deviations); инфраструктура для всех FR | **COMPLETED** (58/58 tests, commit `49bfaf1`) | `gradlew test --tests "ru.itmo.is.m1.*" --tests "ru.itmo.is.unit.*"` | `49bfaf1 feat(m1): foundation, security, persistence, health` |
+| M2 Auth + Employees(create) | FR-AUTH-1…5, FR-EMP-1 | **NEXT (ожидает go)** | `gradlew test --tests "ru.itmo.is.m2.*"` | `feat(m2): auth and employee creation` |
 | M3 Catalog + Availability | FR-CAT-1/2/6, FR-AVL-1…3 | PENDING | `gradlew test --tests "ru.itmo.is.m3.*"` | `feat(m3): catalog and availability` |
 | M4 Inventory | FR-INV-1…5 | PENDING | `gradlew test --tests "ru.itmo.is.m4.*"` | `feat(m4): inventory p0` |
 | M5 Bookings + компенсации №1,2 | FR-BKG-1…5 | PENDING | `gradlew test --tests "ru.itmo.is.m5.*"` | `feat(m5): bookings and state compensation` |
@@ -63,6 +71,10 @@ RETRY_COUNTER: 0
 - 2026-11-26: architect внёс C-01…C-09, M-01…M-20, Change log/Deviation log. Повторный аудит: 9/9 прежних critical закрыты, но REJECTED из-за 3 новых локальных: C-01R (`reset.sql`: `inventory 1` не переведён в `rented`), C-10 (`BookingSpecifications` перепутаны `dateFrom/dateTo`), C-11 (нет Mockito для `AtomicityIT`). Пользователь разрешил точечную правку (цикл 3).
 - 2026-11-26: architect закрыл C-01R/C-10/C-11 и M-01R…M-14R (`Change log cycle 2`). Личная проверка подтвердила правки → `ARCH_AUDIT: APPROVED`. Запущен `test-designer` (shared Testcontainers infra + M1 tests).
 - 2026-11-26: `test-designer` READY: созданы `support/PostgresSupport`, `AbstractIntegrationTest`, `ApiTestClient`, `reset.sql`, `application-test.yaml` и M1/unit-тесты. Findings: Boot 4.2 → Testcontainers 2.0.5 (иные координаты/пакеты), `TestRestTemplate` в `org.springframework.boot.resttestclient`, Jackson 3; `application.yaml` ещё не по §4.3. Запущен `engineer` на M1.
+- 2026-11-26: замечание пользователя: engineer не должен писать/править тесты — это роль test-designer, запуск — tester. Правило зафиксировано выше; тестовые правки M1 будут переданы test-designer.
+- 2026-11-26: `tester` M1: REVIEW_STATUS=PASSED, TEST_STATUS=PASSED (58/58: m1 — 42, unit — 16; `compileJava`/`bootJar` OK; Java 17 artifact). Замечаний нет. M1 → COMPLETED.
+- 2026-11-26: выявлен риск репродуктивности: `db/01_migration.sql` (и `db/00_setup.sql`, `db/03_rollback.sql`, `db/99_reset.sql`, `db/README.md`, `docs/`, `step_3/README.md`) untracked — чистый checkout не сможет поднять Testcontainers. Запрошена финализирующая книга-коммит (без `step_2/dml.sql`).
+- 2026-11-26: заметки tester для M2+: (1) `PaginationSupport` не валидирует `page/size` — `@Min(0) @Max(100)` ставить на контроллерах; (2) `SecuritySmokeIT` пока без 403 — добавить при появлении role-protected endpoint; (3) `DurationIntervalUserType` 365.25/30 сут — сравнивать `toDays()`, не `Duration.ofDays`; (4) `PlpgsqlExceptionTranslator` матчит по сообщению без SQLState — учитывать при новых ошибках; (5) `SeedFixtureIT` проверяет `reset.sql`, а не чистый `02_seed.sql` — при желании добавить `SeedBootstrapIT`; (6) `step_2/dml.sql` имеет незакоммиченную правку-комментарий — откатить перед финальной сдачей. Отклонения: ранний `GET /stock-summary` (FR-AVL-2) ради `SeedFixtureIT`; Jackson 3 datetime property; Testcontainers 2.0.5; `TestRestTemplate` root URI; `DurationIntervalUserType` (365.25 дней/год → 730); `PSQLState` fallback; `PlpgsqlGateway` на `doReturningWork`. Запущен `tester` на приёмку M1.
 
 ## M1 implementation report (2026-11-26)
 
