@@ -6,7 +6,7 @@
 Артефакты конвейера: `step_3/production_artifacts/`
 
 PROJECT_STATUS: IN_PROGRESS
-PIPELINE_PHASE: 4. Implementation loop — M6 COMPLETED; M7 TESTS_READY (awaiting go)
+PIPELINE_PHASE: 4. Implementation loop — M7 COMPLETED; ожидается подтверждение на M8
 ARCH_AUDIT: APPROVED (cycle 3 targeted, user-approved). Лично проверены C-01R (inventory 1 = rented), C-10 (overlapsDates), C-11 (spring-boot-starter-test), springdoc 3.0.0, oauth2-jose.
 TEST_SCOPE: per-module (сначала shared infra + M1), чтобы сборка оставалась зелёной; тесты следующих модулей добавляются перед их реализацией.
 RETRY_COUNTER: 0
@@ -55,9 +55,9 @@ AUTONOMY: пошагово, пауза после каждого модуля
 | M3 Catalog + Availability | FR-CAT-1/2/6, FR-AVL-1…3 | **COMPLETED** (119/119; commit `5c24aaf`) | `gradlew test --tests "ru.itmo.is.m3.*"` | `5c24aaf feat(m3): catalog and availability` |
 | M4 Inventory | FR-INV-1…5 | **COMPLETED** (171/171; commit `0039039`) | `gradlew test --tests "ru.itmo.is.m4.*"` | `0039039 feat(m4): inventory p0` |
 | M5 Bookings + компенсации №1,2 | FR-BKG-1…5 | **COMPLETED** (216/216; commit `70ad481`) | `gradlew test --tests "ru.itmo.is.m5.*"` | `70ad481 feat(m5): bookings and state compensation` |
-| M6 Rents + Repairs | FR-RNT-1…5, FR-REP-1…4 | **COMPLETED** (298/298; m6=82, m5=45, m4=52, m3=22, m2=38, m1=43, unit=16) | `gradlew test --tests "ru.itmo.is.m6.*"` | `feat(m6): rents and repairs` |
-| M7 Transfers + Notifications | FR-TRF-1…6, FR-NTF-1…3 | **TESTS_READY** (55; NEXT после коммита M6) | `gradlew test --tests "ru.itmo.is.m7.*"` | `feat(m7): transfers and notifications` |
-| M8 Analytics dashboard + полировка | FR-ANL-1, AC-CROSS-1…7 | PENDING | `gradlew clean build` | `feat(m8): dashboard and cross-cutting` |
+| M6 Rents + Repairs | FR-RNT-1…5, FR-REP-1…4 | **COMPLETED** (298/298; commit `792996a`) | `gradlew test --tests "ru.itmo.is.m6.*"` | `792996a feat(m6): rents and repairs` |
+| M7 Transfers + Notifications | FR-TRF-1…6, FR-NTF-1…3 | **COMPLETED** (353/353; m7=55) | `gradlew test --tests "ru.itmo.is.m7.*"` | `feat(m7): transfers and notifications` |
+| M8 Analytics dashboard + полировка | FR-ANL-1, AC-CROSS-1…7 | **NEXT (ожидает go)** | `gradlew clean build` | `feat(m8): dashboard and cross-cutting` |
 
 ## Журнал
 
@@ -93,6 +93,11 @@ AUTONOMY: пошагово, пауза после каждого модуля
 - 2026-11-26: `engineer` M6 IMPLEMENTED: RentController/Service/Mapper/DTO, RepairController/Service/Mapper/Specifications, presence-aware `RepairUpdateRequest`; `compileJava`/`bootJar` OK; тесты не запускались. Отклонения: `RentRepository.search` без `Sort` (сортировка в native-query); `RentResponse.spotId` из `Rent.SpotID`; `refresh` после return; `complete` через `DbClock`; presence-aware PATCH. Запущен `tester` на M6 + регрессию.
 - 2026-11-26: пользователь попросил продолжить. `build/test-results` пуст — M6 verification ещё идёт, M6 не финализирован. Параллельно запущен `test-designer` на M7 (Transfers + Notifications) с запретом Gradle, чтобы не мешать прогону M6.
 - 2026-11-26: артефакты Gradle показывают завершённый прогон M1–M6/unit: **298/298 passed, 0 failed, 0 skipped** (~1m04s), `build/reports/tests/test/index.html` 100%. M7-результатов нет.
+- 2026-11-26: коммит M6 `792996a` (39 files, +3850/−4) — включил main/tests M6 и ранее untracked M7-тесты (12 файлов). Запущена компиляция M7-тестов (`compileTestJava`).
+- 2026-11-26: `test-designer` M7 COMPILE OK: `compileTestJava` зелёный, 12 классов M7 (55 тестов), M1–M6 не тронуты. Запущен `engineer` на M7 (только main).
+- 2026-11-26: `engineer` M7 IMPLEMENTED: TransferController/Service/Mapper/DTO, NotificationController/Service/Mapper/DTO; `compileJava`/`bootJar` OK; тесты не запускались. Отклонения: предвалидация упаковки до создания Transfer (полный откат); статус через JPA + `saveAndFlush`; пакетные подгрузки; `@JsonProperty("isRead")`. Запущен `tester` на M7 + регрессию.
+- 2026-11-27: `tester` M7: REVIEW_STATUS=PASSED, TEST_STATUS=PASSED (353/353: m7 — 55, m6 — 82, m5 — 45, m4 — 52, m3 — 22, m2 — 38, m1 — 43, unit — 16). Триггеры `trg_package_add_item`/`trg_transfer_status_change`, откат, видимость sender/recipient, уведомления и N+1 ≤10 подтверждены. M7 → COMPLETED. Запрошен коммит M7 main+STATUS.
+- 2026-11-27: заметки M8: M7 query-count бюджеты (transfers ≈7, notifications ≈3) не расширять; `TransferService.create` 409 при повторе упаковки предмета (учитывать в демо); `deliver` — только JPA-статус; `NotificationRow`-алиасы не ломать; P1 не добавлять; OI-11/`@Min/@Max`/`principal.email()`/`FilterRegistrationBean` — те же правила.
 - 2026-11-26: `tester` M6: REVIEW_STATUS=PASSED, TEST_STATUS=PASSED (298/298). Все P0 rent/repair проверки, presence-aware PATCH, компенсации, N+1 ≤12 зелёные. M6 → COMPLETED. Запрошен коммит M6. Тестовые пробелы (не дефекты): `RentIssueIT` не покрывает `spotId`-404/booked-без-брони/rented-выдачу; `RentListIT` — `clientId`-фильтр; `RepairUpdateIT` — валидную установку `repairCenterId`; `RepairCompleteIT` — завершение из `IN_PROGRESS`.
 - 2026-11-26: `test-designer` M7 READY: 55 тестов (`TransferCreateIT` 8, `TransferItemsIT` 9, `TransferFlowIT` 7, `TransferListIT` 6, `TransferGetIT` 4, `TransferAccessIT` 2, `TransferPaginationIT` 3, `TransferEnumQueryIT` 3, `TransferQueryCountIT` 1, `NotificationIT` 9, `NotificationScopeIT` 2, `NotificationQueryCountIT` 1). Gradle не запускался; javac-синтаксис чистый. Компиляцию выполнить после завершения M6-прогона.
 - 2026-11-26: `test-designer` M6 READY: 82 теста (`RentIssueIT` 10, `RentListIT` 7, `RentMyIT` 5, `RentGetIT` 6, `RentReturnIT` 9, `RepairListIT` 8, `RepairGetIT` 5, `RepairUpdateIT` 13, `RepairCompleteIT` 7, `RentPaginationIT` 2, `RepairPaginationIT` 2, `RentEnumQueryIT` 3, `RepairEnumQueryIT` 3, `RentQueryCountIT` 1, `RepairQueryCountIT` 1), `compileTestJava` OK. Запущен `engineer` на M6 (только main).
