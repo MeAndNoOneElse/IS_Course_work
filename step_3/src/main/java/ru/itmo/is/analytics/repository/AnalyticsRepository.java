@@ -1,0 +1,127 @@
+package ru.itmo.is.analytics.repository;
+
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
+import ru.itmo.is.inventory.domain.Inventory;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+/** Агрегаты dashboard (PLAYBOOK §5.5.1, D-ANL). */
+public interface AnalyticsRepository extends Repository<Inventory, Long> {
+
+    @Query(value = """
+            SELECT COALESCE(SUM(b.bookingprice), 0)::numeric FROM booking b
+            WHERE b.bookingstart >= :from AND b.bookingstart < :toExclusive
+              AND (:spotId IS NULL OR EXISTS (SELECT 1 FROM instock s
+                   WHERE s.inventoryid = b.inventoryid AND s.spotid = :spotId))
+            """, nativeQuery = true)
+    BigDecimal sumBookingRevenue(@Param("from") LocalDateTime from,
+                                 @Param("toExclusive") LocalDateTime toExclusive,
+                                 @Param("spotId") Long spotId);
+
+    @Query(value = """
+            SELECT COALESCE(SUM(p.price), 0)::numeric FROM purchase p
+            WHERE p.date >= :fromDate AND p.date <= :toDate
+              AND (:spotId IS NULL OR EXISTS (SELECT 1 FROM instock s
+                   WHERE s.inventoryid = p.inventoryid AND s.spotid = :spotId))
+            """, nativeQuery = true)
+    BigDecimal sumPurchases(@Param("fromDate") LocalDate fromDate,
+                            @Param("toDate") LocalDate toDate,
+                            @Param("spotId") Long spotId);
+
+    @Query(value = """
+            SELECT COALESCE(SUM(rr.price), 0)::numeric FROM repairrequest rr
+            WHERE rr.status = 'completed' AND rr.completedat >= :from AND rr.completedat < :toExclusive
+              AND (:spotId IS NULL OR EXISTS (SELECT 1 FROM instock s
+                   WHERE s.inventoryid = rr.inventoryid AND s.spotid = :spotId))
+            """, nativeQuery = true)
+    BigDecimal sumCompletedRepairs(@Param("from") LocalDateTime from,
+                                   @Param("toExclusive") LocalDateTime toExclusive,
+                                   @Param("spotId") Long spotId);
+
+    @Query(value = """
+            SELECT COUNT(*) FROM rent r
+            WHERE r.startat >= :from AND r.startat < :toExclusive
+              AND (:spotId IS NULL OR r.spotid = :spotId)
+            """, nativeQuery = true)
+    long countRents(@Param("from") LocalDateTime from,
+                    @Param("toExclusive") LocalDateTime toExclusive,
+                    @Param("spotId") Long spotId);
+
+    @Query(value = """
+            SELECT COUNT(*) FROM booking b
+            WHERE b.bookingstart >= :from AND b.bookingstart < :toExclusive
+              AND (:spotId IS NULL OR EXISTS (SELECT 1 FROM instock s
+                   WHERE s.inventoryid = b.inventoryid AND s.spotid = :spotId))
+            """, nativeQuery = true)
+    long countBookings(@Param("from") LocalDateTime from,
+                       @Param("toExclusive") LocalDateTime toExclusive,
+                       @Param("spotId") Long spotId);
+
+    @Query(value = """
+            SELECT COUNT(*) FROM rent r
+            WHERE r.startat + r.duration >= :from AND r.startat + r.duration < :toExclusive
+              AND (:spotId IS NULL OR r.spotid = :spotId)
+            """, nativeQuery = true)
+    long countReturns(@Param("from") LocalDateTime from,
+                      @Param("toExclusive") LocalDateTime toExclusive,
+                      @Param("spotId") Long spotId);
+
+    @Query(value = """
+            SELECT COUNT(*) FROM repairrequest rr
+            WHERE rr.createdat >= :from AND rr.createdat < :toExclusive
+              AND (:spotId IS NULL OR EXISTS (SELECT 1 FROM instock s
+                   WHERE s.inventoryid = rr.inventoryid AND s.spotid = :spotId))
+            """, nativeQuery = true)
+    long countDamages(@Param("from") LocalDateTime from,
+                      @Param("toExclusive") LocalDateTime toExclusive,
+                      @Param("spotId") Long spotId);
+
+    @Query(value = """
+            SELECT COUNT(*) FROM writeoff w
+            WHERE w.date >= :fromDate AND w.date <= :toDate
+              AND (:spotId IS NULL OR EXISTS (SELECT 1 FROM instock s
+                   WHERE s.inventoryid = w.inventoryid AND s.spotid = :spotId))
+            """, nativeQuery = true)
+    long countWriteOffs(@Param("fromDate") LocalDate fromDate,
+                        @Param("toDate") LocalDate toDate,
+                        @Param("spotId") Long spotId);
+
+    @Query(value = """
+            SELECT COUNT(*) FROM purchase p
+            WHERE p.date >= :fromDate AND p.date <= :toDate
+              AND (:spotId IS NULL OR EXISTS (SELECT 1 FROM instock s
+                   WHERE s.inventoryid = p.inventoryid AND s.spotid = :spotId))
+            """, nativeQuery = true)
+    long countPurchases(@Param("fromDate") LocalDate fromDate,
+                        @Param("toDate") LocalDate toDate,
+                        @Param("spotId") Long spotId);
+
+    @Query(value = """
+            SELECT COUNT(*) FROM repairrequest rr
+            WHERE rr.status = 'completed' AND rr.completedat >= :from AND rr.completedat < :toExclusive
+              AND (:spotId IS NULL OR EXISTS (SELECT 1 FROM instock s
+                   WHERE s.inventoryid = rr.inventoryid AND s.spotid = :spotId))
+            """, nativeQuery = true)
+    long countRepairs(@Param("from") LocalDateTime from,
+                      @Param("toExclusive") LocalDateTime toExclusive,
+                      @Param("spotId") Long spotId);
+
+    @Query(value = """
+            SELECT COUNT(*) FROM transfer t
+            WHERE (:spotId IS NULL OR t.senderspotid = :spotId OR t.recipientspotid = :spotId)
+            """, nativeQuery = true)
+    long countTransfers(@Param("spotId") Long spotId);
+
+    @Query(value = """
+            SELECT COALESCE(100.0 * COUNT(*) FILTER (WHERE i.state = 'rented')
+                            / NULLIF(COUNT(*), 0), 0)::numeric(10,2)
+            FROM inventory i
+            WHERE (:spotId IS NULL OR EXISTS (SELECT 1 FROM instock s
+                   WHERE s.inventoryid = i.id AND s.spotid = :spotId))
+            """, nativeQuery = true)
+    BigDecimal utilizationPercent(@Param("spotId") Long spotId);
+}

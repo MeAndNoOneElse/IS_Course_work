@@ -5,8 +5,9 @@
 Тесты: `step_3/src/test/java`
 Артефакты конвейера: `step_3/production_artifacts/`
 
-PROJECT_STATUS: IN_PROGRESS
-PIPELINE_PHASE: 4. Implementation loop — M7 COMPLETED; ожидается подтверждение на M8
+PROJECT_STATUS: DONE (P0 iteration; P1/P2 deferred)
+PIPELINE_PHASE: 5. P0 complete — awaiting user direction
+P0_TEST_TOTAL: 371 (final clean build, 0 failed)
 ARCH_AUDIT: APPROVED (cycle 3 targeted, user-approved). Лично проверены C-01R (inventory 1 = rented), C-10 (overlapsDates), C-11 (spring-boot-starter-test), springdoc 3.0.0, oauth2-jose.
 TEST_SCOPE: per-module (сначала shared infra + M1), чтобы сборка оставалась зелёной; тесты следующих модулей добавляются перед их реализацией.
 RETRY_COUNTER: 0
@@ -56,8 +57,8 @@ AUTONOMY: пошагово, пауза после каждого модуля
 | M4 Inventory | FR-INV-1…5 | **COMPLETED** (171/171; commit `0039039`) | `gradlew test --tests "ru.itmo.is.m4.*"` | `0039039 feat(m4): inventory p0` |
 | M5 Bookings + компенсации №1,2 | FR-BKG-1…5 | **COMPLETED** (216/216; commit `70ad481`) | `gradlew test --tests "ru.itmo.is.m5.*"` | `70ad481 feat(m5): bookings and state compensation` |
 | M6 Rents + Repairs | FR-RNT-1…5, FR-REP-1…4 | **COMPLETED** (298/298; commit `792996a`) | `gradlew test --tests "ru.itmo.is.m6.*"` | `792996a feat(m6): rents and repairs` |
-| M7 Transfers + Notifications | FR-TRF-1…6, FR-NTF-1…3 | **COMPLETED** (353/353; m7=55) | `gradlew test --tests "ru.itmo.is.m7.*"` | `feat(m7): transfers and notifications` |
-| M8 Analytics dashboard + полировка | FR-ANL-1, AC-CROSS-1…7 | **NEXT (ожидает go)** | `gradlew clean build` | `feat(m8): dashboard and cross-cutting` |
+| M7 Transfers + Notifications | FR-TRF-1…6, FR-NTF-1…3 | **COMPLETED** (353/353; commit `13a59e9`) | `gradlew test --tests "ru.itmo.is.m7.*"` | `13a59e9 feat(m7): transfers and notifications` |
+| M8 Analytics dashboard + полировка | FR-ANL-1, AC-CROSS-1…7 | **COMPLETED** (371/371 final clean build; commit pending) | `gradlew clean build` | `feat(m8): dashboard and cross-cutting` |
 
 ## Журнал
 
@@ -97,6 +98,11 @@ AUTONOMY: пошагово, пауза после каждого модуля
 - 2026-11-26: `test-designer` M7 COMPILE OK: `compileTestJava` зелёный, 12 классов M7 (55 тестов), M1–M6 не тронуты. Запущен `engineer` на M7 (только main).
 - 2026-11-26: `engineer` M7 IMPLEMENTED: TransferController/Service/Mapper/DTO, NotificationController/Service/Mapper/DTO; `compileJava`/`bootJar` OK; тесты не запускались. Отклонения: предвалидация упаковки до создания Transfer (полный откат); статус через JPA + `saveAndFlush`; пакетные подгрузки; `@JsonProperty("isRead")`. Запущен `tester` на M7 + регрессию.
 - 2026-11-27: `tester` M7: REVIEW_STATUS=PASSED, TEST_STATUS=PASSED (353/353: m7 — 55, m6 — 82, m5 — 45, m4 — 52, m3 — 22, m2 — 38, m1 — 43, unit — 16). Триггеры `trg_package_add_item`/`trg_transfer_status_change`, откат, видимость sender/recipient, уведомления и N+1 ≤10 подтверждены. M7 → COMPLETED. Запрошен коммит M7 main+STATUS.
+- 2026-11-27: коммит M7 `13a59e9` (13 files, +729/−4; M7 main + STATUS; M7-тесты уже были в `792996a`). Запущен `test-designer` на M8 (Dashboard + ProblemDetails + Atomicity).
+- 2026-11-27: `engineer` M8 IMPLEMENTED: AnalyticsRepository (12 native aggregates), DashboardResponse/Service/Controller; `GlobalExceptionHandler` + NoHandlerFound→404; `compileJava`/`bootJar` OK; тесты не запускались. Отклонения: `DbClock.now()` всегда для `today`; utilization BigDecimal scale 2; `transfersCount` без даты; 405/415 уже были; `PurchaseService` не менялся (транзакция+gateway REQUIRED). Запущен `tester` на M8 + полный регресс и `clean build`.
+- 2026-11-27: `tester` M8: REVIEW_STATUS=PASSED, TEST_STATUS=PASSED; `clean build` — **371/371 passed, 0 failed, 0 skipped**, jar 64.19 MB (Java 17). Dashboard D-ANL, 405/415, Atomicity (spy, откат), CORS, пагинация, даты, enum — зелёные; регресс M1–M7/unit без падений. M8 → COMPLETED. **P0 iteration DONE.** Запрошен финальный коммит M8.
+- 2026-11-27: итог P0: 8 модулей, 42 endpoint, 371 тест, `feat`-коммиты M1…M8. Осталось P1/P2 (employees admin, clients, catalog CRUD, inventory extras, transfer remove/cancel, analytics financial/inventory/reports/export/forecast/advice/pricing, notifications read-all/create) + гигиена (`step_2/dml.sql` комментарий, `.bkp`).
+- 2026-11-27: `test-designer` M8 READY: 17 тестов (`DashboardIT` 6, `ProblemDetailsIT` 8, `AtomicityIT` 2, `DashboardQueryCountIT` 1), `compileTestJava` OK. Акценты: D-ANL формулы, 405/415 с фактическим status, `errors[]` только 400, атомарность через spy gateway, dashboard без N+1. Запущен `engineer` на M8 (только main).
 - 2026-11-27: заметки M8: M7 query-count бюджеты (transfers ≈7, notifications ≈3) не расширять; `TransferService.create` 409 при повторе упаковки предмета (учитывать в демо); `deliver` — только JPA-статус; `NotificationRow`-алиасы не ломать; P1 не добавлять; OI-11/`@Min/@Max`/`principal.email()`/`FilterRegistrationBean` — те же правила.
 - 2026-11-26: `tester` M6: REVIEW_STATUS=PASSED, TEST_STATUS=PASSED (298/298). Все P0 rent/repair проверки, presence-aware PATCH, компенсации, N+1 ≤12 зелёные. M6 → COMPLETED. Запрошен коммит M6. Тестовые пробелы (не дефекты): `RentIssueIT` не покрывает `spotId`-404/booked-без-брони/rented-выдачу; `RentListIT` — `clientId`-фильтр; `RepairUpdateIT` — валидную установку `repairCenterId`; `RepairCompleteIT` — завершение из `IN_PROGRESS`.
 - 2026-11-26: `test-designer` M7 READY: 55 тестов (`TransferCreateIT` 8, `TransferItemsIT` 9, `TransferFlowIT` 7, `TransferListIT` 6, `TransferGetIT` 4, `TransferAccessIT` 2, `TransferPaginationIT` 3, `TransferEnumQueryIT` 3, `TransferQueryCountIT` 1, `NotificationIT` 9, `NotificationScopeIT` 2, `NotificationQueryCountIT` 1). Gradle не запускался; javac-синтаксис чистый. Компиляцию выполнить после завершения M6-прогона.
