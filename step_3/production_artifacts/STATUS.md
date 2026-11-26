@@ -6,8 +6,9 @@
 Артефакты конвейера: `step_3/production_artifacts/`
 
 PROJECT_STATUS: DONE (P0 iteration; P1/P2 deferred)
-PIPELINE_PHASE: 5. P0 complete — awaiting user direction
+PIPELINE_PHASE: 5. P0 complete — closed by user decision
 P0_TEST_TOTAL: 371 (final clean build, 0 failed)
+FINAL_COMMIT: e875ac2
 ARCH_AUDIT: APPROVED (cycle 3 targeted, user-approved). Лично проверены C-01R (inventory 1 = rented), C-10 (overlapsDates), C-11 (spring-boot-starter-test), springdoc 3.0.0, oauth2-jose.
 TEST_SCOPE: per-module (сначала shared infra + M1), чтобы сборка оставалась зелёной; тесты следующих модулей добавляются перед их реализацией.
 RETRY_COUNTER: 0
@@ -58,7 +59,7 @@ AUTONOMY: пошагово, пауза после каждого модуля
 | M5 Bookings + компенсации №1,2 | FR-BKG-1…5 | **COMPLETED** (216/216; commit `70ad481`) | `gradlew test --tests "ru.itmo.is.m5.*"` | `70ad481 feat(m5): bookings and state compensation` |
 | M6 Rents + Repairs | FR-RNT-1…5, FR-REP-1…4 | **COMPLETED** (298/298; commit `792996a`) | `gradlew test --tests "ru.itmo.is.m6.*"` | `792996a feat(m6): rents and repairs` |
 | M7 Transfers + Notifications | FR-TRF-1…6, FR-NTF-1…3 | **COMPLETED** (353/353; commit `13a59e9`) | `gradlew test --tests "ru.itmo.is.m7.*"` | `13a59e9 feat(m7): transfers and notifications` |
-| M8 Analytics dashboard + полировка | FR-ANL-1, AC-CROSS-1…7 | **COMPLETED** (371/371 final clean build; commit pending) | `gradlew clean build` | `feat(m8): dashboard and cross-cutting` |
+| M8 Analytics dashboard + полировка | FR-ANL-1, AC-CROSS-1…7 | **COMPLETED** (371/371; commit `e875ac2`) | `gradlew clean build` | `e875ac2 feat(m8): dashboard and cross-cutting` |
 
 ## Журнал
 
@@ -130,3 +131,16 @@ DEVIATIONS:
 - Minimal GET /stock-summary (FR-AVL-2) implemented in M1 because SeedFixtureIT (an M1 test) calls it; PLAYBOOK assigns availability/** to M3. No other M3 endpoints were added.
 
 COMMIT: pending
+
+---
+
+## Итог P0 (закрыто)
+
+- **Модули:** M1 Foundation → M2 Auth/Employees → M3 Catalog/Availability → M4 Inventory → M5 Bookings → M6 Rents/Repairs → M7 Transfers/Notifications → M8 Dashboard/AC-CROSS. Все 8 — `COMPLETED`.
+- **Объём:** 42 P0 endpoint (41 + `/health`), **371 тест**, финальный `clean build` зелёный, исполняемый jar (Java 17).
+- **Финальный коммит:** `e875ac2`. История: `49bfaf1` → `fbc106f` → `5c24aaf` → `0039039` → `70ad481` → `792996a` → `13a59e9` → `e875ac2` (+ `68f0a64` — db/docs).
+- **Обязательная хранимка:** 5 pl/pgsql-функций/процедур и 4 триггера используются по контракту; компенсации §6.3 — в сервисах; `PlpgsqlGateway` на том же соединении/транзакции.
+- **Как запускать:** схема `db/00_setup.sql` (или `01_migration.sql` + `02_seed.sql`); env `DB_URL`, `DB_USER`, `DB_PASSWORD`, `DB_SCHEMA`, `JWT_SECRET`, `CORS_ALLOWED_ORIGINS`, `PORT`; `.\gradlew.bat bootRun`; Swagger `/api/swagger-ui/index.html`; демо-пароль `Password1!`.
+- **Проверка:** `.\gradlew.bat clean build` (Testcontainers PostgreSQL 16); по модулям — `.\gradlew.bat test --tests "ru.itmo.is.mN.*"` (+ `ru.itmo.is.unit.*`).
+- **Осталось (P1/P2):** employees admin (list/get/patch/delete/reset), clients, catalog CRUD (spots/types/repair-centers/opponents), inventory history/pricing/attention/recommendation, transfer remove/cancel, analytics financial/inventory/reports/export/forecast/transfer-advice/pricing, notifications read-all/create.
+- **Допущения:** D-ANL-формулы dashboard (OQ-3), `ddl-auto=none`, 365-дневный `DurationIntervalUserType`, `transfersCount` без даты, `TransferService.create` → 409 при повторной упаковке, OI-11 (lowercase enum → 400). Гигиена перед сдачей: откатить комментарий в `step_2/dml.sql`, убрать `step_2/.$ER.drawio.bkp`.
