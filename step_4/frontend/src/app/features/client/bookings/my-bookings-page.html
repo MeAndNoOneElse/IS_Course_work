@@ -1,0 +1,75 @@
+<section class="gp-page gp-my-bookings">
+  <gp-page-header
+    title="Мои брони"
+    subtitle="Все бронирования по вашему аккаунту. Будущие брони можно отменить."
+  />
+
+  <div class="gp-my-bookings__toolbar">
+    <label class="gp-field--inline" for="my-bookings-status">Статус</label>
+    <select
+      id="my-bookings-status"
+      class="gp-select"
+      [ngModel]="status()"
+      (ngModelChange)="onFilterChange($event)"
+    >
+      @for (option of statusOptions; track option.value) {
+        <option [value]="option.value">{{ option.label }}</option>
+      }
+    </select>
+  </div>
+
+  @if (store.error(); as problem) {
+    <gp-error-panel [problem]="problem" (retry)="retry()" />
+  } @else if (!store.loading() && store.items().length === 0) {
+    <div class="gp-panel">
+      <gp-empty-state
+        icon="pi-calendar"
+        [title]="ru.empty.noBookingsClient"
+        description="Подберите инвентарь на нужные даты — бронь создаётся за пару шагов."
+        actionLabel="Найти инвентарь"
+        (action)="goSearch()"
+      />
+    </div>
+  } @else {
+    <gp-data-table
+      [value]="store.items()"
+      [loading]="store.loading()"
+      [totalRecords]="store.total()"
+      [rows]="store.query().size"
+      [first]="first()"
+      emptyMessage="Пока нет броней"
+      (pageChange)="onPageChange($event)"
+      (rowClick)="onRowClick($event)"
+    >
+      <ng-template pTemplate="header">
+        <tr>
+          <th scope="col">Номер</th>
+          <th scope="col">Инвентарь</th>
+          <th scope="col">Размер</th>
+          <th scope="col">Точка</th>
+          <th scope="col">Начало</th>
+          <th scope="col">Окончание</th>
+          <th scope="col" class="gp-my-bookings__number">Цена</th>
+          <th scope="col">Статус</th>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="body" let-row>
+        <tr
+          tabindex="0"
+          (keydown.enter)="onRowClick(row)"
+        >
+          <td>{{ row.id }}</td>
+          <td>{{ row.typeName ?? '—' }}</td>
+          <td>{{ row.size ?? '—' }}</td>
+          <td>{{ row.spotAddress ?? '—' }}</td>
+          <td>{{ row.start | ruDate }}</td>
+          <td>{{ row.end | ruDate }}</td>
+          <td class="gp-my-bookings__number">{{ row.price | money }}</td>
+          <td>
+            <gp-status-badge [value]="row.status" group="bookingStatus" />
+          </td>
+        </tr>
+      </ng-template>
+    </gp-data-table>
+  }
+</section>

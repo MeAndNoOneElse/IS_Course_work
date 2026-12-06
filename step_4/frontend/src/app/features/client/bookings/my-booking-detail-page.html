@@ -1,0 +1,63 @@
+<section class="gp-page gp-booking-detail">
+  <gp-page-header
+    title="Бронь"
+    [breadcrumbs]="[{ label: 'Мои брони', routerLink: '/my/bookings' }, { label: 'Карточка брони' }]"
+  />
+
+  @if (loading()) {
+    <gp-loading-skeleton variant="text" [rows]="6" />
+  } @else if (error(); as problem) {
+    <gp-error-panel [problem]="problem" (retry)="retry()" (back)="backToList()" backLabel="К списку броней" />
+  } @else if (item(); as booking) {
+    <div class="gp-panel gp-booking-detail__card">
+      <div class="gp-booking-detail__head">
+        <h2 class="gp-booking-detail__title">Бронь №{{ booking.id }}</h2>
+        <gp-status-badge [value]="booking.status" group="bookingStatus" />
+      </div>
+
+      <dl class="gp-booking-detail__list">
+        <div class="gp-booking-detail__row">
+          <dt>Инвентарь</dt>
+          <dd>{{ booking.typeName ?? '—' }}</dd>
+        </div>
+        <div class="gp-booking-detail__row">
+          <dt>Размер</dt>
+          <dd>{{ booking.size ?? '—' }}</dd>
+        </div>
+        <div class="gp-booking-detail__row">
+          <dt>Точка проката</dt>
+          <dd>{{ booking.spotAddress ?? '—' }}</dd>
+        </div>
+        <div class="gp-booking-detail__row">
+          <dt>Начало</dt>
+          <dd>{{ booking.start | ruDate: 'datetime' }}</dd>
+        </div>
+        <div class="gp-booking-detail__row">
+          <dt>Окончание</dt>
+          <dd>{{ booking.end | ruDate: 'datetime' }}</dd>
+        </div>
+        <div class="gp-booking-detail__row">
+          <dt>Стоимость</dt>
+          <dd class="gp-booking-detail__price">{{ booking.price | money }}</dd>
+        </div>
+      </dl>
+
+      @if (conflictMessage(); as message) {
+        <p class="gp-booking-detail__conflict" role="alert">{{ message }}</p>
+      }
+
+      @if (canCancel()) {
+        <div class="gp-actions">
+          <button
+            type="button"
+            class="gp-button gp-button--danger"
+            [disabled]="cancelling()"
+            (click)="onCancel()"
+          >
+            {{ ru.actions.cancelBooking }}
+          </button>
+        </div>
+      }
+    </div>
+  }
+</section>
