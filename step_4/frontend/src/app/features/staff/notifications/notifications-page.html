@@ -1,0 +1,92 @@
+<section class="gp-page gp-notifications">
+  <gp-page-header title="Уведомления" subtitle="Служебные сообщения сотрудников точек проката.">
+    @if (canCreate()) {
+      <button type="button" class="gp-button gp-button--primary" (click)="createOpen.set(true)">
+        Создать уведомление
+      </button>
+    }
+  </gp-page-header>
+
+  <div class="gp-notifications__toolbar">
+    <label class="gp-notifications__switch">
+      <input
+        type="checkbox"
+        [ngModel]="unreadOnly()"
+        (ngModelChange)="toggleUnreadOnly($event)"
+      />
+      <span>Только непрочитанные</span>
+    </label>
+    <button type="button" class="gp-button gp-button--secondary" (click)="onMarkAllRead()">
+      {{ ru.actions.readAll }}
+    </button>
+  </div>
+
+  @if (store.error(); as problem) {
+    <gp-error-panel [problem]="problem" (retry)="refresh()" />
+  } @else if (store.loading()) {
+    <gp-loading-skeleton [rows]="5" />
+  } @else if (store.items().length === 0) {
+    <div class="gp-panel">
+      <gp-empty-state icon="pi-bell" [title]="ru.empty.noNotifications" />
+    </div>
+  } @else {
+    <div class="gp-panel gp-notifications__panel">
+      <ul class="gp-notifications__list">
+        @for (notification of store.items(); track notification.id) {
+          <li
+            class="gp-notifications__row"
+            [class.gp-notifications__row--unread]="!notification.isRead"
+          >
+            <span class="gp-notifications__dot" aria-hidden="true"></span>
+            <div class="gp-notifications__body">
+              <p class="gp-notifications__message">{{ notification.message }}</p>
+              <p class="gp-notifications__meta">
+                {{ notification.createdAt | ruDate: 'datetime' }}
+                @if (notification.readAt) {
+                  · прочитано {{ notification.readAt | ruDate: 'datetime' }}
+                }
+              </p>
+            </div>
+            @if (!notification.isRead) {
+              <button
+                type="button"
+                class="gp-button gp-button--secondary"
+                (click)="onMarkRead(notification.id)"
+              >
+                {{ ru.actions.read }}
+              </button>
+            }
+          </li>
+        }
+      </ul>
+
+      <div class="gp-notifications__paginator">
+        <button
+          type="button"
+          class="gp-button gp-button--secondary"
+          [disabled]="store.query().page === 0"
+          (click)="onPageChange({ page: store.query().page - 1, size: store.query().size })"
+        >
+          Назад
+        </button>
+        <span>Страница {{ store.query().page + 1 }}</span>
+        <button
+          type="button"
+          class="gp-button gp-button--secondary"
+          [disabled]="store.items().length < store.query().size"
+          (click)="onPageChange({ page: store.query().page + 1, size: store.query().size })"
+        >
+          Далее
+        </button>
+      </div>
+    </div>
+  }
+
+  @if (createOpen()) {
+    <gp-create-notification-dialog
+      [employees]="employees()"
+      (created)="onCreated()"
+      (closed)="createOpen.set(false)"
+    />
+  }
+</section>

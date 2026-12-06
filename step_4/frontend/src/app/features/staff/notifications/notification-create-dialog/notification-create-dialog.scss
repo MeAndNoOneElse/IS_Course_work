@@ -1,0 +1,37 @@
+.gp-create-notification {
+  &__list {
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+    max-height: 240px;
+    overflow-y: auto;
+    border: 1px solid var(--gp-border);
+
+    li {
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--gp-border);
+      font-size: var(--gp-font-sm);
+    }
+
+    label {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      cursor: pointer;
+    }
+  }
+
+  &__hint {
+    margin: 4px 0 0;
+    color: var(--gp-warning);
+    font-size: var(--gp-font-xs);
+  }
+
+  &__error {
+    margin: 12px 0 0;
+    padding: 10px 12px;
+    background: var(--gp-danger-bg);
+    color: var(--gp-danger);
+    font-size: var(--gp-font-sm);
+  }
+}

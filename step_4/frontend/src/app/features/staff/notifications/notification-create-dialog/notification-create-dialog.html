@@ -1,0 +1,64 @@
+<gp-dialog-shell header="Создать уведомление" [visible]="true" (visibleChange)="close()" width="560px">
+  <form class="gp-create-notification" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div class="gp-field">
+      <label class="gp-field__label" for="notification-employees">Получатели *</label>
+      <input
+        id="notification-employees"
+        class="gp-input"
+        type="search"
+        placeholder="Поиск по имени или email"
+        [ngModel]="employeeTerm()"
+        (ngModelChange)="employeeTerm.set($event)"
+      />
+      <ul class="gp-create-notification__list">
+        @for (option of filteredOptions(); track option.id) {
+          <li>
+            <label>
+              <input
+                type="checkbox"
+                [checked]="isChecked(option.id)"
+                (change)="toggle(option.id, $any($event.target).checked)"
+              />
+              <span>{{ option.label }}</span>
+            </label>
+          </li>
+        }
+      </ul>
+      @if (selectedIds().size === 0) {
+        <p class="gp-create-notification__hint">Выберите хотя бы одного получателя</p>
+      }
+    </div>
+
+    <div class="gp-field">
+      <label class="gp-field__label" for="notification-message">Текст уведомления *</label>
+      <textarea
+        id="notification-message"
+        class="gp-input"
+        rows="3"
+        formControlName="message"
+        maxlength="2000"
+      ></textarea>
+      @if (form.controls.message.invalid && form.controls.message.touched) {
+        <p class="gp-field__error" role="alert">Введите текст уведомления</p>
+      }
+    </div>
+
+    @if (errorMessage(); as message) {
+      <p class="gp-create-notification__error" role="alert">{{ message }}</p>
+    }
+  </form>
+
+  <div gpDialogFooter class="gp-actions">
+    <button type="button" class="gp-button gp-button--secondary" (click)="close()">
+      {{ ru.common.cancel }}
+    </button>
+    <button
+      type="button"
+      class="gp-button gp-button--primary"
+      [disabled]="submitting()"
+      (click)="submit()"
+    >
+      {{ ru.actions.send }}
+    </button>
+  </div>
+</gp-dialog-shell>
