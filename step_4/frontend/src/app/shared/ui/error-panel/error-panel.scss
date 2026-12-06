@@ -1,0 +1,41 @@
+.gp-error-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px 20px;
+  border: 1px solid var(--gp-danger);
+  border-left-width: 3px;
+  background: var(--gp-status-danger-bg);
+}
+
+.gp-error-panel__icon {
+  font-size: 20px;
+  color: var(--gp-danger);
+}
+
+.gp-error-panel__message {
+  margin: 0;
+  font-size: var(--gp-font-md);
+  font-weight: 600;
+  color: var(--gp-text);
+}
+
+.gp-error-panel__detail {
+  margin: 0;
+  font-size: var(--gp-font-sm);
+  color: var(--gp-text-secondary);
+}
+
+.gp-error-panel__code {
+  margin: 0;
+  font-family: var(--gp-font-mono);
+  font-size: var(--gp-font-xs);
+  color: var(--gp-text-muted);
+}
+
+.gp-error-panel__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}

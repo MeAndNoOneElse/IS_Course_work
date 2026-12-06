@@ -1,0 +1,26 @@
+@if (breadcrumbs().length > 0) {
+  <nav class="gp-page-header__breadcrumbs" aria-label="Навигационная цепочка">
+    @for (crumb of breadcrumbs(); track $index) {
+      @if (crumb.routerLink) {
+        <a class="gp-page-header__crumb" [routerLink]="crumb.routerLink">{{ crumb.label }}</a>
+      } @else {
+        <span class="gp-page-header__crumb gp-page-header__crumb--current">{{ crumb.label }}</span>
+      }
+      @if (!$last) {
+        <span class="gp-page-header__separator" aria-hidden="true">/</span>
+      }
+    }
+  </nav>
+}
+
+<div class="gp-page-header">
+  <div class="gp-page-header__titles">
+    <h1 class="gp-page-header__title">{{ title() }}</h1>
+    @if (subtitle()) {
+      <p class="gp-page-header__subtitle">{{ subtitle() }}</p>
+    }
+  </div>
+  <div class="gp-page-header__actions">
+    <ng-content />
+  </div>
+</div>

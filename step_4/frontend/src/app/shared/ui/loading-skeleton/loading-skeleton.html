@@ -1,0 +1,17 @@
+@if (variant() === 'cards') {
+  <div class="gp-skeleton-cards">
+    @for (item of items(); track item) {
+      <div class="gp-skeleton-card">
+        <p-skeleton height="1.5rem" width="60%" />
+        <p-skeleton height="1rem" width="100%" />
+        <p-skeleton height="1rem" width="80%" />
+      </div>
+    }
+  </div>
+} @else {
+  <div class="gp-skeleton-rows">
+    @for (item of items(); track item) {
+      <p-skeleton [height]="variant() === 'text' ? '1rem' : '2.25rem'" width="100%" />
+    }
+  </div>
+}

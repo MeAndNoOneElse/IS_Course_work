@@ -1,0 +1,68 @@
+:root {
+  /* Blue */
+  --gp-blue-950: #041E3D;
+  --gp-blue-900: #062B5B;
+  --gp-blue-800: #0A3D7A;
+  --gp-blue-700: #0B4F9C;
+  --gp-blue-600: #1565C0;
+  --gp-blue-500: #2F80D6;
+  --gp-blue-300: #8FBCE8;
+  --gp-blue-100: #DCEAF8;
+  --gp-blue-50: #F2F7FD;
+
+  /* Surface / text */
+  --gp-white: #FFFFFF;
+  --gp-bg: #F5F8FC;
+  --gp-border: #D7E2EF;
+  --gp-border-strong: #B7C9DD;
+  --gp-text: #10243A;
+  --gp-text-secondary: #5B6B7C;
+  --gp-text-muted: #8A97A6;
+
+  /* Semantic */
+  --gp-success: #1E7D46;
+  --gp-success-bg: #E7F5EC;
+  --gp-warning: #A86400;
+  --gp-warning-bg: #FFF4E0;
+  --gp-danger: #B3261E;
+  --gp-danger-bg: #FDECEA;
+  --gp-info: #1565C0;
+  --gp-info-bg: #E8F1FB;
+  --gp-focus: #2F80D6;
+
+  /* Radius */
+  --gp-radius-window: 0px;
+  --gp-radius-control: 2px;
+  --gp-radius-button: 4px;
+  --gp-radius-badge: 2px;
+
+  /* Typography */
+  --gp-font-xs: 12px;
+  --gp-font-sm: 14px;
+  --gp-font-md: 16px;
+  --gp-font-lg: 20px;
+  --gp-font-xl: 24px;
+  --gp-font-2xl: 32px;
+  --gp-font-family: Inter, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --gp-font-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+
+  /* Layout */
+  --gp-container: 1440px;
+  --gp-header-public: 64px;
+  --gp-header-staff: 64px;
+  --gp-sidebar: 240px;
+  --gp-sidebar-small: 220px;
+  --gp-page-pad: 24px;
+  --gp-page-pad-mobile: 16px;
+
+  /* Elevation */
+  --gp-shadow-menu: 0 4px 16px rgba(16, 36, 58, 0.12);
+  --gp-shadow-modal: 0 12px 32px rgba(16, 36, 58, 0.18);
+
+  /* Status backgrounds (badge aliases) */
+  --gp-status-success-bg: var(--gp-success-bg);
+  --gp-status-info-bg: var(--gp-info-bg);
+  --gp-status-warning-bg: var(--gp-warning-bg);
+  --gp-status-danger-bg: var(--gp-danger-bg);
+  --gp-status-muted-bg: #EEF2F6;
+}

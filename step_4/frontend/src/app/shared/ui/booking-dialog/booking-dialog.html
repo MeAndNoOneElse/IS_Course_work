@@ -1,0 +1,44 @@
+<gp-dialog-shell
+  header="Бронирование"
+  [visible]="visible()"
+  (visibleChange)="visibleChange.emit($event)"
+>
+  <form class="gp-booking-form" (submit)="$event.preventDefault(); submit()">
+    <p class="gp-booking-form__hint">Предмет инвентаря №{{ inventoryId() }}</p>
+
+    <label class="gp-field">
+      <span class="gp-field__label">Начало</span>
+      <input
+        class="gp-field__control"
+        type="datetime-local"
+        [value]="startModel()"
+        (input)="onStartInput($event)"
+        required
+      />
+    </label>
+
+    <label class="gp-field">
+      <span class="gp-field__label">Окончание</span>
+      <input
+        class="gp-field__control"
+        type="datetime-local"
+        [value]="endModel()"
+        (input)="onEndInput($event)"
+        required
+      />
+    </label>
+
+    @if (errorMessage()) {
+      <p class="gp-booking-form__error" role="alert">{{ errorMessage() }}</p>
+    }
+
+    <div gpDialogFooter class="gp-booking-form__actions">
+      <button type="button" class="gp-button gp-button--secondary" (click)="close()">
+        Отмена
+      </button>
+      <button type="submit" class="gp-button gp-button--primary" [disabled]="submitting()">
+        Забронировать
+      </button>
+    </div>
+  </form>
+</gp-dialog-shell>

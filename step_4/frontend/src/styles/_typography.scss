@@ -1,0 +1,43 @@
+@layer app {
+  body {
+    font-size: var(--gp-font-md);
+    font-weight: 400;
+    line-height: 1.5;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--gp-text);
+  }
+
+  h1 {
+    font-size: var(--gp-font-xl);
+  }
+
+  h2 {
+    font-size: var(--gp-font-lg);
+  }
+
+  h3 {
+    font-size: var(--gp-font-md);
+  }
+
+  small {
+    font-size: var(--gp-font-xs);
+  }
+
+  .gp-text-muted {
+    color: var(--gp-text-muted);
+  }
+
+  .gp-text-secondary {
+    color: var(--gp-text-secondary);
+  }
+
+  .gp-mono {
+    font-family: var(--gp-font-mono);
+  }
+}

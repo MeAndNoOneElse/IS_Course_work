@@ -1,0 +1,50 @@
+<div class="gp-data-table">
+  <div class="gp-data-table__range" aria-live="polite">{{ rangeLabel() }}</div>
+
+  @if (loading()) {
+    <div class="gp-data-table__skeleton" aria-hidden="true">
+      @for (row of skeletonRows(); track row) {
+        <p-skeleton height="2.25rem" width="100%" />
+      }
+    </div>
+  }
+
+  <div class="gp-data-table__scroll">
+    <p-table
+      [value]="tableRows()"
+      [lazy]="lazy()"
+      [paginator]="true"
+      [alwaysShowPaginator]="false"
+      [rows]="rows()"
+      [first]="first()"
+      [totalRecords]="totalRecords()"
+      [rowsPerPageOptions]="[10, 20, 50]"
+      [sortMode]="'single'"
+      [rowHover]="true"
+      [tableStyle]="{ 'min-width': '100%' }"
+      (onPage)="onPage($event)"
+      (onSort)="onSort($event)"
+      (click)="onTableClick($event)"
+    >
+      <ng-template pTemplate="header">
+        @if (headerTemplate(); as header) {
+          <ng-container *ngTemplateOutlet="header" />
+        }
+      </ng-template>
+
+      <ng-template pTemplate="body" let-row>
+        @if (bodyTemplate(); as body) {
+          <ng-container
+            *ngTemplateOutlet="body; context: { $implicit: row }"
+          />
+        }
+      </ng-template>
+
+      <ng-template pTemplate="emptymessage">
+        <tr class="p-datatable-emptymessage">
+          <td>{{ emptyMessage() }}</td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </div>
+</div>

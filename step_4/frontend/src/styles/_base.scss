@@ -1,0 +1,175 @@
+@layer app {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    height: 100%;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--gp-bg);
+    color: var(--gp-text);
+    font-family: var(--gp-font-family);
+    font-size: var(--gp-font-md);
+    line-height: 1.5;
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  p {
+    overflow-wrap: anywhere;
+  }
+
+  a {
+    color: var(--gp-blue-700);
+  }
+
+  button {
+    font-family: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--gp-focus);
+    outline-offset: 1px;
+  }
+
+  .gp-container {
+    width: 100%;
+    max-width: var(--gp-container);
+    margin: 0 auto;
+    padding: 0 var(--gp-page-pad);
+  }
+
+  .gp-page {
+    display: block;
+    width: 100%;
+  }
+
+  .gp-panel {
+    padding: 20px;
+    border: 1px solid var(--gp-border);
+    border-radius: var(--gp-radius-window);
+    background: var(--gp-white);
+  }
+
+  .gp-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .gp-form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 16px;
+  }
+
+  .gp-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 16px;
+    border: 1px solid transparent;
+    border-radius: var(--gp-radius-button);
+    font-family: var(--gp-font-family);
+    font-size: var(--gp-font-sm);
+    font-weight: 500;
+    line-height: 1;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .gp-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  .gp-button--primary {
+    background: var(--gp-blue-600);
+    border-color: var(--gp-blue-600);
+    color: var(--gp-white);
+  }
+
+  .gp-button--primary:hover:not(:disabled) {
+    background: var(--gp-blue-500);
+    border-color: var(--gp-blue-500);
+  }
+
+  .gp-button--secondary {
+    background: var(--gp-white);
+    border-color: var(--gp-blue-600);
+    color: var(--gp-blue-700);
+  }
+
+  .gp-button--secondary:hover:not(:disabled) {
+    background: var(--gp-blue-50);
+  }
+
+  .gp-button--danger {
+    background: var(--gp-danger);
+    border-color: var(--gp-danger);
+    color: var(--gp-white);
+  }
+
+  .gp-link {
+    color: var(--gp-blue-700);
+    font-size: var(--gp-font-sm);
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .gp-link:hover {
+    text-decoration: underline;
+  }
+
+  .gp-icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border: 1px solid transparent;
+    border-radius: var(--gp-radius-button);
+    background: transparent;
+    color: var(--gp-text-secondary);
+    cursor: pointer;
+  }
+
+  .gp-icon-button:hover {
+    background: var(--gp-blue-50);
+    color: var(--gp-blue-700);
+  }
+
+  .gp-mobile-only {
+    display: none;
+  }
+
+  @media (max-width: 899px) {
+    .gp-container {
+      padding: 0 var(--gp-page-pad-mobile);
+    }
+
+    .gp-mobile-only {
+      display: inline-flex;
+    }
+
+    .gp-desktop-only {
+      display: none;
+    }
+  }
+}

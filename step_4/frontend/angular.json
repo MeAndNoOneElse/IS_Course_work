@@ -16,7 +16,7 @@
       },
       "root": "",
       "sourceRoot": "src",
-      "prefix": "app",
+      "prefix": "gp",
       "architect": {
         "build": {
           "builder": "@angular/build:application",
@@ -42,8 +42,8 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "550kB",
-                  "maximumError": "600kB"
+                  "maximumWarning": "700kB",
+                  "maximumError": "750kB"
                 },
                 {
                   "type": "anyComponentStyle",

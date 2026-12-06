@@ -1,0 +1,20 @@
+<div class="gp-error-panel" role="alert">
+  <i class="pi pi-exclamation-triangle gp-error-panel__icon" aria-hidden="true"></i>
+  <p class="gp-error-panel__message">{{ presentation().message }}</p>
+  @if (presentation().detail) {
+    <p class="gp-error-panel__detail">{{ presentation().detail }}</p>
+  }
+  @if (presentation().code) {
+    <p class="gp-error-panel__code">{{ presentation().code }}</p>
+  }
+  <div class="gp-error-panel__actions">
+    <button type="button" class="gp-button gp-button--primary" (click)="retry.emit()">
+      Повторить
+    </button>
+    @if (backLabel()) {
+      <button type="button" class="gp-button gp-button--secondary" (click)="back.emit()">
+        {{ backLabel() }}
+      </button>
+    }
+  </div>
+</div>

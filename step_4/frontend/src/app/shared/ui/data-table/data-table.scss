@@ -1,0 +1,39 @@
+.gp-data-table {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.gp-data-table__range {
+  font-size: var(--gp-font-xs);
+  color: var(--gp-text-secondary);
+}
+
+.gp-data-table__scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.gp-data-table__skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 0;
+}
+
+:host ::ng-deep .p-datatable {
+  border-radius: var(--gp-radius-window);
+}
+
+:host ::ng-deep .p-datatable .p-datatable-thead > tr > th {
+  font-size: var(--gp-font-xs);
+  font-weight: 600;
+}
+
+@media (max-width: 599px) {
+  :host ::ng-deep .p-paginator {
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+}

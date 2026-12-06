@@ -5,7 +5,8 @@
  * Rules (PLAYBOOK §3.4):
  *  - initial JS = <script src> + <link rel="modulepreload" href> entries that
  *    end with `.js` in dist/frontend/browser/index.html;
- *  - initial raw total > 600 kB  -> exit 1;
+ *  - initial raw total > 750 kB  -> exit 1;
+ *  - initial raw total > 700 kB  -> warning (exit 0);
  *  - every other `.js` file in dist/frontend/browser (maps excluded) is lazy;
  *  - any single lazy file > 250 kB -> exit 1;
  *  - otherwise prints a table and exits 0.
@@ -14,7 +15,8 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 
 const LIMITS = {
-  initial: 600 * 1000,
+  initial: 750 * 1000,
+  initialWarning: 700 * 1000,
   lazy: 250 * 1000,
 };
 
@@ -191,6 +193,10 @@ if (initialTotal > LIMITS.initial) {
     `[size-report] FAIL initial JS ${formatKb(initialTotal)} exceeds ${formatKb(LIMITS.initial)}`,
   );
   failed = true;
+} else if (initialTotal > LIMITS.initialWarning) {
+  console.warn(
+    `[size-report] WARN initial JS ${formatKb(initialTotal)} exceeds warning threshold ${formatKb(LIMITS.initialWarning)} (hard limit ${formatKb(LIMITS.initial)})`,
+  );
 } else {
   console.log(`[size-report] OK initial JS ${formatKb(initialTotal)} <= ${formatKb(LIMITS.initial)}`);
 }

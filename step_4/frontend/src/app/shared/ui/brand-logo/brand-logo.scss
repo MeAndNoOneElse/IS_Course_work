@@ -1,0 +1,29 @@
+.gp-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--gp-blue-700);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.gp-brand__mark {
+  width: 32px;
+  height: 26px;
+  flex-shrink: 0;
+}
+
+.gp-brand__text {
+  font-size: var(--gp-font-lg);
+  font-weight: 700;
+  color: var(--gp-blue-900);
+}
+
+.gp-brand--sm .gp-brand__mark {
+  width: 26px;
+  height: 21px;
+}
+
+.gp-brand--sm .gp-brand__text {
+  font-size: var(--gp-font-md);
+}

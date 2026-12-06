@@ -1,0 +1,112 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.gp-public-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  height: var(--gp-header-public);
+  background: var(--gp-white);
+  border-bottom: 1px solid var(--gp-border);
+}
+
+.gp-public-header__inner {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  max-width: var(--gp-container);
+  height: 100%;
+  margin: 0 auto;
+  padding: 0 var(--gp-page-pad);
+}
+
+.gp-public-header__brand {
+  display: inline-flex;
+  text-decoration: none;
+}
+
+.gp-public-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+}
+
+.gp-public-nav__link {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--gp-radius-button);
+  color: var(--gp-text-secondary);
+  font-size: var(--gp-font-sm);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.gp-public-nav__link:hover {
+  background: var(--gp-blue-50);
+  color: var(--gp-blue-700);
+}
+
+.gp-public-nav__link.gp-active {
+  background: var(--gp-blue-100);
+  color: var(--gp-blue-900);
+}
+
+.gp-public-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.gp-user-name {
+  font-size: var(--gp-font-sm);
+  font-weight: 500;
+  color: var(--gp-text);
+  white-space: nowrap;
+}
+
+.gp-public-content {
+  flex: 1;
+  padding: var(--gp-page-pad) 0 48px;
+}
+
+.gp-drawer-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.gp-drawer-nav__link {
+  display: block;
+  padding: 12px;
+  border-radius: var(--gp-radius-button);
+  color: var(--gp-text);
+  font-size: var(--gp-font-sm);
+  text-decoration: none;
+}
+
+.gp-drawer-nav__link:hover,
+.gp-drawer-nav__link.gp-active {
+  background: var(--gp-blue-100);
+  color: var(--gp-blue-900);
+}
+
+@media (max-width: 899px) {
+  .gp-public-nav {
+    display: none;
+  }
+
+  .gp-public-header__inner {
+    gap: 12px;
+    padding: 0 var(--gp-page-pad-mobile);
+  }
+
+  .gp-public-header__actions {
+    margin-left: auto;
+  }
+}

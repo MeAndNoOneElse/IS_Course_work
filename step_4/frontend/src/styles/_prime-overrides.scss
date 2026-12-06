@@ -1,0 +1,35 @@
+@layer app {
+  .p-datatable {
+    border-radius: var(--gp-radius-window);
+  }
+
+  .p-datatable .p-datatable-thead > tr > th {
+    font-weight: 600;
+  }
+
+  .p-dialog,
+  .p-confirmdialog,
+  .p-drawer {
+    border-radius: var(--gp-radius-window);
+  }
+
+  .p-dialog .p-dialog-header,
+  .p-confirmdialog .p-dialog-header {
+    border-bottom: 1px solid var(--gp-border);
+  }
+
+  .p-toast .p-toast-message {
+    border-radius: var(--gp-radius-window);
+  }
+
+  .p-button {
+    border-radius: var(--gp-radius-button);
+  }
+
+  .p-inputtext,
+  .p-select,
+  .p-inputnumber,
+  .p-datepicker {
+    border-radius: var(--gp-radius-control);
+  }
+}
