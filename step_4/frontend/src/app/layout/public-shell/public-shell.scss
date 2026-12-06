@@ -67,7 +67,22 @@
   font-size: var(--gp-font-sm);
   font-weight: 500;
   color: var(--gp-text);
+  text-decoration: none;
   white-space: nowrap;
+}
+
+.gp-user-name:hover {
+  color: var(--gp-blue-700);
+  text-decoration: underline;
+}
+
+.gp-drawer-nav__link--button {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font-family: var(--gp-font-family);
+  text-align: left;
+  cursor: pointer;
 }
 
 .gp-public-content {

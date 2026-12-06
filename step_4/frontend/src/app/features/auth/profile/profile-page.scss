@@ -1,0 +1,54 @@
+:host {
+  display: block;
+}
+
+.gp-profile {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.gp-profile__card {
+  max-width: 640px;
+}
+
+.gp-profile__list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.gp-profile__row {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--gp-border);
+}
+
+.gp-profile__row:last-child {
+  border-bottom: none;
+}
+
+.gp-profile__label {
+  margin: 0;
+  font-size: var(--gp-font-sm);
+  color: var(--gp-text-secondary);
+}
+
+.gp-profile__value {
+  margin: 0;
+  font-size: var(--gp-font-sm);
+  color: var(--gp-text);
+}
+
+.gp-profile__actions {
+  margin-top: 20px;
+}
+
+@media (max-width: 599px) {
+  .gp-profile__row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}

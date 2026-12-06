@@ -14,17 +14,18 @@ import { parseProblemBody } from './problem-parser';
 /** Marks a request that was already replayed after a token refresh (one retry max). */
 export const AUTH_RETRY = new HttpContextToken<boolean>(() => false);
 
-const AUTH_PATHS = new Set(['/auth/login', '/auth/client/register', '/auth/refresh']);
+const AUTH_PATHS = ['/auth/login', '/auth/client/register', '/auth/refresh'];
 
-function relativePath(url: string, baseUrl: string): string {
-  if (url.startsWith(baseUrl)) {
+function relativePath(url: string, baseUrl: string | null): string {
+  if (baseUrl && url.startsWith(baseUrl)) {
     return url.slice(baseUrl.length) || '/';
   }
-  return url;
+  const withoutOrigin = url.replace(/^[a-z][a-z\d+\-.]*:\/\/[^/]+/i, '');
+  return withoutOrigin || '/';
 }
 
 function isAuthEndpoint(path: string): boolean {
-  return AUTH_PATHS.has(path);
+  return AUTH_PATHS.some((candidate) => path === candidate || path.endsWith(candidate));
 }
 
 function isPublicGet(method: string, path: string): boolean {
@@ -46,15 +47,22 @@ function withAuthorization(request: HttpRequest<unknown>, token: string | null):
   return request.clone({ setHeaders: { Authorization: `Bearer ${token}` } });
 }
 
+/**
+ * Adds the bearer token and performs a single refresh + retry for expired access tokens.
+ *
+ * Registered as the *inner* interceptor (`[errorInterceptor, authInterceptor]`) so it
+ * receives raw `HttpErrorResponse` values; `errorInterceptor` normalizes the final
+ * error afterwards.
+ */
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
-  const baseUrl = inject(API_BASE_URL);
+  const baseUrl = inject(API_BASE_URL, { optional: true });
   const tokens = inject(TokenStorage);
   const coordinator = inject(RefreshCoordinator);
   const auth = inject(AuthService);
   const router = inject(Router);
   const toast = inject(ToastService);
 
-  const path = relativePath(request.url, baseUrl);
+  const path = relativePath(request.url, baseUrl ?? null);
   const isAuth = isAuthEndpoint(path);
   const outgoing =
     isAuth || isPublicGet(request.method, path)

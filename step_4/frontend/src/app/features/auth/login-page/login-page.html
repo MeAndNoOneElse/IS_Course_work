@@ -1,0 +1,67 @@
+<section class="gp-auth">
+  <div class="gp-auth__panel gp-panel">
+    <h1 class="gp-auth__title">Вход</h1>
+    <p class="gp-auth__subtitle">
+      Войдите, чтобы управлять бронями и арендами.
+    </p>
+
+    @if (networkProblem(); as problem) {
+      <gp-error-panel [problem]="problem" (retry)="submit()" />
+    }
+
+    <form class="gp-auth__form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <div class="gp-field">
+        <label class="gp-field__label" for="login-email">Email</label>
+        <input
+          id="login-email"
+          class="gp-input"
+          type="email"
+          formControlName="email"
+          autocomplete="email"
+          inputmode="email"
+          [attr.aria-invalid]="isInvalid('email') ? 'true' : null"
+          [attr.aria-describedby]="isInvalid('email') || fieldError('email') ? 'login-email-error' : null"
+        />
+        @if (fieldError('email'); as message) {
+          <p class="gp-field__error" id="login-email-error">{{ message }}</p>
+        } @else if (isInvalid('email')) {
+          <p class="gp-field__error" id="login-email-error">Введите корректный email</p>
+        }
+      </div>
+
+      <div class="gp-field">
+        <label class="gp-field__label" for="login-password">Пароль</label>
+        <input
+          id="login-password"
+          class="gp-input"
+          type="password"
+          formControlName="password"
+          autocomplete="current-password"
+          [attr.aria-invalid]="isInvalid('password') ? 'true' : null"
+          [attr.aria-describedby]="isInvalid('password') || fieldError('password') ? 'login-password-error' : null"
+        />
+        @if (fieldError('password'); as message) {
+          <p class="gp-field__error" id="login-password-error">{{ message }}</p>
+        } @else if (isInvalid('password')) {
+          <p class="gp-field__error" id="login-password-error">Минимум 8 символов</p>
+        }
+      </div>
+
+      @if (credentialMessage(); as message) {
+        <p class="gp-auth__error" role="alert">{{ message }}</p>
+      }
+
+      <button type="submit" class="gp-button gp-button--primary gp-auth__submit" [disabled]="submitting()">
+        @if (submitting()) {
+          <i class="pi pi-spinner pi-spin gp-auth__spinner" aria-hidden="true"></i>
+        }
+        <span>{{ ru.actions.login }}</span>
+      </button>
+    </form>
+
+    <p class="gp-auth__alt">
+      Нет аккаунта?
+      <a class="gp-link" routerLink="/register">{{ ru.actions.register }}</a>
+    </p>
+  </div>
+</section>

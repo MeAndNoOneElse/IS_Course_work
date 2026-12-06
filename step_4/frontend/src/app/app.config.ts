@@ -31,7 +31,7 @@ export const appConfig: ApplicationConfig = {
       }),
       withRouterConfig({ onSameUrlNavigation: 'ignore' }),
     ),
-    provideHttpClient(withInterceptors([authInterceptor, errorInterceptor])),
+    provideHttpClient(withInterceptors([errorInterceptor, authInterceptor])),
     providePrimeNG({
       theme: {
         preset: GpPreset,

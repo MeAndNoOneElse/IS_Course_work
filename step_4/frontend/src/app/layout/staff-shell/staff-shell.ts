@@ -1,11 +1,14 @@
-import { Component, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { DrawerModule } from 'primeng/drawer';
+import { filter } from 'rxjs';
 
 import { AuthService } from '@core/auth/auth.service';
 import { SessionService } from '@core/auth/session.service';
 import { RU } from '@core/i18n/ru';
 import { NotificationPollingService } from '@core/services/notification-polling.service';
+import { ToastService } from '@core/services/toast.service';
 import { BrandLogo } from '@shared/ui/brand-logo/brand-logo';
 
 import { NotificationBell } from './notification-bell/notification-bell';
@@ -37,6 +40,17 @@ export class StaffShell {
 
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
+  private readonly currentUrl = signal(this.router.url);
+
+  constructor() {
+    this.router.events
+      .pipe(
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        takeUntilDestroyed(inject(DestroyRef)),
+      )
+      .subscribe((event) => this.currentUrl.set(event.urlAfterRedirects));
+  }
 
   protected readonly navItems = computed<StaffNavItem[]>(() => {
     const items: StaffNavItem[] = [
@@ -57,9 +71,19 @@ export class StaffShell {
     return items;
   });
 
+  protected readonly sectionLabel = computed(() => {
+    const url = this.currentUrl().split(/[?#]/)[0];
+    const match = [...this.navItems()]
+      .filter((item) => url === item.link || url.startsWith(`${item.link}/`))
+      .sort((left, right) => right.link.length - left.link.length)[0];
+    return match?.label ?? '';
+  });
+
   protected logout(): void {
+    this.drawerOpen.set(false);
     this.auth.logout().subscribe({
       complete: () => {
+        this.toast.success(RU.messages.logoutSuccess);
         void this.router.navigateByUrl('/');
       },
     });

@@ -39,7 +39,7 @@
 
     <div class="gp-public-header__actions">
       @if (session.user(); as user) {
-        <span class="gp-user-name">{{ user.name }}</span>
+        <a class="gp-user-name gp-user-link" routerLink="/profile">{{ user.name }}</a>
         <button type="button" class="gp-button gp-button--secondary" (click)="logout()">
           {{ ru.actions.logout }}
         </button>
@@ -88,6 +88,23 @@
       <a class="gp-drawer-nav__link" routerLink="/app" routerLinkActive="gp-active" (click)="closeDrawer()">
         {{ ru.nav.staffArea }}
       </a>
+    }
+    @if (session.user()) {
+      <a
+        class="gp-drawer-nav__link"
+        routerLink="/profile"
+        routerLinkActive="gp-active"
+        (click)="closeDrawer()"
+      >
+        {{ ru.nav.profile }}
+      </a>
+      <button
+        type="button"
+        class="gp-drawer-nav__link gp-drawer-nav__link--button"
+        (click)="logout()"
+      >
+        {{ ru.actions.logout }}
+      </button>
     }
     @if (!session.user()) {
       <a class="gp-drawer-nav__link" routerLink="/login" (click)="closeDrawer()">

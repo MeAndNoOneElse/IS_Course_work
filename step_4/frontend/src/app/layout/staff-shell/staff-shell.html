@@ -30,7 +30,13 @@
         <i class="pi pi-bars" aria-hidden="true"></i>
       </button>
 
-      <span class="gp-staff-topbar__section">Служебная часть</span>
+      <nav class="gp-staff-breadcrumbs" aria-label="Хлебные крошки">
+        <a class="gp-staff-breadcrumbs__link" routerLink="/app">Служебная часть</a>
+        @if (sectionLabel()) {
+          <span class="gp-staff-breadcrumbs__separator" aria-hidden="true">/</span>
+          <span class="gp-staff-breadcrumbs__current">{{ sectionLabel() }}</span>
+        }
+      </nav>
 
       <div class="gp-staff-topbar__right">
         @if (session.user()?.spotAddress; as address) {
@@ -38,7 +44,7 @@
         }
         <gp-notification-bell [unreadCount]="polling.unreadCount()" />
         @if (session.user(); as user) {
-          <span class="gp-staff-topbar__user">{{ user.name }}</span>
+          <a class="gp-staff-topbar__user" routerLink="/profile">{{ user.name }}</a>
         }
         <button type="button" class="gp-button gp-button--secondary" (click)="logout()">
           {{ ru.actions.logout }}
@@ -73,5 +79,11 @@
         {{ item.label }}
       </a>
     }
+    <a class="gp-staff-nav__link" routerLink="/profile" routerLinkActive="gp-active" (click)="closeDrawer()">
+      {{ ru.nav.profile }}
+    </a>
+    <button type="button" class="gp-staff-nav__link gp-staff-nav__link--button" (click)="logout()">
+      {{ ru.actions.logout }}
+    </button>
   </nav>
 </p-drawer>

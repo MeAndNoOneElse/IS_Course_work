@@ -5,6 +5,7 @@ import { DrawerModule } from 'primeng/drawer';
 import { AuthService } from '@core/auth/auth.service';
 import { SessionService } from '@core/auth/session.service';
 import { RU } from '@core/i18n/ru';
+import { ToastService } from '@core/services/toast.service';
 import { BrandLogo } from '@shared/ui/brand-logo/brand-logo';
 
 @Component({
@@ -21,10 +22,13 @@ export class PublicShell {
   protected readonly drawerOpen = signal(false);
 
   private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
 
   protected logout(): void {
+    this.drawerOpen.set(false);
     this.auth.logout().subscribe({
       complete: () => {
+        this.toast.success(RU.messages.logoutSuccess);
         void this.router.navigateByUrl('/');
       },
     });

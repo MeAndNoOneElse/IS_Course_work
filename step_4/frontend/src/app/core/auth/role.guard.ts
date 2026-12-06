@@ -7,7 +7,7 @@ import { AuthService } from './auth.service';
 import { SessionService } from './session.service';
 
 export function roleGuard(roles: readonly Role[]): CanActivateFn {
-  return async () => {
+  return async (_route, state) => {
     const auth = inject(AuthService);
     const session = inject(SessionService);
     const router = inject(Router);
@@ -16,7 +16,7 @@ export function roleGuard(roles: readonly Role[]): CanActivateFn {
 
     const user = session.user();
     if (!session.isAuthenticated() || !user) {
-      return router.createUrlTree(['/login'], { queryParams: { returnUrl: router.url } });
+      return router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
     }
 
     if (roles.includes(user.role)) {
