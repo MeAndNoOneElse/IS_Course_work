@@ -186,4 +186,62 @@
 - В `GET /inventory` размер предмета — `itemSize`, размер страницы — `size`.
 - `POST /rents` — только сотрудник; `clientId` передаётся в теле.
 - P2-маршруты (`/clients*`, `/opponents*`, repair-centers CRUD,
-  `forecast/refresh`, `pricing-recommendation`) отсутствуют намеренно.
+  `forecast/refresh`, `pricing-recommendation`) реализованы — см. раздел 10.
+
+## 10. P2 additions (+2–3 минуты)
+
+### Clients (manager)
+
+- `GET /api/clients?page=0&size=20&search=Анна` → `200`, поиск по Name/Email.
+- `GET /api/clients/3` → карточка.
+- `GET /api/clients/3/history` → `rentsCount=1, overdueRents=1, damagesCount=0,
+  totalSpent=0.00, reliabilityScore=85`.
+
+### Opponents и цены (manager)
+
+1. `GET /api/opponents` → массив.
+2. `POST /api/opponents`:
+```json
+{ "orgName":"DemoCompetitor", "address":"ул. Тестовая, 5" }
+```
+→ `201`.
+3. `GET /api/opponents/1/prices` → 2 строки.
+4. `PUT /api/opponents/1/prices` — полная замена списка:
+```json
+[ { "inventoryTypeId":1, "size":160.0, "amount":2100 } ]
+```
+→ `200`, старые цены заменены.
+5. `DELETE` нового конкурента → `204`; цены каскадом. `DELETE /opponents/1` —
+   `204`, если нет ссылок.
+
+### Repair-centers CRUD (manager)
+
+1. `GET /api/repair-centers` (P1) → `200`, `id asc`.
+2. `POST /api/repair-centers {"address":"Новый ангар"}` → `201`.
+3. `PATCH /api/repair-centers/{id} {"address":"..."}` → `200`.
+4. `DELETE /api/repair-centers/1` (есть `repairrequest 1`) → `409 ENTITY_IN_USE`.
+5. `DELETE` нового пункта → `204`.
+
+### Forecast refresh и pricing-recommendation (manager)
+
+1. `POST /api/analytics/forecast/refresh` → `204`; `DemandForecast` пересчитан
+   (удалены `>= today`, вставлены `+1..+3` по ISODOW, `round(rents/4)`).
+2. `GET /api/analytics/forecast?from=<today>&to=<today+3>` → строки прогноза.
+3. `GET /api/analytics/pricing-recommendation?spotId=1&typeId=1&size=160` → `200`;
+   seed: `currentPrice=1500.00`, `recommendedPrice=1725.00` (спрос 13, ×1.15).
+4. `GET /api/analytics/pricing-recommendation?spotId=999999&typeId=1` → `404`
+   `detail="Точка проката не найдена"`.
+5. `GET /api/analytics/pricing-recommendation?spotId=3&typeId=3` → `404`
+   `detail="Нет данных для рекомендации цены"`.
+6. `size=0` → `400 field=size`.
+
+### Негативные/границы P2
+
+- `GET /api/clients?size=101` → `400`.
+- `PUT /api/opponents/1/prices` с `[null]` → `400 items[0]`; `amount` дробный →
+  `400 items[0].amount`; дубликаты `(type,size)` → `400 items`.
+- `POST/PATCH/DELETE /repair-centers` без MANAGER → `403`.
+- `POST /api/analytics/forecast/refresh` без MANAGER → `403`.
+
+> P2 закрывает контракт: 82/82 endpoint. `UnknownRoutesIT` — единственный
+> scope-тест; `P2ScopeIT` больше нет.

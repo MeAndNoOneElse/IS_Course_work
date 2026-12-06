@@ -373,3 +373,73 @@ Notification "1" --> "*" AddressTo
 | Аналитика без отчётов | `AnalyticsController` + `ReportService` |
 | `UserService` | `AuthService` + `EmployeeService` + `ClientService` |
 | «Облачная» сущность DTO | DTO в `web.dto` (records/классы) |
+
+## 5. P2 additions (14 endpoint)
+
+```mermaid
+classDiagram
+direction LR
+
+class ClientController {
+  +list()
+  +get()
+  +history()
+}
+class ClientService
+class ClientHistoryRepository
+
+class OpponentController {
+  +list()
+  +create()
+  +update()
+  +delete()
+  +prices()
+  +replacePrices()
+}
+class OpponentService
+class OpponentRepository
+class OpponentPriceRepository
+
+class ForecastRefreshService {
+  +refresh()
+}
+class PricingRecommendationService {
+  +recommend()
+}
+
+class Opponent {
+  +Long id
+  +String orgName
+  +String address
+}
+class OpponentPrice {
+  +Long id
+  +Long inventoryType
+  +Long opSpotId
+  +Float size
+  +Integer amount
+}
+
+ClientController --> ClientService
+ClientService --> ClientHistoryRepository
+OpponentController --> OpponentService
+OpponentService --> OpponentRepository
+OpponentService --> OpponentPriceRepository
+OpponentPrice "*" --> "1" Opponent : opspotid
+OpponentPrice "*" --> "1" InventoryType : inventorytype
+AnalyticsController --> ForecastRefreshService
+AnalyticsController --> PricingRecommendationService
+ForecastRefreshService --> DemandForecast
+PricingRecommendationService --> Pricing
+PricingRecommendationService --> OpponentPrice
+```
+
+- `CatalogController`: `POST/PATCH/DELETE /repair-centers` (MANAGER);
+  `GET /repair-centers` остаётся P1.
+- `Opponent` (`opponents`: `orgname`, `address`), `OpponentPrice`
+  (`opponentprices`: `inventorytype`, `opspotid`, `size`, `amount INT`).
+- `POST /analytics/forecast/refresh` — `ForecastRefreshService` +
+  `DemandForecast`, 204.
+- `GET /analytics/pricing-recommendation` — `PricingRecommendationService`,
+  `Pricing`/`OpponentPrice`/`DemandForecast`.
+- Итог: 82 endpoint, 20 JPA-сущностей, 566 тестов.

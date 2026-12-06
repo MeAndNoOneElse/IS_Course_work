@@ -32,11 +32,10 @@
 
 ### 1.3. Результат
 
-- **68 endpoint** реализовано: 42 операции P0 + 26 операций P1.
-- Остальные **14 операций P2** зафиксированы контрактом, но в текущую итерацию не
-  входят.
-- **510 автоматических тестов**, полный `clean build` зелёный.
+- **82 endpoint** реализовано: 42 операции P0 + 26 операций P1 + 14 операций P2.
+- **566 автоматических тестов**, полный `clean build` зелёный.
 - Исполняемый bootJar (Java 17), готовый к запуску на helios/локально.
+- Контракт `openapi.yaml` закрыт полностью: **82/82**.
 
 ---
 
@@ -77,13 +76,14 @@ ru.itmo.is
 │   └── web           PageResponse, SortParameters, SortWhitelist
 ├── auth
 ├── employee
-├── catalog           RentalSpot, InventoryType, RepairCenter
+├── client
+├── catalog           RentalSpot, InventoryType, RepairCenter, Opponent, OpponentPrice
 ├── inventory         Inventory, InStock, Pricing, Purchase, WriteOff
 ├── booking
 ├── rent
 ├── repair
 ├── transfer
-├── analytics         Dashboard, financial, inventory reports, export, forecast, advice
+├── analytics         Dashboard, financial, inventory reports, export, forecast, advice, pricing
 └── notification
 ```
 
@@ -110,8 +110,9 @@ ru.itmo.is
 - фронтенд — **Angular**, не Vue;
 - `RentalController` разделён на `BookingController` и `RentController`;
 - `ServiceActionsController` разделён на `TransferController` и `RepairController`;
-- добавлен `NotificationController` (только сотрудники);
-- `AnalyticsController` включает dashboard, отчёты, экспорт, прогноз и советы;
+- добавлены `NotificationController`, `ClientController`, `OpponentController`;
+- `AnalyticsController` включает dashboard, отчёты, экспорт, прогноз, советы и
+  рекомендацию цены;
 - `UserService` разделён на `AuthService`, `EmployeeService`, `ClientService`;
 - DTO — records/классы в `web.dto`, а не отдельная «облачная» сущность.
 
@@ -142,25 +143,23 @@ Controller → Service → Repository / PlpgsqlGateway → PostgreSQL
 
 ### 4.2. JPA-сущности
 
-Смэппировано **18 сущностей**: `Client`, `Employee`, `RentalSpot`, `InventoryType`,
-`RepairCenter`, `Inventory`, `InStock`, `Pricing`, `Purchase`, `WriteOff`,
-`Booking`, `Rent`, `RepairRequest`, `Transfer`, `PackageItem`, `Notification`,
-`AddressTo`, `DemandForecast`.
+Смэппировано **20 сущностей**: `Client`, `Employee`, `RentalSpot`, `InventoryType`,
+`RepairCenter`, `Opponent`, `OpponentPrice`, `Inventory`, `InStock`, `Pricing`,
+`Purchase`, `WriteOff`, `Booking`, `Rent`, `RepairRequest`, `Transfer`,
+`PackageItem`, `Notification`, `AddressTo`, `DemandForecast`.
 
 Особенности маппинга:
 
 - точные имена колонок PostgreSQL: `psswrd`, `startat`, `bookingpercent`,
-  `rentalspot`, `type`, `forecastdate` и т.д.;
+  `rentalspot`, `type`, `opspotid`, `forecastdate` и т.д.;
 - PostgreSQL ENUM ↔ UPPERCASE API (`available` ↔ `AVAILABLE`);
 - составные ключи `InStock(spotid, inventoryid)`, `Pricing(inventoryid, spotid)`,
   `DemandForecast(inventorytype, spotid, size, forecastdate)`;
 - `Inventory.Condition` nullable, при чтении `NULL → GOOD`;
 - `Rent.Duration`/`InventoryType.Durability` — `Duration`/`INTERVAL`, год считается
   как 365 дней;
-- `Notification.CreatedAt` — `insertable=false`, заполняется БД.
-
-`Opponents`/`OpponentPrices` (P2) в JPA не маппировались: в текущей итерации они
-не используются.
+- `Notification.CreatedAt` — `insertable=false`, заполняется БД;
+- `OpponentPrice.Amount` — `INT`, в API — `BigDecimal` scale 2.
 
 ### 4.3. Обязательные вызовы pl/pgsql
 
@@ -184,12 +183,7 @@ Controller → Service → Repository / PlpgsqlGateway → PostgreSQL
 | `trg_package_add_item` | JPA insert `Package` |
 | `trg_transfer_status_change` | JPA update `Transfer.Status` (deliver) |
 
-Триггеры не отключаются; предпроверки в сервисах нужны только для выбора кода
-ошибки и не заменяют триггер.
-
 ### 4.5. Компенсации на бэкенде
-
-Так как триггеры этапа 2 не меняются, часть правил реализована в сервисах:
 
 1. после отмены брони пересчитывается `Inventory.State`;
 2. `@Scheduled` снимает `booked` с предметов без будущих броней
@@ -208,9 +202,9 @@ Controller → Service → Repository / PlpgsqlGateway → PostgreSQL
 
 | Модуль | Содержание | Endpoint’ов | Тестов |
 |---|---|---:|---:|
-| M1 Foundation | config, security, ошибки, 18 сущностей, `PlpgsqlGateway`, `/health` | 1 | 43 |
+| M1 Foundation | config, security, ошибки, 20 сущностей, `PlpgsqlGateway`, `/health` | 1 | 43 |
 | M2 Auth + Employees | register/login/refresh/logout/me, создание сотрудника | 6 | 38 |
-| M3 Catalog + Availability | spots, inventory-types, availability, stock-summary, sizes | 6 | 22 |
+| M3 Catalog + Availability | spots, inventory-types, availability, stock-summary, sizes | 6 | 21 |
 | M4 Inventory | list/get, закупка, списание, повреждение | 5 | 50 |
 | M5 Bookings | create/my/get/list/cancel + компенсации | 5 | 45 |
 | M6 Rents + Repairs | issue/return, list/my/get, repair list/get/update/complete | 9 | 82 |
@@ -221,9 +215,12 @@ Controller → Service → Repository / PlpgsqlGateway → PostgreSQL
 | M11 Transfers + Notifications extras | remove/cancel, read-all/create | 4 | 22 |
 | M12 Analytics reports | financial, inventory, reports, CSV/XLSX export | 4 | 22 |
 | M13 Forecast + advice | forecast, transfer-advice + `DemandForecast` | 2 | 12 |
-| scope / unit / context | P2-scope, unit, context | — | 19 |
+| M14 Clients + Opponents | clients list/get/history, opponents CRUD/prices | 9 | 27 |
+| M15 Repair-centers CRUD | create/update/delete | 3 | 14 |
+| M16 Analytics P2 | forecast/refresh, pricing-recommendation | 2 | 15 |
+| scope / unit / context | UnknownRoutes, unit, context | — | 20 |
 
-Итого: **68 endpoint**, **510 тестов**.
+Итого: **82 endpoint**, **566 тестов**.
 
 ### 5.2. Ключевые сценарии
 
@@ -242,7 +239,9 @@ Controller → Service → Repository / PlpgsqlGateway → PostgreSQL
 - **Уведомления.** Только сотрудники: список, счётчик, прочтение, read-all,
   создание менеджером.
 - **Аналитика.** Dashboard, financial, inventory, отчёты, CSV/XLSX, прогноз,
-  рекомендации по перевозке.
+  советы по перевозке, рекомендация цены.
+- **Администрирование (P2).** Клиенты и история, конкуренты и цены,
+  CRUD ремонтных пунктов, пересчёт прогноза и рекомендация тарифа.
 
 ### 5.3. Безопасность
 
@@ -273,11 +272,12 @@ Controller → Service → Repository / PlpgsqlGateway → PostgreSQL
 скриптами этапа 2 + миграцией + seed; `reset.sql` изолирует данные перед каждым
 тестом.
 
-- Полный `clean build`: **510 passed / 0 failed / 0 skipped**.
-- Пакеты `m1.* … m13.*`, `scope.*`, `unit.*`, `IsApplicationTests`.
+- Полный `clean build`: **566 passed / 0 failed / 0 skipped**.
+- Пакеты `m1.* … m16.*`, `scope.*`, `unit.*`, `IsApplicationTests`.
 - Покрыты: роли, 401/403/404/409, пагинация, сортировка, валидации, D-ANL,
-  компенсации, N+1-бюджеты, CSV/XLSX, P2-scope.
-- `scope.P2ScopeIT` гарантирует, что P2-маршруты отсутствуют (404/405).
+  компенсации, N+1-бюджеты, CSV/XLSX, P2-сценарии.
+- `scope.UnknownRoutesIT` проверяет только реально неизвестные пути; `P2ScopeIT`
+  удалён после реализации P2.
 
 Запуск:
 
@@ -343,33 +343,34 @@ cd step_3
 
 ## 8. Ограничения и дальнейшая работа
 
-### 8.1. Не реализовано (P2, 14 endpoint)
+### 8.1. Контракт
 
-- `GET /clients`, `GET /clients/{id}`, `GET /clients/{id}/history`;
-- `GET/POST/PATCH/DELETE /opponents`, `GET/PUT /opponents/{id}/prices`;
-- `POST/PATCH/DELETE /repair-centers` (чтение `GET /repair-centers` уже есть);
-- `POST /analytics/forecast/refresh`;
-- `GET /analytics/pricing-recommendation`.
+Все **82/82** операции `openapi.yaml` реализованы. P2 (14 endpoint) закрыт:
+clients, opponents/prices, repair-centers CRUD, forecast/refresh,
+pricing-recommendation. Дальнейшая работа — уровень представления (Angular, этап 4)
+и итоговый отчёт.
 
 ### 8.2. Принятые допущения
 
-- формулы dashboard/financial/inventory/forecast/advice — D-ANL/OI-P1, требуют
-  согласования с преподавателем;
+- формулы dashboard/financial/inventory/forecast/advice/ClientHistory и
+  pricing-recommendation — D-ANL/OI-P1/OI-P2, требуют согласования с
+  преподавателем;
 - `ddl-auto=none`: схема ведётся SQL-скриптами;
 - год в `Duration` считается как 365 дней (2/3/5 years → 730/1095/1825);
 - `transfersCount` не фильтруется по дате (у `Transfer` нет даты);
 - `TransferService.create` → 409 при повторной упаковке уже перемещённого
   предмета;
-- lowercase enum в query → 400 (контракт требует UPPERCASE).
+- lowercase enum в query → 400 (контракт требует UPPERCASE);
+- `OpponentPrice.Amount` — `INT`; в API отдаётся как `BigDecimal` scale 2.
 
 ### 8.3. Технический долг
 
-- убрать комментарную правку в `step_2/dml.sql` и `.bkp` (сделано в финальной
-  гигиене);
 - deprecated `TestRestTemplate`/`UserType` — не блокирует;
+- гонка pre-check/FK при удалении справочников может дать 500 вместо 409
+  (OI-P2-6);
 - тестовые пробелы: изоляция Pricing-блокировки spot, Purchase.TypeID,
-  `sort=position`, отдельный `DemandForecastMappingIT`, null-путь `amount`,
-  мульти-строчный transfer-advice.
+  `sort=position`, отдельный `DemandForecastMappingIT`, негативный тест окна
+  28 дней.
 
 ---
 
@@ -377,11 +378,11 @@ cd step_3
 
 На третьем этапе реализованы уровень хранения и уровень бизнес-логики ИС проката
 горнолыжного инвентаря. Уровень хранения использует согласованную схему
-PostgreSQL, JPA-сущности, репозитории и обязательные pl/pgsql-функции/процедуры
-и триггеры этапа 2. Уровень бизнес-логики реализует 68 операций, роли и
-ограничения, транзакции и компенсации, единый формат ошибок и полный набор
-автоматических тестов. Система готова к демонстрации на helios и к разработке
-уровня представления (Angular) на четвёртом этапе.
+PostgreSQL, 20 JPA-сущностей, репозитории и обязательные pl/pgsql-функции,
+процедуры и триггеры этапа 2. Уровень бизнес-логики реализует **82 операции**,
+роли и ограничения, транзакции и компенсации, единый формат ошибок и **566
+автоматических тестов**. Контракт `openapi.yaml` закрыт полностью; система готова
+к демонстрации на helios и к разработке Angular-фронтенда на четвёртом этапе.
 
 ---
 
@@ -404,7 +405,10 @@ PostgreSQL, JPA-сущности, репозитории и обязательн
 | M11 Transfers/Notifications extras | `0f88d03` |
 | M12 Analytics reports/export | `a9e9417` |
 | M13 Forecast/advice | `215e310` |
-| P1 STATUS | `4c5eb40` |
+| M14 Clients/Opponents | `2be8315` |
+| M15 Repair-centers CRUD | `7f6d9bb` |
+| M16 Forecast refresh/pricing | `59aa9e0` |
+| P1 docs | `9f3491b` |
 
 ## Приложение B. Трассировка pl/pgsql → endpoint
 

@@ -1,22 +1,26 @@
-# STATUS — этап 3 (backend), итерация P0
+# STATUS — этап 3 (backend), P0+P1+P2 (полный контракт)
 
 Репозиторий: `D:\Projects\Study\IS\IS_Course_work\step_3`
 Корень приложения: `step_3/src/main/java` (package `ru.itmo.is`)
 Тесты: `step_3/src/test/java`
 Артефакты конвейера: `step_3/production_artifacts/`
 
-PROJECT_STATUS: IN_PROGRESS (P2 iteration)
-PIPELINE_PHASE: 5. P2 code complete — final `clean build` in progress
-P2_TEST_TOTAL: 565 selected (m16=15); final clean build pending
+PROJECT_STATUS: DONE (P0+P1+P2; full contract)
+PIPELINE_PHASE: 5. P2 complete — final delivery
+P2_STATUS: DONE (M14–M16)
+TOTAL_ENDPOINTS: 82 (42 P0 + 26 P1 + 14 P2)
+CONTRACT: 82/82 (openapi.yaml)
+TEST_TOTAL: 566 (final clean build, 0 failed)
+P2_FINAL_COMMIT: 59aa9e0
 P2_AUDIT: APPROVED (targeted fix; P2-11 verified: Objects.equals/Float.compare; P2-12…P2-18 accepted)
-P0P1_STATUS: DONE (68 endpoints, 510/510 tests)
+P0P1_STATUS: DONE (68 endpoints, 510/510 selected)
 P1_FINAL_COMMIT: 215e310
 FINAL_DOCS: step_3/report_part_3.md; step_3/docs/CLASS_DIAGRAM.md; step_3/docs/DEMO.md
 P2_SCOPE: 14 endpoints — clients (3), opponents+prices (6), repair-centers CRUD (3), forecast/refresh (1), pricing-recommendation (1)
 P1_AUDIT: APPROVED (cycle 2; P1-01/P1-02 closed, 8 minor accepted)
 P0_STATUS: DONE (42 endpoints, 371/371 tests)
 P0_FINAL_COMMIT: e875ac2 (STATUS: 2d68f97)
-P1_SCOPE: только P1 (P2 не реализуем)
+P1_SCOPE: P1 (M9–M13); P2 реализован отдельно (M14–M16)
 P1_AREAS: Employees admin; Catalog CRUD (spots/types/repair-centers GET); Inventory extras; Transfers remove/cancel; Notifications read-all/create; Analytics financial/inventory/reports/export/forecast/transfer-advice
 ARCH_AUDIT: APPROVED (cycle 3 targeted, user-approved). Лично проверены C-01R (inventory 1 = rented), C-10 (overlapsDates), C-11 (spring-boot-starter-test), springdoc 3.0.0, oauth2-jose.
 TEST_SCOPE: per-module (сначала shared infra + M1), чтобы сборка оставалась зелёной; тесты следующих модулей добавляются перед их реализацией.
@@ -234,7 +238,19 @@ COMMIT: pending
 - 2026-12-06: `engineer` M15 IMPLEMENTED: `RepairCenterRequest`, CatalogController/Service POST/PATCH/DELETE, `RepairRequestRepository.existsByRepairCenterId`; `compileJava`/`bootJar` OK; тесты не запускались. Запущен `tester` на M15 + `scope.*` + регресс.
 - 2026-12-06: `tester` M15: REVIEW_STATUS=PASSED, TEST_STATUS=PASSED (550/550: m15=14, scope=3, M14=27, M13=12, M12=22, M11=22, M10=26, M9=59, M8=17, M7=53, M6=82, M5=45, M4=50, M3=21, M2=38, M1=43, unit=16). M15 → COMPLETED. Коммит M15 `7f6d9bb` + push. M16: файлы тестов созданы (`ForecastRefreshIT`, `PricingRecommendationIT`, `AnalyticsP2QueryCountIT`); запущен engineer (только main), отчёт test-designer ожидается.
 - 2026-12-06: `engineer` M16 IMPLEMENTED: ForecastRefreshService/PricingRecommendationService, `PricingRecommendationResponse`, `DemandHistoryRow`/`PriceStatsRow`, `AnalyticsRepository.demandHistory/sumForecastCurrent`, `DemandForecastRepository.deleteFromDate`, `PricingRepository.priceStats`, `OpponentPriceRepository.averageAmount`; `compileJava`/`bootJar` OK; тесты не запускались. Запущен `tester` на M16 + `scope.*` + регресс.
-- 2026-12-06: `tester` M16: REVIEW_STATUS=PASSED, TEST_STATUS=PASSED (565/565: m16=15, scope=3, M15=14, M14=27, M13=12, M12=22, M11=22, M10=26, M9=59, M8=17, M7=53, M6=82, M5=45, M4=50, M3=21, M2=38, M1=43, unit=16). Refresh/recommendation, два 404, size-by-value, query ≤6 зелёные. M16 → COMPLETED; **P2 code complete**. Запрошены коммит M16 + финальный `clean build`.
+- 2026-12-06: `tester` M16: REVIEW_STATUS=PASSED, TEST_STATUS=PASSED (565/565: m16=15, scope=3, M15=14, M14=27, M13=12, M12=22, M11=22, M10=26, M9=59, M8=17, M7=53, M6=82, M5=45, M4=50, M3=21, M2=38, M1=43, unit=16). Refresh/recommendation, два 404, size-by-value, query ≤6 зелёные. M16 → COMPLETED; **P2 code complete**. Коммит M16 `59aa9e0` + push.
+- 2026-12-06: **финальный `clean build`: 566/566 passed, 0 failed/skipped**, jar 78.88 MB (POI). 82 endpoint подтверждены (41 GET + 26 POST + 7 DELETE + 6 PATCH + 2 PUT) = 82 operations в openapi. `UnknownRoutesIT` 3/3, `P2ScopeIT` отсутствует. **P0+P1+P2 DONE.**
+- 2026-12-06: `report_part_3.md` обновлён до 82 endpoint/566 тестов/P2 complete; добавлены P2-разделы в `CLASS_DIAGRAM.md` (Client/Opponent/Pricing) и `DEMO.md`. Финальный docs-commit/push выполняется.
+
+### Итог P2 (закрыто)
+
+- **M14:** clients (3), opponents + prices (6), new `Opponent`/`OpponentPrice`.
+- **M15:** repair-centers CRUD (3), `DELETE` 409 `ENTITY_IN_USE`.
+- **M16:** forecast/refresh + pricing-recommendation (2).
+- **P2:** 14 endpoint, 56 тестов (M14 27, M15 14, M16 15); финальный `clean build` — 566/566.
+- **Коммиты P2:** `2be8315` → `7f6d9bb` → `59aa9e0`.
+- **Контракт:** 82/82 endpoint; `P2ScopeIT` заменён `UnknownRoutesIT`.
+- **OI-P2:** `ClientHistory`/refresh/pricing — принятые эвристики (OI-P2-1…3); `amount INT`; repair-center delete pre-check race (OI-P2-6).
 - 2026-12-06: `test-designer` M16 READY: 15 тестов (`ForecastRefreshIT` 4, `PricingRecommendationIT` 9, `AnalyticsP2QueryCountIT` 2), `compileTestJava` OK. Акценты: 4 rent → одна строка amount=1; seed 1500→1725; fallback/множители; два 404 detail; size по значению; query ≤6. Engineer M16 в работе.
 - 2026-12-06: `test-designer` M15 READY: 14 тестов (`RepairCenterListIT` 3, `RepairCenterCreateIT` 3, `RepairCenterUpdateIT` 3, `RepairCenterDeleteIT` 4, `RepairCenterQueryCountIT` 1), `compileTestJava` OK. `DELETE` 409 `ENTITY_IN_USE` предпроверкой, `GET` P1 guard. Запущен `engineer` на M15 (только main).
 - 2026-12-06: `test-designer` M14 READY: 30 тестов (`ClientListIT` 5, `ClientGetIT` 3, `ClientHistoryIT` 5, `OpponentCrudIT` 7, `OpponentPricesIT` 7, `UnknownRoutesIT` 3); `P2ScopeIT` удалён; `reset.sql` + opponents/opponentprices; `compileTestJava` OK. Запущен `engineer` на M14 (только main).
@@ -243,9 +259,9 @@ COMMIT: pending
 
 | Модуль | FR | Статус |
 |---|---|---|
-| M14 Clients + Opponents + OpponentPrices | FR-CLI-1…3, FR-CAT-14…19 | **COMPLETED** (536/536; commit pending) |
-| M15 Repair-centers CRUD | FR-CAT-11…13 | **COMPLETED** (550/550; commit pending) |
-| M16 Analytics P2: forecast/refresh + pricing-recommendation | FR-ANL-8/9 | **COMPLETED** (565/565 selected; final build pending) |
+| M14 Clients + Opponents + OpponentPrices | FR-CLI-1…3, FR-CAT-14…19 | **COMPLETED** (536/536; commit `2be8315`) |
+| M15 Repair-centers CRUD | FR-CAT-11…13 | **COMPLETED** (550/550; commit `7f6d9bb`) |
+| M16 Analytics P2: forecast/refresh + pricing-recommendation | FR-ANL-8/9 | **COMPLETED** (566 final; commit `59aa9e0`) |
 
 - Architect добавил §13.2 (P2-чек-лист), §19 (14 P2-контрактов), §20 (M14–M16), §21 (P2 test plan), §22 (OI-P2).
 - P2 завершает контракт: 68 + 14 = **82 endpoint**.
