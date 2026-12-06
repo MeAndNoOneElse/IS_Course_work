@@ -8,9 +8,68 @@ Use cases: `step_4/production_artifacts/step1_report_extracted.md`
 UI-правила: `step_4/production_artifacts/UI_GUIDELINES.md`
 
 PROJECT_STATUS: IN_PROGRESS
-PIPELINE_PHASE: 3. M0 bootstrap (engineer) → test specification
-M0_STATUS: IN_PROGRESS (bootstrap workspace, no feature code/tests)
-M1_STATUS: PENDING (test-designer after M0 → engineer → tester)
+PIPELINE_PHASE: 5. M2 acceptance (tester)
+M0_STATUS: COMPLETED — commits `4194b34` (bootstrap) + `cee62ff` (coverage-v8).
+  Angular 21.2.32/core 21.2.27,
+  PrimeNG 21.1.10, themes 21.0.4, CDK 21.2.14, TS 5.9.3, Vitest 4.1.12, jsdom 28.0.0.
+  Build initial 229.26 kB; `npm test` 2/2; lint 0 errors; `size:report`/`build:prod` OK;
+  `npm ci` OK. `.npmrc legacy-peer-deps=true` (npm 10.9.1 arborist bug, documented).
+  M0 deviations: generated app/index.html/spec untouched; `src/environments/*` added for
+  fileReplacements; favicon.ico kept until M1; ESLint pinned back after `ng add`.
+M0_COVERAGE_GAP: RESOLVED — `@vitest/coverage-v8@4.1.12` installed; `npm ci`/`test:coverage` OK.
+  PLAYBOOK §3.2/§3.3/§3.7/§13.3/§14 patched (uncommitted docs; include in M1 commit).
+M1_STATUS: COMPLETED — commit `53f9841` (187 files, +11339/−402). All gates green:
+  build 694.99 kB raw / 149.50 kB transfer (700 warning, no warn); tests 375/375;
+  coverage 96.19/90.03/96.40/96.36; lint 0 errors; size initial JS 675.2/lazy 1.7.
+  Tester REVIEW/TEST PASSED. O-01 (interceptor order) is an M2 prerequisite.
+M2_STATUS: PASSED (tester REVIEW/TEST PASSED) — commits in progress. Gates: build
+  702.36 kB (700 warning only, 750 hard); build:prod/size OK (initial JS 682.6,
+  lazy 30.6); tests 412/412; coverage 96.56/90.54/96.81/96.65; lint 0 errors;
+  O-01 combined spec green. No defect disputes.
+M3_STATUS: NEXT — move M3 specs (`tests-ahead/m3`) into `src`, engineer implements
+  catalog/search/booking dialog; ahead specs for M4–M11 already staged.
+  Architect fixed O-01 in PLAYBOOK and added M6/M7 store/dialog contracts; M8/M9
+  contracts in progress. Test-designer moved M2 + O-01 specs into `src` (M2 routes/
+  auth/profile + combined interceptors), closed M3–M5 ahead gaps, removed
+  `step_4/tests/`; M3–M5 ahead remain. Contract sync needed: `InvalidationKey`
+  must include `repairs`/`analytics` (M6/M7 use them). Architect is syncing it;
+  test-designer updated the invalidation ahead spec (5 keys). Test-designer now
+  writes M6/M7 ahead specs against the new contracts (parallel with M2 engineer).
+  Architect synced O-01, M6/M7, M8/M9 and `InvalidationKey`; now adds M10/M11
+  store/form/dialog contracts for the next ahead block (analytics/admin).
+  Test-designer delivered M6/M7 (19), M8/M9 (13), M10/M11 (24); ahead total
+  86 specs/331 tests, M3–M11, all syntax-checked. M11 dialog ownership clarified:
+  dialogs inject the feature store, perform the mutation, emit server entities +
+  `closed`; page opens/refetches. Architect is recording this; no spec rewrite.
+  M2 engineer still implementing; tester follows.
+UNCOMMITTED: `tests-ahead/`, `step_4/tests/` staging (O-01 + M5 gap; move to
+  `tests-ahead`), `production_artifacts` docs. Commit with M2 after acceptance.
+  T-01 fixed by test-designer (`error.interceptor.spec.ts` typing). C-01 fixed:
+  15 new M1 specs (all 71 API methods, utils, download, page-title); full suite
+  **375/375**, coverage statements 96.19 / branches 90.03 / functions 96.40 /
+  lines 96.36. Lint 0 errors; forbidden gates 0; lazy max 1.7 kB.
+B-01 DECISION (user delegated fastest path): keep PrimeNG; raise initial budget
+  to **700 kB warning / 750 kB error**; NFR-UI-04 deviation documented; no
+  refactor. `report-bundle-size.mjs` initial threshold 750 (warn 700). This is a
+  config-only change; functionality unaffected (695 kB raw, gzip much smaller).
+M1_ENGINEER_NOTES: `tsconfig.app.json` excludes `src/testing` (vitest globals);
+  `angular.json` prefix `gp`; ESLint M0 override removed; no spec edits; no commit.
+PARALLEL_WORK: test-designer wrote M2/M3 ahead: 18 files, 79 tests, outside `src`.
+  M2 5 specs; M3 11 specs + 2 ahead helpers. `tsc` only expected missing-module
+  errors. GAPS found: PLAYBOOK §8 M3 does not define public APIs for
+  `CatalogStore`/`SearchStore` and I/O for `SearchForm`/`SearchResults`; specs
+  currently verify through pages. Architect is patching the contracts; then
+  test-designer will update the ahead specs. No M1 spec edits; M1 run stays green.
+  In parallel, test-designer continues ahead with M4/M5 specs (page-level where
+  store contracts are not yet defined; gaps reported). Rolling plan keeps going.
+  Architect defined M3 store/form and M4/M5 store/dialog contracts (+
+  DataInvalidationService). Ahead specs M2–M5 exist (18 + 17 files, 79 + 82 tests);
+  test-designer is now tightening them to the new contracts. M1 engineer still
+  implementing; tester follows his report.
+ROLLING_PLAN: at each module start — move its ahead specs into `src`, start the
+  engineer; while it implements, test-designer writes the next 1–2 modules ahead
+  in `tests-ahead/`; tester accepts; commit; repeat. This keeps the current
+  module's test run green and avoids idle test-designer time.
 AUTONOMY: полностью автономно до результата; отчёт после каждого модуля; пауза только на блокерах/решениях пользователя
 DELIVERY: отдельный SPA на отдельном порту; бэкенд отдаёт только `/api`; фронт — статика
 REQUIREMENTS: READY — 1428 строк, 72 предметных FR-UI + 12 UISYS = 84,

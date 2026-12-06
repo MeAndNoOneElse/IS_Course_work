@@ -85,7 +85,8 @@
 | PB-D07 | В `Requirements.md` перечислено **84** FR-UI: 72 предметных + 12 `FR-UI-UISYS-*` (в `STATUS.md` указано «72 FR-UI») | Все 84 включены в трассировку §13; расхождение счётчика не влияет на объём |
 | PB-D08 | Локальная схема — `public`; prod-схема задаётся `DB_SCHEMA` | Локальный Docker; helios-схема не хардкодится |
 | PB-D09 | Бэкенд уже запущен (PID 22376); перезапуск не требуется | Пользователь подтвердил рабочее окружение |
-| PB-D10 | Lazy-бюджет 250 kB проверяется **enforced**-скриптом `report-bundle-size.mjs` | `build:prod` падает при initial >600 kB или lazy >250 kB; «report only» больше не действует |
+| PB-D10 | Lazy-бюджет 250 kB проверяется **enforced**-скриптом `report-bundle-size.mjs` | `build:prod` падает при initial >750 kB или lazy >250 kB; «report only» больше не действует |
+| PB-D11 | **UI-DEVIATION / accepted:** NFR-UI-04 initial 600 kB недостижим с обязательным PrimeNG shell-стеком. Замерено **694,99 kB**, реалистичный floor ~650–670 kB; пользователь утвердил **700 kB warning / 750 kB error** | accepted; избегаем рефакторинга/удаления PrimeNG; `initial` + `report-bundle-size.mjs` — фактический gate |
 
 ---
 
@@ -244,6 +245,7 @@ step_4/frontend/
         │   │   └── error-mapper.ts
         │   ├── services/
         │   │   ├── dictionary.service.ts
+        │   │   ├── data-invalidation.service.ts
         │   │   ├── notification-polling.service.ts
         │   │   ├── toast.service.ts
         │   │   ├── confirm.service.ts
@@ -471,6 +473,11 @@ step_4/frontend/
                 │   ├── inventory-attention-page.scss
                 │   ├── inventory.store.ts
                 │   ├── inventory-detail.store.ts
+                │   ├── attention.store.ts
+                │   ├── recommendation-card/
+                │   │   ├── recommendation-card.ts
+                │   │   ├── recommendation-card.html
+                │   │   └── recommendation-card.scss
                 │   ├── damage-dialog/
                 │   │   ├── damage-dialog.ts
                 │   │   ├── damage-dialog.html
@@ -494,7 +501,16 @@ step_4/frontend/
                 │   ├── repair-detail-page.ts
                 │   ├── repair-detail-page.html
                 │   ├── repair-detail-page.scss
-                │   └── repairs.store.ts
+                │   ├── repairs.store.ts
+                │   ├── repair-detail.store.ts
+                │   ├── repair-update-form/
+                │   │   ├── repair-update-form.ts
+                │   │   ├── repair-update-form.html
+                │   │   └── repair-update-form.scss
+                │   └── complete-repair-dialog/
+                │       ├── complete-repair-dialog.ts
+                │       ├── complete-repair-dialog.html
+                │       └── complete-repair-dialog.scss
                 ├── transfers/
                 │   ├── transfers-list-page.ts
                 │   ├── transfers-list-page.html
@@ -507,6 +523,10 @@ step_4/frontend/
                 │   ├── transfer-create-page.scss
                 │   ├── transfers.store.ts
                 │   ├── transfer-detail.store.ts
+                │   ├── transfer-create-form/
+                │   │   ├── transfer-create-form.ts
+                │   │   ├── transfer-create-form.html
+                │   │   └── transfer-create-form.scss
                 │   └── add-transfer-items-dialog/
                 │       ├── add-transfer-items-dialog.ts
                 │       ├── add-transfer-items-dialog.html
@@ -550,11 +570,18 @@ step_4/frontend/
                     ├── repair-centers-page.ts
                     ├── repair-centers-page.html
                     ├── repair-centers-page.scss
-                    ├── admin.store.ts
-                    ├── employee-dialog/
-                    │   ├── employee-dialog.ts
-                    │   ├── employee-dialog.html
-                    │   └── employee-dialog.scss
+                    ├── employees.store.ts
+                    ├── spots.store.ts
+                    ├── inventory-types.store.ts
+                    ├── repair-centers.store.ts
+                    ├── employee-create-dialog/
+                    │   ├── employee-create-dialog.ts
+                    │   ├── employee-create-dialog.html
+                    │   └── employee-create-dialog.scss
+                    ├── employee-edit-dialog/
+                    │   ├── employee-edit-dialog.ts
+                    │   ├── employee-edit-dialog.html
+                    │   └── employee-edit-dialog.scss
                     ├── reset-password-dialog/
                     │   ├── reset-password-dialog.ts
                     │   ├── reset-password-dialog.html
@@ -563,10 +590,10 @@ step_4/frontend/
                     │   ├── spot-dialog.ts
                     │   ├── spot-dialog.html
                     │   └── spot-dialog.scss
-                    ├── type-dialog/
-                    │   ├── type-dialog.ts
-                    │   ├── type-dialog.html
-                    │   └── type-dialog.scss
+                    ├── inventory-type-dialog/
+                    │   ├── inventory-type-dialog.ts
+                    │   ├── inventory-type-dialog.html
+                    │   └── inventory-type-dialog.scss
                     └── repair-center-dialog/
                         ├── repair-center-dialog.ts
                         ├── repair-center-dialog.html
@@ -664,6 +691,7 @@ npm install --save-dev --save-exact `
   @angular/compiler-cli@21.2.27 `
   typescript@5.9.3 `
   vitest@4.1.12 `
+  @vitest/coverage-v8@4.1.12 `
   jsdom@28.0.0 `
   prettier@3.10.2 `
   eslint@9.39.1 `
@@ -702,9 +730,11 @@ npx ng add @angular-eslint/schematics@21.4.0 --skip-confirmation
 ```
 
 `devDependencies` фиксируются точно: `@angular/build@21.2.32`, `@angular/cli@21.2.32`,
-`@angular/compiler-cli@21.2.27`, `typescript@5.9.3`, `vitest@4.1.12`, `jsdom@28.0.0`,
-`prettier@3.10.2`, `eslint@9.39.1`, `typescript-eslint@8.74.0`, `angular-eslint@21.4.0`,
-`@angular-eslint/schematics@21.4.0`.
+`@angular/compiler-cli@21.2.27`, `typescript@5.9.3`, `vitest@4.1.12`,
+`@vitest/coverage-v8@4.1.12`, `jsdom@28.0.0`, `prettier@3.10.2`, `eslint@9.39.1`,
+`typescript-eslint@8.74.0`, `angular-eslint@21.4.0`, `@angular-eslint/schematics@21.4.0`.
+`npm run test:coverage` требует установленный `@vitest/coverage-v8`; пороги coverage
+задаются в `angular.json` (`test.options.coverageThresholds`).
 
 ### 3.4. `angular.json` (ключевые настройки)
 
@@ -720,7 +750,7 @@ npx ng add @angular-eslint/schematics@21.4.0 --skip-confirmation
 | `build.options.outputPath` | `dist/frontend` |
 | `build.configurations.production.outputHashing` | `all` |
 | `build.configurations.production.fileReplacements` | `src/environments/environment.ts` → `src/environments/environment.production.ts` |
-| `build.configurations.production.budgets[0]` | `{ "type": "initial", "maximumWarning": "550kB", "maximumError": "600kB" }` |
+| `build.configurations.production.budgets[0]` | `{ "type": "initial", "maximumWarning": "700kB", "maximumError": "750kB" }` |
 | `build.configurations.production.budgets[1]` | `{ "type": "anyComponentStyle", "maximumWarning": "6kB", "maximumError": "10kB" }` |
 | `build.configurations.production.budgets[2]` | `{ "type": "bundle", "name": "main", "maximumWarning": "550kB", "maximumError": "600kB" }` |
 | `serve.builder` | `@angular/build:dev-server` |
@@ -734,12 +764,22 @@ npx ng add @angular-eslint/schematics@21.4.0 --skip-confirmation
 | `test.options.coverageThresholds` | `{ "lines": 70, "statements": 70, "functions": 70, "branches": 60 }` |
 | `lint.builder` | `@angular-eslint/builder:lint` (создаёт `ng add`) |
 
+`initial`-бюджет — **единственный авторитетный** Angular-бюджет для размера приложения:
+warning `700 kB`, error `750 kB`. `bundle main` (`budgets[2]`) оставлен как
+дополнительная защитная проверка main-бандла (фактический main ≈382 kB); он не заменяет
+`initial` и не отменяет enforced-проверку `report-bundle-size.mjs`. Если значения
+расходятся, gate считается по `initial` + `report-bundle-size.mjs`.
+
+`npm run test:coverage` использует `@vitest/coverage-v8@4.1.12`; пороги
+(`lines/statements/functions 70`, `branches 60`) заданы в `test.options.coverageThresholds`.
+
 **Бюджет проверяется скриптом, а не «отчётом».** `scripts/report-bundle-size.mjs`:
 
 1. читает `dist/frontend/browser/index.html`;
 2. собирает `src`/`href` всех `<script>` и `<link rel="modulepreload">`, оканчивающиеся
    на `.js` — это **initial** JS;
-3. суммирует размеры initial-файлов; `> 600 kB` (raw) → `process.exit(1)`;
+3. суммирует размеры initial-файлов; `> 700 kB` (raw) — предупреждение,
+   `> 750 kB` — `process.exit(1)`;
 4. все остальные `*.js` в `dist/frontend/browser` (кроме `*.map`) — **lazy**;
 5. любой lazy-файл `> 250 kB` → `process.exit(1)`;
 6. печатает таблицу `файл | initial/lazy | размер`; exit 0.
@@ -802,18 +842,21 @@ M0 добавляет/настраивает только инфраструкт
   `test-designer` наполняет его с M1;
 - `eslint.config.js` + `lint` target;
 - `scripts/report-bundle-size.mjs`;
-- `README.md` (Node 22.23.5, `npm ci`, `npm start`, `config.json`);
-- `package.json` scripts/versions (§3.3).
+- `package.json` scripts/versions (§3.3), включая `@vitest/coverage-v8@4.1.12`;
+- `README.md` (Node 22.23.5, `npm ci`, `npm start`, `config.json`).
 
 M0 **не** создаёт `core/`, `models/`, `api/`, `shared/`, `layout/`, `features/`.
 M0 build-green с generated `App`:
 
 ```text
-npm ci       → 0 errors
+npm ci       → 0 errors (включая @vitest/coverage-v8@4.1.12)
 npm run build → dist/frontend/browser/index.html, main-*.js, styles-*.css; exit 0
 npm test      → generated app.spec.ts, 2 tests passed (Vitest/jsdom)
 npm run lint  → 0 errors
 ```
+
+`npm run test:coverage` **не входит** в M0 acceptance: `core/`/`api/` ещё нет, покрывать
+нечего. Пакет coverage установлен в M0; пороги из `angular.json` применяются с M1.
 
 **M1** заменяет root атомарно: `app.ts` → класс `AppShell` с selector `gp-root`;
 `app.html` → `<router-outlet />` + toast/confirm; `app.scss`; `app.config.ts` из §5.3;
@@ -1764,7 +1807,13 @@ export class RefreshCoordinator {
 
 ### 4.5. Интерсепторы
 
-Порядок в `provideHttpClient(withInterceptors([authInterceptor, errorInterceptor]))`.
+Порядок в `provideHttpClient(withInterceptors([errorInterceptor, authInterceptor]))`:
+**error — внешний, auth — внутренний.** Запрос идёт `error → auth → backend`; ответ —
+`backend → auth → error`. `authInterceptor` обязан видеть сырой `HttpErrorResponse`
+(особенно `401`/`TOKEN_EXPIRED`), иначе refresh невозможен. `errorInterceptor` нормализует
+**финальную** ошибку после auth (включая неудачный refresh). `/auth/refresh` в
+`authInterceptor` пропускается без повторного refresh — цикла нет; `AUTH_RETRY` допускает
+один retry.
 
 #### 4.5.1. `authInterceptor: HttpInterceptorFn`
 
@@ -2001,6 +2050,28 @@ export class DictionaryService {
 
 TTL 5 минут; `shareReplay(1)`; после CRUD в админке — `invalidate(key)`; зависимые экраны
 перечитывают при следующем открытии. Ошибка справочника не кэшируется.
+
+#### `DataInvalidationService` — `core/services/data-invalidation.service.ts`
+
+```ts
+export type InvalidationKey = 'bookings' | 'rents' | 'inventory' | 'repairs' | 'analytics';
+
+@Injectable({ providedIn: 'root' })
+export class DataInvalidationService {
+  readonly versions: Signal<Readonly<Record<InvalidationKey, number>>>;
+  invalidate(...keys: InvalidationKey[]): void;
+  version(key: InvalidationKey): Signal<number>;
+}
+```
+
+Используется для межмодульной инвалидации без импорта feature-хранилищ:
+`StaffBookingsStore.issueRent` → `invalidate('bookings','rents')`;
+`StaffRentsStore.returnRent` → `invalidate('rents','inventory')`;
+`RepairDetailStore.update/complete` → `invalidate('repairs','inventory')`;
+purchase/write-off → `invalidate('inventory','analytics')`;
+transfer actions → `invalidate('inventory')` (список перевозок обновляется локально
+`TransfersStore.invalidate()`/refetch). Feature-страницы/сторы
+могут читать `version(key)` и делать refetch; прямые импорты `features/*` запрещены.
 
 #### `NotificationPollingService` — `core/services/notification-polling.service.ts`
 
@@ -2382,7 +2453,7 @@ export const appConfig: ApplicationConfig = {
       withInMemoryScrolling({ scrollPositionRestoration: 'top', anchorScrolling: 'enabled' }),
       withRouterConfig({ onSameUrlNavigation: 'ignore' })
     ),
-    provideHttpClient(withInterceptors([authInterceptor, errorInterceptor])),
+    provideHttpClient(withInterceptors([errorInterceptor, authInterceptor])),
     providePrimeNG({
       theme: {
         preset: GpPreset,
@@ -2894,7 +2965,8 @@ export const routes: Routes = [
 
 **Приёмка:**
 
-- `npm run build` зелёный **с файлами M1**; initial budget не превышен.
+- `npm run build` зелёный **с файлами M1**; initial ≤750 kB (warning 700);
+  `npm run build:prod` + `npm run size:report` exit 0.
 - `npm test` зелёный; coverage core/api ≥70 %.
 - `/` и `/app` открываются на placeholder; `/app` — `StaffShell`, не `NotFoundPage`.
 - Runtime-конфиг читается из `/assets/config.json`; смена `apiBaseUrl` без пересборки
@@ -2962,6 +3034,13 @@ export const routes: Routes = [
 `features/auth/profile/profile-page.spec.ts` (включая `User.type`),
 `core/auth/auth.service.spec.ts` (login/register/logout/restore/refresh, «Вы вышли» + `/`),
 `core/auth/return-url.spec.ts`, `auth.guard.spec.ts`, `role.guard.spec.ts`, `guest.guard.spec.ts`,
+`core/http/auth.interceptor.spec.ts`, `core/http/error.interceptor.spec.ts` (изолированные),
+`src/app/core/http/interceptors.integration.spec.ts` (combined, order `[errorInterceptor, authInterceptor]`):
+- `401 TOKEN_EXPIRED` → ровно один refresh + один retry;
+- параллельные 401 → один refresh;
+- сбой refresh → clear session + `/login`/тост;
+- `403`/`404` → refresh не вызывается;
+- отсутствие `AUTH_RETRY`-цикла.
 `layout/public-shell/public-shell.spec.ts`, `layout/staff-shell/staff-shell.spec.ts`,
 `app.title-strategy.spec.ts`, `app.routes.spec.ts` (расширение: `/login`, `/register`,
 `/profile`, guards; публичного wildcard нет).
@@ -2983,6 +3062,8 @@ export const routes: Routes = [
 - Финальные ролевые редиректы (`CLIENT` на `/app` → `/my/bookings`;
   `EMPLOYEE` на `/app/analytics` → `/forbidden`) проверяются после M4/M10 и в M12.
 - Перезагрузка с валидным refresh не разлогинивает; повторных refresh при старте нет.
+- Combined `interceptors.integration.spec.ts` зелёный (O-01 prerequisite); порядок
+  `[errorInterceptor, authInterceptor]`; один refresh/retry, параллельные 401 — один refresh.
 - Выход: refresh удалён, защищённый маршрут → `/login`, бейдж исчез, тост «Вы вышли», `/`.
 - 360 px: нет горизонтального скролла, drawer открывается/закрывается, Escape закрывает.
 
@@ -3018,6 +3099,131 @@ export const routes: Routes = [
 `GET /spots/{spotId}/availability`, `GET /spots/{spotId}/sizes`,
 `POST /bookings`, `GET /bookings/{id}`.
 
+**Контракты M3 (signals/inputs/outputs):**
+
+`features/public/catalog.store.ts`:
+
+```ts
+@Injectable({ providedIn: 'root' })
+export class CatalogStore {
+  readonly spots = signal<Spot[]>([]);
+  readonly types = signal<InventoryType[]>([]);
+  readonly stockSummary = signal<StockSummaryItem[]>([]);
+
+  readonly loadingSpots = signal(false);
+  readonly loadingTypes = signal(false);
+  readonly loadingStock = signal(false);
+
+  readonly errorSpots = signal<ApiProblem | null>(null);
+  readonly errorTypes = signal<ApiProblem | null>(null);
+  readonly errorStock = signal<ApiProblem | null>(null);
+
+  loadSpots(force?: boolean): void;
+  loadTypes(force?: boolean): void;
+  loadStockSummary(spotId?: number, force?: boolean): void;
+  invalidate(kind?: 'spots' | 'types' | 'stock'): void;
+}
+```
+
+Поведение `CatalogStore`:
+
+- `spots`/`types` загружаются через `DictionaryService` (TTL 5 минут, §4.8), без дублирования
+  fetch-логики; `invalidate('spots'|'types')` пробрасывает инвалидацию в `DictionaryService`.
+- `stockSummary` кэшируется 60 секунд; `loadStockSummary(undefined)` — все точки,
+  `spotId` — фильтр; ключ кэша — `String(spotId ?? 'all')`; `invalidate('stock')`
+  сбрасывает кэш.
+- in-flight dedupe через `shareReplay`; повторный `load*` без `force` не создаёт второй запрос.
+- блоки независимы: ошибка `errorSpots` не очищает `types`/`stockSummary` и наоборот.
+- используется `LandingPage`, `SpotListPage`, `SpotDetailPage`, `TypeListPage`; страницы
+  читают сигналы и вызывают `load*`, не инжектят `CatalogApi` напрямую.
+
+`features/public/search/search.store.ts`:
+
+```ts
+export interface SearchQuery {
+  spotId: number | null;
+  typeId: number | null;
+  size: number | null;
+  start: string | null;
+  end: string | null;
+}
+
+export const EMPTY_SEARCH_QUERY: SearchQuery;
+
+@Injectable({ providedIn: 'root' })
+export class SearchStore {
+  readonly query = signal<SearchQuery>(EMPTY_SEARCH_QUERY);
+  readonly results = signal<AvailabilityItem[]>([]);
+  readonly sizes = signal<number[]>([]);
+  readonly loading = signal(false);
+  readonly loadingSizes = signal(false);
+  readonly error = signal<ApiProblem | null>(null);
+
+  search(query: SearchQuery): void;
+  reset(): void;
+  loadSizes(spotId: number, typeId: number): void;
+  patchQuery(patch: Partial<SearchQuery>): void;
+}
+```
+
+Поведение `SearchStore`:
+
+- `search(query)` вызывает `CatalogApi.getAvailability`; хранит номер запроса (sequence),
+  устаревший ответ игнорируется; повторный одинаковый in-flight запрос не дублируется.
+- `patchQuery` только обновляет `query` (и сбрасывает `size` при смене `typeId`); запрос
+  поиска инициирует страница через `search()`.
+- `loadSizes` защищён той же sequence-логикой; `loadingSizes` — отдельный сигнал.
+- `reset()` → `EMPTY_SEARCH_QUERY`, пустые `results`/`sizes`/`error`, `loading=false`.
+- Store **не** трогает `Router`/URL; URL sync — ответственность `SearchPage`.
+- `400`/`404` → `error`; empty (`200 []`) — не ошибка, а empty-state (FR-UI-SRCH-01…03).
+
+`features/public/search/search-form/search-form.ts` (presentational):
+
+```ts
+@Component({ selector: 'gp-search-form', standalone: true })
+export class SearchForm {
+  readonly spots = input.required<Spot[]>();
+  readonly types = input.required<InventoryType[]>();
+  readonly sizes = input.required<number[]>();
+  readonly loadingDictionaries = input(false);
+  readonly query = input.required<SearchQuery>();
+
+  readonly search = output<SearchQuery>();
+  readonly reset = output<void>();
+  readonly spotChange = output<number>();
+  readonly typeChange = output<number>();
+}
+```
+
+`SearchForm` владеет reactive form и валидацией (`required`, `end > start`, `start >= now`);
+`spotChange`/`typeChange` эмитятся при выборе; страница владеет store/URL и вызывает
+`loadSizes`/`patchQuery`. `SearchForm` не инжектит store/API/Router.
+
+`features/public/search/search-results/search-results.ts` (presentational):
+
+```ts
+@Component({ selector: 'gp-search-results', standalone: true })
+export class SearchResults {
+  readonly items = input.required<AvailabilityItem[]>();
+  readonly loading = input(false);
+  readonly error = input<ApiProblem | null>(null);
+  readonly canBook = input(false);
+
+  readonly book = output<AvailabilityItem>();
+  readonly retry = output<void>();
+}
+```
+
+`SearchResults` отображает `condition`/`wearPercent`/`price`; `price=null` → «—»,
+кнопка disabled + tooltip «Тариф не задан». `canBook=true` (`CLIENT`) — «Забронировать»;
+`canBook=false` (гость) — «Войти и забронировать», `book` всё равно эмитится, страница
+делает redirect на `/login?returnUrl=...`. Empty/error — внутри компонента; page владеет
+dialog/navigation.
+
+`BookingDialog` (shared): контракт output — `created = output<Booking>()`;
+диалог **не** инжектит `Router`. `SearchPage` подписывается на `created` и выполняет
+`router.navigate(['/my/bookings', booking.id])`.
+
 **UI/поведение:**
 
 - `/` (лендинг): hero (белый фон, синий заголовок, CTA «Найти инвентарь» → `/search`,
@@ -3048,7 +3254,8 @@ export const routes: Routes = [
   «Тариф не задан». Пояснение про буфер 20 минут.
 - `BookingDialog` (shared): readonly `inventoryId`, `start`, `end` (редактируемые с той же
   валидацией); цена — только из ответа. Подтверждение «Забронировать предмет #N на <даты>?»;
-  успех `201` → закрыть, тост «Бронь создана», `/my/bookings/:id` (маршрут M4).
+  успех `201` → `created: Booking`, закрытие, тост «Бронь создана»; **навигацию** на
+  `/my/bookings/:id` (маршрут M4) выполняет `SearchPage`, не диалог.
   Ошибки: `409 BOOKING_CONFLICT` → текст + обновить результаты; `409 INVENTORY_NOT_AVAILABLE`
   → текст + обновить; `400` → `errors[]`; `404` → «Предмет не найден» + обновить.
   Кнопка disabled на время запроса.
@@ -3058,17 +3265,21 @@ export const routes: Routes = [
 **Тесты:**
 
 `features/public/landing/landing-page.spec.ts` (3 независимых блока, ошибки не блокируют),
-`spots/spot-list-page.spec.ts` (клиентский фильтр/сортировка, агрегат),
-`spots/spot-detail-page.spec.ts` (404, остатки, подсказка размеров),
-`types/type-list-page.spec.ts` (`durabilityDays=null`),
-`search/search-page.spec.ts` (URL sync, validation, reset, guest redirect),
-`search/search-form/search-form.spec.ts` (сброс размера при смене типа),
-`search/search-results/search-results.spec.ts` (`price=null`, empty, 400, open dialog),
+`features/public/spots/spot-list-page.spec.ts` (клиентский фильтр/сортировка, агрегат),
+`features/public/spots/spot-detail-page.spec.ts` (404, остатки, подсказка размеров),
+`features/public/types/type-list-page.spec.ts` (`durabilityDays=null`),
+`features/public/search/search-page.spec.ts` (URL sync, validation, reset, guest redirect),
+`features/public/search/search-form/search-form.spec.ts` (validation, reset size on type change,
+`spotChange`/`typeChange`),
+`features/public/search/search-results/search-results.spec.ts` (`price=null`, empty, error,
+`canBook`/guest emit, `book`/`retry`),
 `shared/ui/booking-dialog/booking-dialog.spec.ts`
-(успех/409/INVENTORY_NOT_AVAILABLE/400, double-submit disabled),
-`features/public/catalog.store.spec.ts`, `features/public/search/search.store.spec.ts`.
-Моки: `CatalogApi`/`HttpTestingController`, `Router`, `SessionService`; фиксированные даты
-`2026-12-10T10:00:00`.
+(успех/409/INVENTORY_NOT_AVAILABLE/400, double-submit disabled, `created` без Router),
+`features/public/catalog.store.spec.ts` (independent blocks, DictionaryService, stock TTL 60 s,
+in-flight dedupe),
+`features/public/search/search.store.spec.ts` (sequence/stale, dedupe, reset, no Router).
+Моки: `CatalogApi`/`HttpTestingController`, `DictionaryService`, `Router`, `SessionService`;
+фиксированные даты `2026-12-10T10:00:00`.
 
 **Приёмка:**
 
@@ -3106,6 +3317,60 @@ export const routes: Routes = [
 **API:** `GET /bookings/my`, `GET /bookings/{id}`, `DELETE /bookings/{id}`,
 `GET /rents/my`, `GET /rents/{id}`. `POST /bookings` — только M3/shared dialog.
 
+**Контракты M4 (signals/methods):**
+
+`features/client/bookings/bookings.store.ts`:
+
+```ts
+@Injectable({ providedIn: 'root' })
+export class BookingsStore {
+  readonly items = signal<Booking[]>([]);
+  readonly total = signal(0);
+  readonly loading = signal(false);
+  readonly error = signal<ApiProblem | null>(null);
+  readonly query = signal<MyBookingQuery>({ page: 0, size: 20 });
+
+  load(patch?: Partial<MyBookingQuery>): void;
+  reload(): void;
+  setPage(page: number): void;
+  setSize(size: 10 | 20 | 50): void;
+  cancel(id: number): Observable<void>;
+  invalidate(): void;
+}
+```
+
+- `cancel(id)` вызывает `DELETE /bookings/{id}`; на `204` — refetch списка с теми же
+  фильтрами. Если после удаления `items().length === 1` и `query().page > 0` — загружается
+  предыдущая страница; иначе текущая. Ошибка `409 BOOKING_CONFLICT` пробрасывается,
+  список не чистится.
+- `invalidate()` помечает список устаревшим; следующий `load()` делает refetch, текущие
+  `items` не очищаются до ответа.
+- Детальная страница `MyBookingDetailPage` использует **`BookingApi.get(id)` напрямую**;
+  отдельного `selected`/`get` в store нет.
+
+`features/client/rents/rents.store.ts`:
+
+```ts
+@Injectable({ providedIn: 'root' })
+export class RentsStore {
+  readonly items = signal<Rent[]>([]);
+  readonly total = signal(0);
+  readonly loading = signal(false);
+  readonly error = signal<ApiProblem | null>(null);
+  readonly query = signal<MyRentQuery>({ page: 0, size: 20 });
+
+  load(patch?: Partial<MyRentQuery>): void;
+  reload(): void;
+  setPage(page: number): void;
+  setSize(size: 10 | 20 | 50): void;
+  invalidate(): void;
+}
+```
+
+- Мутаций нет: клиент не может вернуть инвентарь; только список/пагинация/фильтр `state`.
+- `invalidate()` — та же семантика «stale until next load».
+- `MyRentDetailPage` использует `RentApi.get(id)` напрямую.
+
 **UI/поведение:**
 
 - Создание брони — в M3 (`shared/ui/booking-dialog`); M4 не импортирует этот диалог и не
@@ -3124,18 +3389,20 @@ export const routes: Routes = [
   Empty «Пока нет аренд» + CTA.
 - `/my/rents/:id`: все поля `Rent`; `employeeName` null → «—»; действий нет (возврат — сотрудник).
   `404`/`403` — соответствующие страницы.
-- `BookingsStore` / `RentsStore`:
-  `list: PagedListState<Booking, MyBookingQuery>` / `PagedListState<Rent, MyRentQuery>`;
-  `selected: DetailState<Booking>` / `DetailState<Rent>`; `cancel`, `loadDetail`.
-  Создание брони — не ответственность M4.
+- `BookingsStore` / `RentsStore` — контракты выше; создание брони не является
+  ответственностью M4. Детальные страницы читают `Booking`/`Rent` напрямую через API.
 
 **Тесты:**
 
-`features/client/bookings/bookings.store.spec.ts`,
-`my-bookings-page.spec.ts` (pagination/filter/empty/error),
-`my-booking-detail-page.spec.ts` (403/404, cancel 204/409),
-`features/client/rents/rents.store.spec.ts`,
-`my-rents-page.spec.ts`, `my-rent-detail-page.spec.ts` (`employeeName=null`).
+`features/client/bookings/bookings.store.spec.ts`
+(load/filter/page/size, cancel 204 + page-back if empty, cancel 409 keeps list, invalidate),
+`features/client/bookings/my-bookings-page.spec.ts` (pagination/filter/empty/error),
+`features/client/bookings/my-booking-detail-page.spec.ts`
+(403/404, direct `BookingApi.get`, cancel 204/409),
+`features/client/rents/rents.store.spec.ts`
+(load/filter/page/size, no mutations, invalidate),
+`features/client/rents/my-rents-page.spec.ts`,
+`features/client/rents/my-rent-detail-page.spec.ts` (`employeeName=null`, direct `RentApi.get`).
 Моки: `BookingApi`/`RentApi`, `Router`, `ConfirmService`; `HttpTestingController` для ошибок.
 
 **Приёмка:**
@@ -3166,6 +3433,7 @@ export const routes: Routes = [
   `staff-bookings.store.ts`, `issue-rent-dialog/*`
 - `features/staff/rents/staff-rents-page.*`, `staff-rent-detail-page.*`,
   `staff-rents.store.ts`, `return-dialog/*`
+- `core/services/data-invalidation.service.ts` (межмодульная инвалидация)
 
 **API:** `GET /bookings`, `GET /bookings/{id}`, `POST /rents`, `GET /rents/{id}`,
 `DELETE /bookings/{id}`, `GET /rents`, `POST /rents/{id}/return`;
@@ -3173,6 +3441,144 @@ export const routes: Routes = [
 обзор: `GET /bookings?dateFrom=<today>&dateTo=<today+7>&status=UPCOMING`,
 `GET /rents?state=ACTIVE`, `GET /rents?state=OVERDUE`, `GET /repair-requests?status=PENDING`,
 `GET /notifications/unread-count` (счётчик — через polling M9).
+
+**Контракты M5 (signals/methods/inputs/outputs):**
+
+`features/staff/bookings/staff-bookings.store.ts`:
+
+```ts
+@Injectable({ providedIn: 'root' })
+export class StaffBookingsStore {
+  readonly items = signal<Booking[]>([]);
+  readonly total = signal(0);
+  readonly loading = signal(false);
+  readonly error = signal<ApiProblem | null>(null);
+  readonly query = signal<BookingQuery>({ page: 0, size: 20 });
+
+  load(patch?: Partial<BookingQuery>): void;
+  reload(): void;
+  setPage(page: number): void;
+  setSize(size: 10 | 20 | 50): void;
+  patchQuery(patch: Partial<BookingQuery>): void; // сбрасывает page=0
+  cancel(id: number): Observable<void>;
+  issueRent(booking: Booking, durationHours: number): Observable<Rent>;
+  invalidate(): void;
+}
+```
+
+- `load`/`patchQuery`: для `EMPLOYEE` параметр `spotId` вырезается из запроса; для `MANAGER`
+  передаётся выбранный `spotId`. Сортировка не отправляется (A-6).
+- `cancel(id)` → `DELETE /bookings/{id}`, затем refetch текущей страницы; `409` пробрасывается.
+- `issueRent(booking, durationHours)` требует `booking.spotId != null`; для `EMPLOYEE`
+  `booking.spotId === user.spotId`; вызывает `RentApi.issue({ clientId: booking.clientId,
+  inventoryId: booking.inventoryId, spotId: booking.spotId, durationHours })`; на успехе
+  `DataInvalidationService.invalidate('bookings','rents')`, возвращает `Rent`.
+- `invalidate()` — stale-флаг; следующий `load()` перезапрашивает.
+- `StaffBookingDetailPage` использует `BookingApi.get(id)` напрямую; `selected` в store нет.
+
+`features/staff/rents/staff-rents.store.ts`:
+
+```ts
+@Injectable({ providedIn: 'root' })
+export class StaffRentsStore {
+  readonly items = signal<Rent[]>([]);
+  readonly total = signal(0);
+  readonly loading = signal(false);
+  readonly error = signal<ApiProblem | null>(null);
+  readonly query = signal<RentQuery>({ page: 0, size: 20 });
+
+  load(patch?: Partial<RentQuery>): void;
+  reload(): void;
+  setPage(page: number): void;
+  setSize(size: 10 | 20 | 50): void;
+  patchQuery(patch: Partial<RentQuery>): void; // сбрасывает page=0
+  returnRent(id: number, body: ReturnRequest): Observable<ReturnResponse>;
+  invalidate(): void;
+}
+```
+
+- `load`/`patchQuery`: `spotId` только для `MANAGER`; `EMPLOYEE` не отправляет.
+- `returnRent` → `POST /rents/{id}/return`; на успехе
+  `DataInvalidationService.invalidate('rents','inventory')`, возвращает `ReturnResponse`;
+  `409 RENT_ALREADY_CLOSED` пробрасывается.
+- Мутаций, кроме возврата, нет; `StaffRentDetailPage` использует `RentApi.get(id)` напрямую.
+
+`features/staff/overview/overview.store.ts`:
+
+```ts
+@Injectable({ providedIn: 'root' })
+export class OverviewStore {
+  readonly bookings = signal<Booking[]>([]);
+  readonly activeRents = signal<Rent[]>([]);
+  readonly overdueRents = signal<Rent[]>([]);
+  readonly pendingRepairs = signal<RepairRequest[]>([]);
+  readonly unreadCount = signal(0);
+
+  readonly loadingBookings = signal(false);
+  readonly loadingActiveRents = signal(false);
+  readonly loadingOverdueRents = signal(false);
+  readonly loadingPendingRepairs = signal(false);
+  readonly loadingUnreadCount = signal(false);
+
+  readonly errorBookings = signal<ApiProblem | null>(null);
+  readonly errorActiveRents = signal<ApiProblem | null>(null);
+  readonly errorOverdueRents = signal<ApiProblem | null>(null);
+  readonly errorPendingRepairs = signal<ApiProblem | null>(null);
+  readonly errorUnreadCount = signal<ApiProblem | null>(null);
+
+  load(spotId?: number): void;
+}
+```
+
+- `load(spotId?)` делает существующие запросы: bookings на 7 дней (`UPCOMING`),
+  rents `ACTIVE`, rents `OVERDUE`, repair-requests `PENDING`, notifications unread-count.
+  Новых API нет.
+- Блоки независимы: ошибка/загрузка одного не меняет остальные сигналы.
+- `spotId` учитывается только для manager; employee не отправляет.
+- `StaffShell`/`OverviewPage` не дублируют запросы вручную; только `OverviewStore.load()`.
+
+`IssueRentDialog` (`features/staff/bookings/issue-rent-dialog/*`):
+
+```ts
+@Component({ selector: 'gp-issue-rent-dialog', standalone: true })
+export class IssueRentDialog {
+  readonly booking = input.required<Booking>();
+  readonly userSpotId = input<number | null>(null);
+  readonly issued = output<Rent>();
+  readonly closed = output<void>();
+}
+```
+
+- Рендерится родителем через `@if` (без `visible` input).
+- Readonly: клиент (`clientId`/`clientName`), предмет (`inventoryId`/`typeName`/`size`),
+  точка (`spotId`/`spotAddress`); менять нельзя.
+- `durationHours` prefill `max(1, ceil((end-start)/1h))`, integer ≥1, editable.
+- Preconditions: `booking.spotId != null`; для employee `booking.spotId === userSpotId`;
+  `FINISHED` недоступно.
+- Вызывает `StaffBookingsStore.issueRent(booking, durationHours)` (не `RentApi` напрямую),
+  чтобы инвалидация bookings/rents была единой.
+- Успех `POST /rents` → `issued(Rent)`, затем `closed()`; страница (`StaffBookingDetailPage`)
+  навигирует на `/app/rents/:id`. Ошибки — по §4.7/§10.6, диалог не закрывается.
+
+`ReturnRentDialog` (`features/staff/rents/return-dialog/*`):
+
+```ts
+@Component({ selector: 'gp-return-rent-dialog', standalone: true })
+export class ReturnRentDialog {
+  readonly rent = input.required<Rent>();
+  readonly returned = output<ReturnResponse>();
+  readonly closed = output<void>();
+}
+```
+
+- Рендерится родителем через `@if`.
+- Поля: `damaged` checkbox, `description` textarea (required при `damaged=true`, ≤2000).
+- Вызывает `StaffRentsStore.returnRent(id, body)` (не `RentApi` напрямую), чтобы
+  инвалидация rents/inventory была единой.
+- Успех `POST /rents/{id}/return` → `returned(ReturnResponse)`, затем `closed()`;
+  `StaffRentDetailPage` показывает `state`/`inventoryState`, refetch и ссылку
+  `/app/repairs/:id` при `repairRequestId != null`. `409 RENT_ALREADY_CLOSED` → сообщение
+  + refetch; `400` → поле; `403`.
 
 **Маршруты M5:** заменяет `/app` (`OverviewPlaceholder` → `OverviewPage`), добавляет
 `/app/bookings`, `/app/bookings/:id`, `/app/rents`, `/app/rents/:id`; удаляет
@@ -3192,39 +3598,52 @@ export const routes: Routes = [
   блок «Отмена». Для `FINISHED` — только просмотр; `404`/`403`.
   Если `booking.spotId=null` — кнопка «Выдать» скрыта, показан точный текст
   «Точка брони не определена — выдача недоступна».
-- `IssueRentDialog`: `clientId`, `inventoryId`, `spotId` — только из `Booking`; readonly-сводка;
-  `durationHours` обязателен, целое ≥1, предзаполнен `max(1, ceil((end-start)/1h))`, редактируемый.
-  Проверки: `booking.spotId != null`; для `EMPLOYEE` `booking.spotId === user.spotId`;
-  `FINISHED` — недоступно. Подтверждение «Выдать предмет #N клиенту <имя> на <N> ч?»;
-  предупреждение «Бронь будет закрыта выдачей». Успех `201` → тост, `/app/rents/:id`.
-  Ошибки `409 BOOKING_CONFLICT`/`INVENTORY_NOT_AVAILABLE`/`INVENTORY_NOT_ON_SPOT`,
-  `403`, `404` — текст `detail`, диалог не закрывается.
+- `IssueRentDialog`: inputs `booking: Booking`, `userSpotId: number | null`;
+  outputs `issued: Rent`, `closed: void`; рендерится через `@if` (без `visible`).
+  Readonly client/inventory/spot; `durationHours` предзаполнен
+  `max(1, ceil((end-start)/1h))`, integer ≥1. Успех `POST /rents` → `issued`, затем `closed`;
+  `StaffBookingDetailPage` навигирует `/app/rents/:id`; ошибки — по §4.7/§10.6,
+  диалог не закрывается.
 - `/app/rents`: `GET /rents?page&size&spotId&state`; `id`, `clientName`, `typeName`, `size`,
   `durationHours`, `startAt`, `dueAt`, `state`; фильтр `state`; `EMPLOYEE` без `spotId`,
   `MANAGER` с select. Сортировка по API.
 - `/app/rents/:id`: все поля; блок «Возврат» для `ACTIVE`/`OVERDUE`; `COMPLETED` — просмотр.
-- `ReturnDialog`: `damaged` checkbox, `description` textarea (required при `damaged=true`,
-  ≤2000). Успех `200` → тост «Инвентарь принят»; показать `state`, `inventoryState`,
-  ссылку `/app/repairs/:id` при `repairRequestId != null`. `inventoryState=BOOKED` →
+- `ReturnRentDialog`: input `rent: Rent`; outputs `returned: ReturnResponse`, `closed: void`;
+  `damaged` checkbox + `description` (required при `damaged=true`, ≤2000). Успех `POST` →
+  `returned`, затем `closed`; страница показывает `state`/`inventoryState`, refetch и ссылку
+  `/app/repairs/:id` при `repairRequestId != null`. `inventoryState=BOOKED` →
   «На предмет есть будущая бронь — он остаётся забронированным»; `NEEDS_REPAIR` →
   «Предмет передан в ремонт». `409 RENT_ALREADY_CLOSED` → «Аренда уже завершена» + refetch;
   `400` → поле; `403`.
 - **U019 запрещён:** никаких кнопок «Уведомить клиента», «Отменить бронь из-за поломки»,
   «Показать брони предмета»; после возврата с повреждением брони не меняются.
   В шаблоне/доке раздела — пометка «U019 не поддержан API».
-- `StaffBookingsStore` / `StaffRentsStore`: `list`, `selected`, `load`, `loadDetail`,
-  `issueRent`, `cancel`, `returnRent`, `updateAfterMutation`.
+- `StaffBookingsStore` / `StaffRentsStore` — контракты выше (signals +
+  load/patch/cancel/issueRent/returnRent/invalidate); `selected`/`loadDetail` не используются —
+  детальные страницы читают API напрямую.
 
 **Тесты:**
 
-`features/staff/overview/overview.store.spec.ts` (композиция, независимые ошибки),
-`staff-bookings.store.spec.ts`, `staff-bookings-page.spec.ts`
-(EMPLOYEE без spotId, MANAGER с spotId, date filters),
-`staff-booking-detail-page.spec.ts` (spotId=null → скрытая «Выдать» + точный текст;
-403/404), `issue-rent-dialog.spec.ts`
-(duration prefill/0/booking.spotId null/чужой spot, 409),
-`staff-rents.store.spec.ts`, `staff-rents-page.spec.ts`, `staff-rent-detail-page.spec.ts`,
-`return-dialog.spec.ts` (`damaged=true` без description, 409, repairRequestId, BOOKED).
+`features/staff/overview/overview.store.spec.ts`
+(independent blocks/signals, `load(spotId?)`, no duplicate requests),
+`features/staff/bookings/staff-bookings.store.spec.ts`
+(EMPLOYEE strips spotId, MANAGER passes, patch resets page, cancel, issueRent invalidates
+bookings/rents, invalidate),
+`features/staff/bookings/staff-bookings-page.spec.ts` (pagination/filter/empty/error),
+`features/staff/bookings/staff-booking-detail-page.spec.ts`
+(spotId=null → скрытая «Выдать» + точный текст; 403/404; direct `BookingApi.get`),
+`features/staff/bookings/issue-rent-dialog/issue-rent-dialog.spec.ts`
+(duration prefill/0/booking.spotId null/чужой spot, 409, `issued`+`closed`, no Router),
+`features/staff/rents/staff-rents.store.spec.ts`
+(EMPLOYEE strips spotId, MANAGER passes, patch resets page, returnRent invalidates
+rents/inventory, invalidate),
+`features/staff/rents/staff-rents-page.spec.ts`,
+`features/staff/rents/staff-rent-detail-page.spec.ts` (direct `RentApi.get`),
+`features/staff/rents/return-dialog/return-dialog.spec.ts`
+(`damaged=true` без description, 409, repairRequestId, BOOKED, `returned`+`closed`).
+Моки: `BookingApi`/`RentApi`/`CatalogApi`, `DataInvalidationService`, `ConfirmService`.
+`core/services/data-invalidation.service.spec.ts` — все пять ключей:
+`bookings`, `rents`, `inventory`, `repairs`, `analytics` (increment/version/invalidate).
 Поиск по текстам UI не должен находить U019-действия (assert).
 
 **Приёмка:**
@@ -3253,7 +3672,8 @@ export const routes: Routes = [
 **Файлы:**
 
 - `features/staff/inventory/inventory-list-page.*`, `inventory-detail-page.*`,
-  `inventory-attention-page.*`, `inventory.store.ts`, `inventory-detail.store.ts`
+  `inventory-attention-page.*`, `inventory.store.ts`, `inventory-detail.store.ts`,
+  `attention.store.ts`, `recommendation-card/*`
 - `features/staff/inventory/damage-dialog/*`, `pricing-dialog/*`
 - `features/staff/inventory/write-off-dialog/*`, `purchase-dialog/*` — создаются в M7,
   подключаются к карточке в M7
@@ -3262,6 +3682,168 @@ export const routes: Routes = [
 `GET /repair-centers`, `POST /inventory/{id}/damage`, `GET /inventory/attention`,
 `GET /inventory/{id}/repair-recommendation`, `PUT /inventory/{id}/pricing`,
 `GET /spots`, `GET /inventory-types`.
+
+**Контракты M6 (signals/methods/inputs/outputs):**
+
+`features/staff/inventory/inventory.store.ts`:
+
+```ts
+@Injectable({ providedIn: 'root' })
+export class InventoryStore {
+  readonly items = signal<InventoryItem[]>([]);
+  readonly total = signal(0);
+  readonly loading = signal(false);
+  readonly error = signal<ApiProblem | null>(null);
+  readonly query = signal<InventoryQuery>({ page: 0, size: 20 });
+
+  load(patch?: Partial<InventoryQuery>): void;
+  reload(): void;
+  setPage(page: number): void;
+  setSize(size: 10 | 20 | 50): void;
+  patchQuery(patch: Partial<InventoryQuery>): void; // сбрасывает page=0
+  invalidate(): void;
+}
+```
+
+- `load`/`patchQuery`: `spotId` только для `MANAGER`; `EMPLOYEE` не отправляет.
+- sort whitelist: `id,size,state,condition,wearPercent` (`field,asc|desc`); иной `sort`
+  не отправляется. `search` debounce 300 мс — в странице/форме, не в store.
+- `invalidate()` — stale-флаг; следующий `load()` перезапрашивает.
+
+`features/staff/inventory/inventory-detail.store.ts`:
+
+```ts
+@Injectable({ providedIn: 'root' })
+export class InventoryDetailStore {
+  readonly item = signal<InventoryItem | null>(null);
+  readonly history = signal<HistoryEntry[]>([]);
+  readonly recommendation = signal<RepairRecommendation | null>(null);
+
+  readonly loadingItem = signal(false);
+  readonly loadingHistory = signal(false);
+  readonly loadingRecommendation = signal(false);
+
+  readonly errorItem = signal<ApiProblem | null>(null);
+  readonly errorHistory = signal<ApiProblem | null>(null);
+  readonly errorRecommendation = signal<ApiProblem | null>(null);
+
+  load(id: number): void;              // item + history
+  refresh(id: number): void;           // перезапрос уже загруженных частей
+  loadHistory(id: number): void;
+  loadRecommendation(id: number): void; // MANAGER only
+}
+```
+
+- `load(id)` загружает item и history; recommendation не запрашивается автоматически.
+- `refresh(id)` перезапрашивает item/history; recommendation — только если уже был загружен.
+- Секции независимы: `errorHistory` не очищает `item`; `errorRecommendation` не ломает карточку.
+- Нет cross-feature импортов; действия (`damage/writeOff/pricing`) выполняются диалогами,
+  после успеха страница вызывает `refresh(id)`.
+
+`DamageDialog` (`features/staff/inventory/damage-dialog/*`):
+
+```ts
+@Component({ selector: 'gp-damage-dialog', standalone: true })
+export class DamageDialog {
+  readonly inventory = input.required<InventoryItem>();
+  readonly repairCenters = input.required<RepairCenter[]>();
+  readonly created = output<RepairRequest>();
+  readonly closed = output<void>();
+}
+```
+
+- Рендерится через `@if`; поля `description` (required, ≤2000), `repairCenterId` (optional).
+- Вызывает `InventoryApi.reportDamage`; успех `201` → `created(RepairRequest)`, затем `closed()`;
+  страница делает `InventoryDetailStore.refresh(inventory.id)`.
+- `409 REPAIR_INVALID_STATE`, `404`, `403` — по §4.7/§10.6, диалог не закрывается.
+
+`PricingDialog` (`features/staff/inventory/pricing-dialog/*`):
+
+```ts
+@Component({ selector: 'gp-pricing-dialog', standalone: true })
+export class PricingDialog {
+  readonly inventory = input.required<InventoryItem>();
+  readonly spots = input.required<Spot[]>();
+  readonly saved = output<void>();
+  readonly closed = output<void>();
+}
+```
+
+- MANAGER only; поля `spotId` (required), `price` (required, ≥0, 2 знака).
+- Вызывает `PUT /inventory/{id}/pricing`; успех `204` → `saved()`, затем `closed()`;
+  страница обновляет `price`/refetch. `404`/`400` — inline.
+
+`WriteOffDialog` (`features/staff/inventory/write-off-dialog/*`):
+
+```ts
+@Component({ selector: 'gp-write-off-dialog', standalone: true })
+export class WriteOffDialog {
+  readonly inventory = input.required<InventoryItem>();
+  readonly writtenOff = output<void>();
+  readonly closed = output<void>();
+}
+```
+
+- MANAGER only; `reason` required, `exploitationDays` optional integer ≥0.
+- Подтверждение обязательно; `POST /inventory/{id}/write-off`; успех `204` →
+  `writtenOff()`, затем `closed()`, `DataInvalidationService.invalidate('inventory','analytics')`,
+  refetch карточки/списка.
+- `409 INVENTORY_NOT_AVAILABLE` → сообщение, диалог не закрывается.
+
+`PurchaseDialog` (`features/staff/inventory/purchase-dialog/*`):
+
+```ts
+@Component({ selector: 'gp-purchase-dialog', standalone: true })
+export class PurchaseDialog {
+  readonly types = input.required<InventoryType[]>();
+  readonly spots = input.required<Spot[]>();
+  readonly purchased = output<PurchaseResponse>();
+  readonly closed = output<void>();
+}
+```
+
+- MANAGER only; dynamic rows; минимум одна; поля строки — `PurchaseItem` (см. §4.2.6).
+- `rentalPrice` без `spotId` → ошибка «Укажите точку для тарифа», запрос не отправляется.
+- `400` с `items[i].field` подсвечивает строку; успех `201` → `purchased(PurchaseResponse)`,
+  затем `closed()`, `DataInvalidationService.invalidate('inventory','analytics')`,
+  refetch inventory.
+
+`AttentionStore` (`features/staff/inventory/attention.store.ts`):
+
+```ts
+@Injectable({ providedIn: 'root' })
+export class AttentionStore {
+  readonly items = signal<AttentionItem[]>([]);
+  readonly loading = signal(false);
+  readonly error = signal<ApiProblem | null>(null);
+  readonly spotId = signal<number | null>(null);
+
+  load(spotId?: number | null): void;
+}
+```
+
+- MANAGER only; без пагинации; `load` вызывает `GET /inventory/attention?spotId`.
+- `spotId` — выбранная точка; `null`/`undefined` — все точки.
+- `AttentionPage` читает сигналы; кассир → `/forbidden`; клиентская сортировка
+  `wearPercent desc` и фильтр по подстроке типа — в странице.
+
+`RecommendationCard` (`features/staff/inventory/recommendation-card/*`):
+
+```ts
+@Component({ selector: 'gp-recommendation-card', standalone: true })
+export class RecommendationCard {
+  readonly recommendation = input.required<RepairRecommendation>();
+
+  readonly repair = output<void>();
+  readonly writeOff = output<void>();
+  readonly purchase = output<void>();
+}
+```
+
+- No API; отображает `recommendedAction`, `repairCost`, `newItemPrice`,
+  `remainingDurabilityDays`, `reasons[]`; `null` → «—».
+- Кнопки: «Оформить ремонт» → `repair`, «Списать» → `writeOff`, «Закупить» → `purchase`.
+  До M7/M11 соответствующие кнопки скрываются/disabled; страница владеет навигацией/диалогами.
 
 **Маршруты M6:** добавляет `/app/inventory`, `/app/inventory/attention` (строго до
 `/app/inventory/:id`), `/app/inventory/:id`.
@@ -3303,21 +3885,30 @@ export const routes: Routes = [
   `404` → «Рекомендация недоступна».
 - `PricingDialog`: `spotId` (select, required), `price` (number, required, ≥0, 2 знака).
   Успех `204` → тост «Тариф сохранён», карточка refetch. `404`/`400`; кассиру недоступно.
-- `InventoryStore`: `list: PagedListState<InventoryItem, InventoryQuery>`;
-  `load`, `reload`, `purchase` (M7), `writeOff` (M7), `setPricing`, `reportDamage`.
-  `InventoryDetailStore`: `item`, `history`, `recommendation`, `loading`, `error`;
-  `load(id)`, `reload()`, `reportDamage`, `setPricing`, `writeOff`.
+- `InventoryStore` / `InventoryDetailStore` / `AttentionStore` — контракты выше.
+  `InventoryListPage`/`InventoryDetailPage`/`InventoryAttentionPage` читают сигналы;
+  dialogs вызывают API/store, затем страница делает `refresh(id)`/`load()`.
 
 **Тесты:**
 
-`features/staff/inventory/inventory.store.spec.ts` (filters/sort/debounce/reset page),
-`inventory-list-page.spec.ts` (EMPLOYEE без spotId, manager select, empty/400),
-`inventory-detail.store.spec.ts`, `inventory-detail-page.spec.ts`
+`features/staff/inventory/inventory.store.spec.ts`
+(filters/sort/debounce/reset page, employee strips spotId, manager passes, invalidate),
+`features/staff/inventory/inventory-list-page.spec.ts`
+(EMPLOYEE без spotId, manager select, empty/400),
+`features/staff/inventory/inventory-detail.store.spec.ts`
+(item/history independent, `load/refresh/loadHistory/loadRecommendation`, no cross-feature),
+`features/staff/inventory/inventory-detail-page.spec.ts`
 (role blocks, history null amount, 403/404),
-`inventory-attention-page.spec.ts` (manager only, reason, sort),
-`damage-dialog.spec.ts` (validation, 201, 409, price=0),
-`pricing-dialog.spec.ts` (negative blocked, 204, manager only).
-Моки: `InventoryApi`, `CatalogApi`, `ConfirmService`, `HttpTestingController`.
+`features/staff/inventory/attention.store.spec.ts` + `inventory-attention-page.spec.ts`
+(manager only, `spotId`, no pagination, reason/sort),
+`features/staff/inventory/recommendation-card/recommendation-card.spec.ts`
+(input mapping, null → «—», action outputs),
+`features/staff/inventory/damage-dialog/damage-dialog.spec.ts`
+(inputs, validation, 201 `created`+`closed`, 409/404/403),
+`features/staff/inventory/pricing-dialog/pricing-dialog.spec.ts`
+(inputs, negative blocked, 204 `saved`+`closed`, manager only).
+Моки: `InventoryApi`, `CatalogApi`, `DataInvalidationService`, `ConfirmService`,
+`HttpTestingController`.
 
 **Приёмка:**
 
@@ -3346,7 +3937,8 @@ export const routes: Routes = [
 
 **Файлы:**
 
-- `features/staff/repairs/repairs-list-page.*`, `repair-detail-page.*`, `repairs.store.ts`
+- `features/staff/repairs/repairs-list-page.*`, `repair-detail-page.*`, `repairs.store.ts`,
+  `repair-detail.store.ts`, `repair-update-form/*`, `complete-repair-dialog/*`
 - `features/staff/inventory/write-off-dialog/*`, `purchase-dialog/*`
 - `features/staff/inventory/inventory-list-page.*` (кнопка «Закупить»),
   `inventory-detail-page.*` (секция «Списание», ссылки)
@@ -3355,6 +3947,92 @@ export const routes: Routes = [
 `PATCH /repair-requests/{id}`, `POST /repair-requests/{id}/complete`,
 `GET /repair-centers`, `POST /inventory/{id}/write-off`, `POST /inventory/purchases`,
 `GET /inventory-types`, `GET /spots`, `GET /inventory`.
+
+**Контракты M7 (signals/methods/inputs/outputs):**
+
+`features/staff/repairs/repairs.store.ts`:
+
+```ts
+@Injectable({ providedIn: 'root' })
+export class RepairsStore {
+  readonly items = signal<RepairRequest[]>([]);
+  readonly total = signal(0);
+  readonly loading = signal(false);
+  readonly error = signal<ApiProblem | null>(null);
+  readonly query = signal<RepairQuery>({ page: 0, size: 20 });
+
+  load(patch?: Partial<RepairQuery>): void;
+  reload(): void;
+  setPage(page: number): void;
+  setSize(size: 10 | 20 | 50): void;
+  patchQuery(patch: Partial<RepairQuery>): void; // сбрасывает page=0
+  invalidate(): void;
+}
+```
+
+- `load`/`patchQuery`: `spotId` только для `MANAGER`; `EMPLOYEE` не отправляет.
+- `invalidate()` — stale-флаг; следующий `load()` перезапрашивает.
+
+`features/staff/repairs/repair-detail.store.ts`:
+
+```ts
+@Injectable({ providedIn: 'root' })
+export class RepairDetailStore {
+  readonly item = signal<RepairRequest | null>(null);
+  readonly loading = signal(false);
+  readonly error = signal<ApiProblem | null>(null);
+
+  load(id: number): void;
+  refresh(id: number): void;
+  update(id: number, body: RepairUpdateRequest): Observable<RepairRequest>;
+  complete(id: number): Observable<RepairRequest>;
+}
+```
+
+- `update`/`complete` обновляют `item` результатом и вызывают
+  `DataInvalidationService.invalidate('repairs','inventory')`.
+- `409 REPAIR_INVALID_STATE` пробрасывается; страница делает refetch/скрывает кнопки.
+- Нет cross-feature импортов.
+
+`RepairUpdateForm` (`features/staff/repairs/repair-update-form/*`):
+
+```ts
+@Component({ selector: 'gp-repair-update-form', standalone: true })
+export class RepairUpdateForm {
+  readonly repair = input.required<RepairRequest>();
+  readonly repairCenters = input.required<RepairCenter[]>();
+
+  readonly saved = output<RepairRequest>();
+  readonly cancelled = output<void>();
+}
+```
+
+- Поля: `repairCenterId`, `price` (≥0), `status` только
+  `PENDING→IN_PROGRESS`, `PENDING→CANCELLED`, `IN_PROGRESS→CANCELLED`;
+  `COMPLETED` в select отсутствует.
+- «Сохранить» активна только при изменении хотя бы одного поля; форма не вызывает API —
+  страница вызывает `RepairDetailStore.update(id, body)` и обрабатывает `saved`/`cancelled`.
+- При `CANCELLED` показывает текст «Статус предмета не изменится».
+
+`CompleteRepairDialog` (`features/staff/repairs/complete-repair-dialog/*`):
+
+```ts
+@Component({ selector: 'gp-complete-repair-dialog', standalone: true })
+export class CompleteRepairDialog {
+  readonly repair = input.required<RepairRequest>();
+  readonly completed = output<RepairRequest>();
+  readonly closed = output<void>();
+}
+```
+
+- Подтверждение «Завершить ремонт? Предмет вернётся в наличие (или останется
+  забронированным).»; вызывает `RepairDetailStore.complete(id)` (не `RepairApi` напрямую).
+- Успех `200` → `completed(RepairRequest)`, затем `closed()`; страница refetch.
+- `409 REPAIR_INVALID_STATE` → сообщение, не закрывать; `403`/`404` — по §4.7.
+
+`PurchaseDialog`/`WriteOffDialog` остаются в `features/staff/inventory` (M6);
+`RepairDetailPage` не импортирует их, а ведёт на `/app/inventory/:id` для решения `WRITE_OFF`.
+После purchase/write-off — `DataInvalidationService.invalidate('inventory','analytics')`.
 
 **Маршруты M7:** добавляет `/app/repairs`, `/app/repairs/:id`; dialogs остаются в
 `features/staff/inventory` (см. границы файлов).
@@ -3396,16 +4074,30 @@ export const routes: Routes = [
   `WRITE_OFF` показывает ссылки «Списать предмет»/«Закупить», ведущие на
   `/app/inventory/:id` (и `/app/inventory`), где уже есть соответствующие секции. Никаких
   cross-feature импортов.
-- `RepairsStore`: `list`, `selected`, `load`, `loadDetail`, `update`, `complete`, `cancel`.
+- `RepairsStore` / `RepairDetailStore` / `RepairUpdateForm` / `CompleteRepairDialog` —
+  контракты выше; `selected`/`loadDetail` не используются, детальная страница работает
+  через `RepairDetailStore`.
 
 **Тесты:**
 
-`features/staff/repairs/repairs.store.spec.ts`, `repairs-list-page.spec.ts`
-(employee/manager, price=0), `repair-detail-page.spec.ts`
+`features/staff/repairs/repairs.store.spec.ts`
+(employee strips spotId, manager passes, patch resets page, invalidate),
+`features/staff/repairs/repairs-list-page.spec.ts` (employee/manager, price=0),
+`features/staff/repairs/repair-detail.store.spec.ts`
+(load/refresh/update/complete, item update, invalidation),
+`features/staff/repairs/repair-detail-page.spec.ts`
 (transitions, COMPLETED отсутствует, complete 409, cancel),
-`inventory/write-off-dialog.spec.ts` (reason required, confirm, 204/409),
-`inventory/purchase-dialog.spec.ts` (row validation, rentalPrice без spot, bulk 400 path, 201 ids).
-Моки: `RepairApi`, `InventoryApi`, `CatalogApi`, `ConfirmService`.
+`features/staff/repairs/repair-update-form/repair-update-form.spec.ts`
+(allowed transitions, at least one change, `saved`/`cancelled`, no COMPLETED),
+`features/staff/repairs/complete-repair-dialog/complete-repair-dialog.spec.ts`
+(confirm, 409, `completed`+`closed`),
+`features/staff/inventory/write-off-dialog/write-off-dialog.spec.ts`
+(reason required, confirm, 204/409, `writtenOff`+`closed`),
+`features/staff/inventory/purchase-dialog/purchase-dialog.spec.ts`
+(row validation, rentalPrice без spot, bulk 400 path, 201 ids, `purchased`+`closed`).
+Моки: `RepairApi`, `InventoryApi`, `CatalogApi`, `DataInvalidationService`, `ConfirmService`.
+`core/services/data-invalidation.service.spec.ts` — все пять ключей:
+`bookings`, `rents`, `inventory`, `repairs`, `analytics` (increment/version/invalidate).
 
 **Приёмка:**
 
@@ -3442,6 +4134,105 @@ export const routes: Routes = [
 `POST /transfers/{id}/ship`, `POST /transfers/{id}/deliver`, `POST /transfers/{id}/cancel`,
 `GET /spots`, `GET /inventory?spotId=<sender>&size=100&state=AVAILABLE`.
 
+**Контракты M8 (signals/methods/inputs/outputs):**
+
+`features/staff/transfers/transfers.store.ts`:
+
+```ts
+@Injectable({ providedIn: 'root' })
+export class TransfersStore {
+  readonly items = signal<Transfer[]>([]);
+  readonly total = signal(0);
+  readonly loading = signal(false);
+  readonly error = signal<ApiProblem | null>(null);
+  readonly query = signal<TransferQuery>({ page: 0, size: 20 });
+
+  load(patch?: Partial<TransferQuery>): void;
+  reload(): void;
+  setPage(page: number): void;
+  setSize(size: 10 | 20 | 50): void;
+  patchQuery(patch: Partial<TransferQuery>): void; // сбрасывает page=0
+  invalidate(): void;
+}
+```
+
+- `EMPLOYEE` видит только перевозки, где его точка отправитель/получатель; `senderSpotId`/
+  `recipientSpotId` из query вырезаются, backend ограничивает выборку.
+- `MANAGER` может передавать `senderSpotId`/`recipientSpotId`; фильтры синхронизируются с URL.
+- `patchQuery` сбрасывает `page=0`; `invalidate()` — stale до следующего `load`.
+
+`features/staff/transfers/transfer-detail.store.ts`:
+
+```ts
+@Injectable({ providedIn: 'root' })
+export class TransferDetailStore {
+  readonly item = signal<Transfer | null>(null);
+  readonly loading = signal(false);
+  readonly error = signal<ApiProblem | null>(null);
+
+  load(id: number): void;
+  refresh(id: number): void;
+  addItems(id: number, body: TransferItemsRequest): Observable<Transfer>;
+  removeItem(id: number, inventoryId: number): Observable<Transfer>;
+  ship(id: number): Observable<Transfer>;
+  deliver(id: number): Observable<Transfer>;
+  cancel(id: number): Observable<Transfer>;
+}
+```
+
+- Все действия обновляют `item` результатом и вызывают
+  `DataInvalidationService.invalidate('inventory')`; список перевозок обновляется
+  локальным `TransfersStore.invalidate()`/refetch.
+- `cancel` — MANAGER only (проверка в page/guard); `ship`/`deliver` — по статусу/роли.
+- `409 TRANSFER_INVALID_STATE`/`INVENTORY_NOT_ON_SPOT` пробрасываются.
+
+`TransferCreateForm` (`features/staff/transfers/transfer-create-form/*`):
+
+```ts
+export interface TransferCreateQuery {
+  senderSpotId: number | null;
+  recipientSpotId: number | null;
+  inventoryIds: number[];
+}
+
+@Component({ selector: 'gp-transfer-create-form', standalone: true })
+export class TransferCreateForm {
+  readonly spots = input.required<Spot[]>();
+  readonly inventoryItems = input.required<InventoryItem[]>();
+  readonly query = input<TransferCreateQuery>({ senderSpotId: null, recipientSpotId: null, inventoryIds: [] });
+
+  readonly create = output<TransferCreateRequest>();
+  readonly cancel = output<void>();
+}
+```
+
+- Валидация: обе точки выбраны и различаются; `price >= 0`; `inventoryIds` optional,
+  без дубликатов; выбранные предметы принадлежат точке-отправителю.
+- Prefill `senderSpotId`/`recipientSpotId` из query (analytics) и optional `inventoryIds`;
+  невалидные/чужие id отбрасываются.
+- Форма не вызывает API; `TransferCreatePage` подписывается на `create` и вызывает
+  `TransferApi.create`, затем навигирует `/app/transfers/:id`.
+
+`AddItemsDialog` (`features/staff/transfers/add-transfer-items-dialog/*`):
+
+```ts
+@Component({ selector: 'gp-add-items-dialog', standalone: true })
+export class AddItemsDialog {
+  readonly transfer = input.required<Transfer>();
+  readonly candidates = input.required<InventoryItem[]>();
+  readonly added = output<Transfer>();
+  readonly closed = output<void>();
+}
+```
+
+- Чекбоксы доступных предметов отправителя; поиск по типу/размеру — на клиенте.
+- Успех `POST /transfers/{id}/inventory` → `added(Transfer)`, затем `closed()`;
+  страница обновляет состав/остатки.
+- `409 TRANSFER_INVALID_STATE`, `409 INVENTORY_NOT_ON_SPOT`, `400` дубликаты — сообщения,
+  диалог не закрывается.
+- **U004 alternate NOT SUPPORTED:** приём — только `deliver`; полей недостачи/повреждения
+  при приёмке нет.
+
 **Маршруты M8:** добавляет `/app/transfers`, `/app/transfers/new` (строго до
 `/app/transfers/:id`), `/app/transfers/:id`.
 
@@ -3468,10 +4259,11 @@ export const routes: Routes = [
   - `CREATED`/`IN_TRANSIT` + менеджер: «Отменить»;
   - `DELIVERED`/`CANCELLED`: только просмотр.
   Пустой состав — «Посылка пуста»; `404`/`403`.
-- `AddTransferItemsDialog`: чекбоксы доступных предметов отправителя, поиск по типу/размеру
-  на клиенте; успех `200` → тост, состав обновляется; после добавления предметы исчезают
-  из остатков отправителя. `409 TRANSFER_INVALID_STATE` → «Перевозка уже отправлена —
-  изменение состава невозможно»; `409 INVENTORY_NOT_ON_SPOT`; `400` дубликаты.
+- `AddItemsDialog`: inputs `transfer`, `candidates`; outputs `added`, `closed`; чекбоксы
+  доступных предметов отправителя, поиск по типу/размеру на клиенте; успех `200` → тост,
+  `added(Transfer)`, состав обновляется; после добавления предметы исчезают из остатков
+  отправителя. `409 TRANSFER_INVALID_STATE` → «Перевозка уже отправлена — изменение состава
+  невозможно»; `409 INVENTORY_NOT_ON_SPOT`; `400` дубликаты.
 - «Убрать»: подтверждение; `DELETE`; успех `200` → тост «Предмет возвращён на точку»;
   `409 TRANSFER_INVALID_STATE`; `404`.
 - «Отправить»: подтверждение; `POST ship`; успех `200` → badge «В пути»; `409` если пусто/уже отправлено.
@@ -3482,18 +4274,25 @@ export const routes: Routes = [
   `POST cancel`; успех `200` → «Отменено»; `409` для `DELIVERED`/`CANCELLED`.
 - **U004 alternate / U009 запрещены:** форма приёма — только подтверждение; нет полей
   «недостача», «повреждённые предметы», «отчёт о недостаче»; после `deliver` отчёт не создаётся.
-- `TransfersStore` / `TransferDetailStore`: list, selected, create, addItems, removeItem,
-  ship, deliver, cancel; `availableInventory(senderSpotId)`.
+- `TransfersStore` / `TransferDetailStore` / `TransferCreateForm` / `AddItemsDialog` —
+  контракты выше; `selected`/`loadDetail` не используются, детальная страница работает
+  через `TransferDetailStore`.
 
 **Тесты:**
 
-`features/staff/transfers/transfers.store.spec.ts`,
-`transfers-list-page.spec.ts` (role/status filters, manager create),
-`transfer-create-page.spec.ts` (same spots blocked, price≥0, duplicate items, prefill from
-`senderSpotId/recipientSpotId/inventoryIds`, invalid ids ignored),
-`transfer-detail-page.spec.ts` (actions by status/role, 409),
-`add-transfer-items-dialog.spec.ts` (selection, duplicates, 409),
-`transfer-detail.store.spec.ts` (deliver/cancel/ship updates).
+`features/staff/transfers/transfers.store.spec.ts`
+(employee strips sender/recipient spot filters, manager passes, patch resets page, invalidate),
+`features/staff/transfers/transfers-list-page.spec.ts` (role/status filters, manager create),
+`features/staff/transfers/transfer-create-form/transfer-create-form.spec.ts`
+(same spots blocked, price≥0, duplicate/foreign items, prefill/invalid ids, `create`/`cancel`),
+`features/staff/transfers/transfer-create-page.spec.ts`
+(prefill from `senderSpotId/recipientSpotId/inventoryIds`, create success → navigate),
+`features/staff/transfers/transfer-detail.store.spec.ts`
+(add/remove/ship/deliver/cancel updates item, invalidation, 409),
+`features/staff/transfers/transfer-detail-page.spec.ts`
+(actions by status/role, 409),
+`features/staff/transfers/add-transfer-items-dialog/add-transfer-items-dialog.spec.ts`
+(selection, duplicates, 409, `added`+`closed`).
 Assert: в `transfer-detail-page` нет текстов «недостача», «повреждённые предметы»,
 «отчёт о недостаче».
 
@@ -3530,6 +4329,68 @@ Assert: в `transfer-detail-page` нет текстов «недостача», 
 `POST /notifications/{id}/read`, `POST /notifications/read-all`, `POST /notifications`,
 `GET /employees?size=100` (выбор получателей).
 
+**Контракты M9 (signals/methods/inputs/outputs):**
+
+`features/staff/notifications/notifications.store.ts`:
+
+```ts
+@Injectable({ providedIn: 'root' })
+export class NotificationsStore {
+  readonly items = signal<Notification[]>([]);
+  readonly total = signal(0);
+  readonly loading = signal(false);
+  readonly error = signal<ApiProblem | null>(null);
+  readonly query = signal<NotificationQuery>({ page: 0, size: 20, unreadOnly: false });
+  readonly unreadCount = signal(0);
+
+  load(patch?: Partial<NotificationQuery>): void;
+  reload(): void;
+  setPage(page: number): void;
+  setSize(size: 10 | 20 | 50): void;
+  setUnreadOnly(unreadOnly: boolean): void;
+  markRead(id: number): Observable<void>;
+  markAllRead(): Observable<void>;
+  create(body: NotificationCreateRequest): Observable<Notification>;
+  invalidate(): void;
+}
+```
+
+- `setUnreadOnly` обновляет query и сбрасывает `page=0`; `load`/`reload` — список.
+- `markRead` → `POST /notifications/{id}/read`; `204` → локально `isRead=true`/`readAt`,
+  `unreadCount` decrement; повтор идемпотентен.
+- `markAllRead` → `POST /notifications/read-all`; `204` → локально все `isRead=true`,
+  `unreadCount=0`; без подтверждения.
+- `create` → `POST /notifications` (MANAGER only), затем `invalidate()`/refetch.
+- `invalidate()` — stale-флаг; polling в store **не** запускается.
+
+`NotificationBell` (`layout/staff-shell/notification-bell/*`):
+
+```ts
+@Component({ selector: 'gp-notification-bell', standalone: true })
+export class NotificationBell {
+  readonly count = input.required<number>();
+}
+```
+
+- Только отображение: badge при `count > 0`, скрыт при `0`, `aria-label="Уведомления"`.
+- **Не** запускает polling и не инжектит `NotificationPollingService`.
+- `StaffShell` передаёт `count = polling.unreadCount()` и владеет `start()/stop()`.
+
+`CreateNotificationDialog` (`features/staff/notifications/notification-create-dialog/*`):
+
+```ts
+@Component({ selector: 'gp-create-notification-dialog', standalone: true })
+export class CreateNotificationDialog {
+  readonly employees = input.required<Employee[]>();
+  readonly created = output<Notification>();
+  readonly closed = output<void>();
+}
+```
+
+- MANAGER only; `employeeIds` multiselect (min 1), `message` textarea required ≤2000.
+- Успех `201` → `created(Notification)`, затем `closed()`; страница refetch.
+- `404` получатель, `400`, `403` — сообщения, диалог не закрывается.
+
 **Маршруты M9:** добавляет `/app/notifications`; `StaffShell` запускает
 `NotificationPollingService.start()`.
 
@@ -3552,16 +4413,22 @@ Assert: в `transfer-detail-page` нет текстов «недостача», 
   - 45 с (30–60), пауза при `document.hidden`, `refreshNow()` при возврате;
   - ошибки не показываются тостами; счётчик сохраняет последнее значение;
   - `read`/`read-all` обновляют локально, без ожидания polling.
-- `NotificationsStore`: list, `unreadOnly`, `markRead`, `markAllRead`, `create`, `refresh`.
+- `NotificationsStore` — контракт выше; `unreadCount` сигнал обновляется `markRead`/
+  `markAllRead`; polling в store не запускается.
+- `NotificationBell` получает только `count`; `StaffShell` — владелец polling lifecycle.
 
 **Тесты:**
 
-`features/staff/notifications/notifications.store.spec.ts`,
-`notifications-page.spec.ts` (unread styling, filter, read/decrement, read-all, 404),
-`notification-create-dialog.spec.ts` (min 1 recipient, message required, 201, 403),
+`features/staff/notifications/notifications.store.spec.ts`
+(query/page/size/unreadOnly, markRead/markAllRead/decrement, create/invalidate),
+`features/staff/notifications/notifications-page.spec.ts`
+(unread styling, filter, read/decrement, read-all, 404),
+`features/staff/notifications/notification-create-dialog/notification-create-dialog.spec.ts`
+(input `employees`, min 1 recipient, message required, 201 `created`+`closed`, 403),
 `core/services/notification-polling.service.spec.ts`
-(45s, hidden pause, visibility refresh, silent error, clamp 30–60),
-`layout/staff-shell/notification-bell.spec.ts` (badge visible/0 hidden, aria-label).
+(45s, hidden pause, visibility refresh, silent error, no overlap, clamp 30–60),
+`layout/staff-shell/notification-bell/notification-bell.spec.ts`
+(input `count`, badge visible/0 hidden, aria-label, no polling injection).
 Использовать `vi.useFakeTimers()` и `document.hidden` mock; `HttpTestingController`.
 
 **Приёмка:**
@@ -3599,6 +4466,111 @@ Assert: в `transfer-detail-page` нет текстов «недостача», 
 `GET /analytics/reports`, `GET /analytics/reports/export`,
 `GET /analytics/forecast`, `POST /analytics/forecast/refresh`,
 `GET /analytics/transfer-advice`.
+
+**Контракты M10 (signals/methods):**
+
+`features/staff/analytics/analytics.store.ts`:
+
+```ts
+export interface AnalyticsQuery {
+  from: string;
+  to: string;
+  spotId?: number;
+}
+
+@Injectable({ providedIn: 'root' })
+export class AnalyticsStore {
+  readonly dashboard = signal<Dashboard | null>(null);
+  readonly financial = signal<FinancialReport | null>(null);
+  readonly inventory = signal<InventoryReport | null>(null);
+
+  readonly loadingDashboard = signal(false);
+  readonly loadingFinancial = signal(false);
+  readonly loadingInventory = signal(false);
+
+  readonly errorDashboard = signal<ApiProblem | null>(null);
+  readonly errorFinancial = signal<ApiProblem | null>(null);
+  readonly errorInventory = signal<ApiProblem | null>(null);
+
+  readonly query = signal<AnalyticsQuery>({ from: '', to: '', spotId: undefined });
+
+  loadDashboard(query: AnalyticsQuery): void;
+  loadFinancial(query: AnalyticsQuery): void;
+  loadInventory(query: InventoryReportQuery): void;
+
+  validateRange(from: string, to: string): boolean; // false if from > to
+  readonly dashboardChart: Signal<ChartData<'bar'>>;
+  readonly financialChart: Signal<ChartData<'bar'>>;
+}
+```
+
+- Секции независимы: ошибка dashboard не очищает financial/inventory.
+- `load*` валидирует диапазон; `from > to` → `error*`/сообщение, запрос не отправляется.
+- `dashboardChart`/`financialChart` — селекторы для `ChartCard` (2D, палитра UI_GUIDELINES).
+
+`features/staff/analytics/reports.store.ts`:
+
+```ts
+@Injectable({ providedIn: 'root' })
+export class ReportsStore {
+  readonly report = signal<ReportResponse | null>(null);
+  readonly loading = signal(false);
+  readonly error = signal<ApiProblem | null>(null);
+  readonly query = signal<ReportQuery>({
+    type: 'FINANCIAL', from: '', to: '', spotId: undefined, typeId: undefined
+  });
+
+  load(query: ReportQuery): void;
+  export(query: ExportReportQuery): Observable<HttpResponse<Blob>>;
+  readonly chart = signal<ChartData<'bar'> | null>(null);
+}
+```
+
+- `columns[]`/`rows[]`/`totals` — динамические; `totals` `Record<string, unknown>` с fallback.
+- `chart` — первая строковая колонка → label, первая числовая → value; нет подходящих
+  колонок/строк → `null` (таблица без графика, без ошибки).
+- `export` не передаёт `typeId` (в API экспорта такого параметра нет), только
+  `type/format/from/to/spotId`; blob-ошибка не сохраняется.
+- `DownloadService` — единственный export-хелпер; отдельный `ReportExportService` не нужен.
+
+`features/staff/analytics/forecast.store.ts`:
+
+```ts
+@Injectable({ providedIn: 'root' })
+export class ForecastStore {
+  readonly items = signal<ForecastItem[]>([]);
+  readonly loading = signal(false);
+  readonly error = signal<ApiProblem | null>(null);
+  readonly query = signal<DateRangeQuery>({ from: '', to: '', spotId: undefined });
+
+  load(query: DateRangeQuery): void;
+  refresh(): void; // POST 204 → reload
+  readonly chart: Signal<ChartData<'bar'>>;
+}
+```
+
+`features/staff/analytics/transfer-advice.store.ts`:
+
+```ts
+export interface TransferPrefill {
+  senderSpotId: number;
+  recipientSpotId: number;
+}
+
+@Injectable({ providedIn: 'root' })
+export class TransferAdviceStore {
+  readonly items = signal<TransferAdvice[]>([]);
+  readonly loading = signal(false);
+  readonly error = signal<ApiProblem | null>(null);
+  readonly horizonDays = signal(3);
+
+  load(horizonDays?: number): void;
+  createTransferPrefill(item: TransferAdvice): TransferPrefill; // только две точки
+}
+```
+
+- `createTransferPrefill` не добавляет `inventoryIds` и не создаёт уведомлений.
+- `horizonDays` 1–30; `load(0)`/`>30` блокируется до запроса.
 
 **Маршруты M10:** добавляет `/app/analytics`, `/app/analytics/reports`,
 `/app/analytics/forecast`, `/app/analytics/transfers` (все `roleGuard(['MANAGER'])`).
@@ -3652,26 +4624,29 @@ Assert: в `transfer-detail-page` нет текстов «недостача», 
   «Создать перевозку» у выгодной строки → `/app/transfers/new` с query
   `senderSpotId`, `recipientSpotId` (без `inventoryIds` — подбор вручную); уведомления
   не создаются. `horizonDays=0` блокируется; `400` — сообщение.
-- `AnalyticsStore`: `dashboard`, `financial`, `inventory`, `loading`, `error`;
-  `load(range)`, `loadFinancial`, `loadInventory`.
-  `ReportsStore`: `report`, `loading`, `error`; `load(query)`, `export(format)`.
-  `ForecastStore`: `items`; `load(range)`, `refresh`.
-  `TransferAdviceStore`: `items`; `load(horizonDays)`.
+- `AnalyticsStore` / `ReportsStore` / `ForecastStore` / `TransferAdviceStore` —
+  контракты выше; страницы читают сигналы и вызывают `load*`/`export`/`refresh`.
+  `ChartCard` используется для каждого графика + таблица-дубль; нет данных → только таблица.
 
 **Тесты:**
 
-`features/staff/analytics/analytics.store.spec.ts`,
+`features/staff/analytics/analytics.store.spec.ts`
+(independent dashboard/financial/inventory, per-section loading/error, validateRange,
+chart selectors),
 `analytics-dashboard-page.spec.ts` (KPI, profit=revenue-expenses, from>to, tabs, empty, 400;
 **ANL-02:** финансовый `ChartCard` строится из `rows[]` (`category`→label, `amount`→value),
 под графиком таблица-дубль),
-`reports.store.spec.ts`, `reports-page.spec.ts`
+`reports.store.spec.ts` (load/export, dynamic `columns/rows/totals`, chart fallback,
+`typeId` не передаётся), `reports-page.spec.ts`
 (dynamic columns, totals, type reset, generatedAt, empty;
 **ANL-04:** chart строится по первой строковой/первой числовой колонке, таблица-дубль;
 если строковой/числовой колонки нет — только таблица, без chart и без error),
 `core/http/download.service.spec.ts` + `reports-page` export
 (CSV/XLSX filename, blob error, revokeObjectURL; `typeId` не передаётся),
-`forecast.store.spec.ts`, `forecast-page.spec.ts` (refresh, empty, demand badges),
-`transfer-advice.store.spec.ts`, `transfer-advice-page.spec.ts` (horizon 0 blocked, prefill).
+`forecast.store.spec.ts` (load, refresh 204→reload, chart amount/date),
+`forecast-page.spec.ts` (refresh, empty, demand badges),
+`transfer-advice.store.spec.ts` (horizonDays, prefill only sender/recipient),
+`transfer-advice-page.spec.ts` (horizon 0 blocked, prefill).
 `ChartCard` spec: график имеет таблицу-дубль.
 
 **Приёмка:**
@@ -3705,16 +4680,185 @@ Assert: в `transfer-detail-page` нет текстов «недостача», 
 
 **Файлы:**
 
-- `features/staff/admin/employees-page.*`, `employee-dialog/*`, `reset-password-dialog/*`
-- `features/staff/admin/spots-page.*`, `spot-dialog/*`
-- `features/staff/admin/types-page.*`, `type-dialog/*`
-- `features/staff/admin/repair-centers-page.*`, `repair-center-dialog/*`
-- `features/staff/admin/admin.store.ts`
+- `features/staff/admin/employees-page.*`, `employee-create-dialog/*`,
+  `employee-edit-dialog/*`, `reset-password-dialog/*`, `employees.store.ts`
+- `features/staff/admin/spots-page.*`, `spot-dialog/*`, `spots.store.ts`
+- `features/staff/admin/types-page.*`, `inventory-type-dialog/*`, `inventory-types.store.ts`
+- `features/staff/admin/repair-centers-page.*`, `repair-center-dialog/*`, `repair-centers.store.ts`
 
 **API:** `GET/POST /employees`, `GET/PATCH/DELETE /employees/{id}`,
 `POST /employees/{id}/reset-password`; `GET/POST /spots`, `PATCH/DELETE /spots/{id}`;
 `GET/POST /inventory-types`, `PATCH/DELETE /inventory-types/{id}`;
 `GET/POST /repair-centers`, `PATCH/DELETE /repair-centers/{id}`.
+
+**Контракты M11 (signals/methods/inputs/outputs):**
+
+`features/staff/admin/employees.store.ts`:
+
+```ts
+@Injectable({ providedIn: 'root' })
+export class EmployeesStore {
+  readonly items = signal<Employee[]>([]);
+  readonly total = signal(0);
+  readonly loading = signal(false);
+  readonly error = signal<ApiProblem | null>(null);
+  readonly query = signal<EmployeeQuery>({ page: 0, size: 20 });
+
+  load(patch?: Partial<EmployeeQuery>): void;
+  reload(): void;
+  setPage(page: number): void;
+  setSize(size: 10 | 20 | 50): void;
+  patchQuery(patch: Partial<EmployeeQuery>): void; // сбрасывает page=0
+  invalidate(): void;
+
+  create(body: EmployeeCreateRequest): Observable<Employee>;
+  update(id: number, body: EmployeeUpdateRequest): Observable<Employee>;
+  remove(id: number): Observable<void>;
+  resetPassword(id: number, body: ResetPasswordRequest): Observable<void>;
+}
+```
+
+- `EMAIL_TAKEN` → inline у email; `ENTITY_IN_USE`/409 delete → «Объект используется»;
+  ошибки пробрасываются как `ApiProblem`.
+- `sort` не отправляется; фильтры `position/spotId/search` — в query.
+
+`features/staff/admin/spots.store.ts`:
+
+```ts
+@Injectable({ providedIn: 'root' })
+export class SpotsStore {
+  readonly items = signal<Spot[]>([]);
+  readonly loading = signal(false);
+  readonly error = signal<ApiProblem | null>(null);
+
+  load(): void;
+  create(body: SpotRequest): Observable<Spot>;
+  update(id: number, body: SpotRequest): Observable<Spot>;
+  remove(id: number): Observable<void>;
+}
+```
+
+`features/staff/admin/inventory-types.store.ts`:
+
+```ts
+@Injectable({ providedIn: 'root' })
+export class InventoryTypesStore {
+  readonly items = signal<InventoryType[]>([]);
+  readonly loading = signal(false);
+  readonly error = signal<ApiProblem | null>(null);
+
+  load(): void;
+  create(body: InventoryTypeRequest): Observable<InventoryType>;
+  update(id: number, body: InventoryTypeRequest): Observable<InventoryType>;
+  remove(id: number): Observable<void>;
+}
+```
+
+`features/staff/admin/repair-centers.store.ts`:
+
+```ts
+@Injectable({ providedIn: 'root' })
+export class RepairCentersStore {
+  readonly items = signal<RepairCenter[]>([]);
+  readonly loading = signal(false);
+  readonly error = signal<ApiProblem | null>(null);
+
+  load(): void;
+  create(body: RepairCenterRequest): Observable<RepairCenter>;
+  update(id: number, body: RepairCenterRequest): Observable<RepairCenter>;
+  remove(id: number): Observable<void>;
+}
+```
+
+`EmployeeCreateDialog` (`features/staff/admin/employee-create-dialog/*`):
+
+```ts
+@Component({ selector: 'gp-employee-create-dialog', standalone: true })
+export class EmployeeCreateDialog {
+  readonly spots = input.required<Spot[]>();
+  readonly created = output<Employee>();
+  readonly closed = output<void>();
+}
+```
+
+- MANAGER only; injects `EmployeesStore`; сам выполняет `create` и обрабатывает
+  `EMAIL_TAKEN`/`400` inline. `name` ≤150, `email`, `password` ≥8/≤72, `position`,
+  `spotId` required. Успех `201` → `created(Employee)`, затем `closed()`;
+  приглашение не отправляется; U006/U008 NOT SUPPORTED.
+
+`EmployeeEditDialog` (`features/staff/admin/employee-edit-dialog/*`):
+
+```ts
+@Component({ selector: 'gp-employee-edit-dialog', standalone: true })
+export class EmployeeEditDialog {
+  readonly employee = input.required<Employee>();
+  readonly spots = input.required<Spot[]>();
+  readonly updated = output<Employee>();
+  readonly closed = output<void>();
+}
+```
+
+- Injects `EmployeesStore`; `name/email/position/spotId`; `spotId: null` допустим
+  (очистка с предупреждением); сам выполняет `update`; `409 EMAIL_TAKEN` inline.
+- Успех `200` → `updated(Employee)`, затем `closed()`; `404` inline.
+
+`ResetPasswordDialog` (`features/staff/admin/reset-password-dialog/*`):
+
+```ts
+@Component({ selector: 'gp-reset-password-dialog', standalone: true })
+export class ResetPasswordDialog {
+  readonly employee = input.required<Employee>();
+  readonly saved = output<void>();
+  readonly closed = output<void>();
+}
+```
+
+- Injects `EmployeesStore`; `newPassword` ≥8/≤72, `confirm` UI; сам вызывает reset-password.
+  Успех `204` → `saved()`, затем `closed()`; `404`; текущая сессия сотрудника завершается.
+
+`SpotDialog` (`features/staff/admin/spot-dialog/*`):
+
+```ts
+@Component({ selector: 'gp-spot-dialog', standalone: true })
+export class SpotDialog {
+  readonly spot = input<Spot | null>(null);
+  readonly saved = output<Spot>();
+  readonly closed = output<void>();
+}
+```
+
+- Injects `SpotsStore`; `address` required ≤255; create/update; `409` inline; `404`.
+  Delete confirmation and delete 409 — на странице.
+
+`InventoryTypeDialog` (`features/staff/admin/inventory-type-dialog/*`):
+
+```ts
+@Component({ selector: 'gp-inventory-type-dialog', standalone: true })
+export class InventoryTypeDialog {
+  readonly type = input<InventoryType | null>(null);
+  readonly saved = output<InventoryType>();
+  readonly closed = output<void>();
+}
+```
+
+- Injects `InventoryTypesStore`; `name` required ≤50; `durabilityDays` optional integer ≥0;
+  `409` in-use inline.
+
+`RepairCenterDialog` (`features/staff/admin/repair-center-dialog/*`):
+
+```ts
+@Component({ selector: 'gp-repair-center-dialog', standalone: true })
+export class RepairCenterDialog {
+  readonly center = input<RepairCenter | null>(null);
+  readonly saved = output<RepairCenter>();
+  readonly closed = output<void>();
+}
+```
+
+- Injects `RepairCentersStore`; `address` required ≤255; `409` in-use; `404`. Delete
+  confirmations — страницы через `ConfirmService`.
+- Employee read-only доступ к пунктам ремонта — через M6 damage form (`GET /repair-centers`),
+  **не** через M11 admin dialogs.
 
 **Маршруты M11:** добавляет `/app/admin/employees`, `/app/admin/spots`,
 `/app/admin/types`, `/app/admin/repair-centers` (все `roleGuard(['MANAGER'])`).
@@ -3744,18 +4888,36 @@ Assert: в `transfer-detail-page` нет текстов «недостача», 
   create/edit `address` required ≤255; `409` при удалении используемого → «Пункт используется
   в заявках на ремонт»; `404`. Список доступен кассиру через форму повреждения **без**
   CRUD-кнопок (read-only).
-- `AdminStore`: lists `employees`, `spots`, `types`, `repairCenters`; CRUD-методы,
-  `invalidateDictionaries()` после мутаций.
+- `EmployeesStore` / `SpotsStore` / `InventoryTypesStore` / `RepairCentersStore` —
+  контракты выше. **Dialogs сами инжектят store и выполняют мутацию**; страница только
+  открывает диалог, а по `created/updated/saved` делает refetch/invalidate/`DictionaryService.invalidate`.
+  Дублирующих page-level CRUD-вызовов нет.
 
 **Тесты:**
 
-`features/staff/admin/admin.store.spec.ts`,
-`employees-page.spec.ts` (filters, empty, create/edit/delete/reset),
-`employee-dialog.spec.ts` (email taken, spotId required, clear spot warning, password toggle),
-`reset-password-dialog.spec.ts` (match, ≥8, 204),
-`spots-page.spec.ts`, `spot-dialog.spec.ts` (409 in-use, address max),
-`types-page.spec.ts`, `type-dialog.spec.ts` (`durabilityDays=null`, 409),
-`repair-centers-page.spec.ts`, `repair-center-dialog.spec.ts` (409, employee read-only).
+`features/staff/admin/employees.store.spec.ts`
+(filters/page/size, CRUD, EMAIL_TAKEN/ENTITY_IN_USE propagation, invalidate),
+`features/staff/admin/employees-page.spec.ts` (filters, empty, open dialog, refetch/invalidate;
+без page-level CRUD),
+`features/staff/admin/employee-create-dialog/employee-create-dialog.spec.ts`
+(injects store, create mutation, EMAIL_TAKEN/400 inline, `created`+`closed`),
+`features/staff/admin/employee-edit-dialog/employee-edit-dialog.spec.ts`
+(injects store, update, `spotId:null`, 409 inline, `updated`+`closed`),
+`features/staff/admin/reset-password-dialog/reset-password-dialog.spec.ts`
+(injects store, match, ≥8/≤72, 204, `saved`+`closed`, 404),
+`features/staff/admin/spots.store.spec.ts`,
+`features/staff/admin/spots-page.spec.ts` (list/open/refetch; no page CRUD),
+`features/staff/admin/spot-dialog/spot-dialog.spec.ts`
+(injects store, save, address max, 409 inline),
+`features/staff/admin/inventory-types.store.spec.ts`,
+`features/staff/admin/types-page.spec.ts` (list/open/refetch; no page CRUD),
+`features/staff/admin/inventory-type-dialog/inventory-type-dialog.spec.ts`
+(injects store, save, `durabilityDays=null`, 409 inline),
+`features/staff/admin/repair-centers.store.spec.ts`,
+`features/staff/admin/repair-centers-page.spec.ts` (list/open/refetch; no page CRUD),
+`features/staff/admin/repair-center-dialog/repair-center-dialog.spec.ts`
+(injects store, save, 409 inline).
+Employee read-only repair-centers is covered by M6 damage-form tests, not M11 admin.
 
 **Приёмка:**
 
@@ -3816,7 +4978,7 @@ Assert: в `transfer-detail-page` нет текстов «недостача», 
   `/app/transfers/new` раньше `/app/transfers/:id`; верхний `**` → `NotFoundPage`;
   публичного wildcard нет.
 - Полный `npm run test:coverage`; coverage core/api ≥70 %.
-- `npm run build:prod`; initial JS ≤600 kB, каждый lazy `.js` ≤250 kB (скрипт падает).
+- `npm run build:prod`; initial JS ≤750 kB (warning 700), каждый lazy `.js` ≤250 kB (скрипт падает).
 - Performance: DevTools Performance, CPU 4× + Fast 3G; лендинг FCP/LCP ≤2,5 с;
   переход между разделами ≤500 мс; Network — без дублирующих запросов на одно действие;
   каждая операция демо ≤15 с (секундомер).
@@ -4219,8 +5381,8 @@ docker ps --filter "name=gp-pg-dev"
 |---|---|---|
 | Установка | `npm ci` | lock-файл консистентен, 0 ошибок |
 | Lint | `npm run lint` | 0 errors; warnings допустимы только `no-console`/`no-explicit-any` |
-| Build | `npm run build` | exit 0; initial ≤600 kB; компонентные стили ≤10 kB |
-| Lazy size | `npm run build:prod` | exit 0; initial JS ≤600 kB; каждый lazy `.js` ≤250 kB |
+| Build | `npm run build` | exit 0; initial ≤750 kB (warning 700); компонентные стили ≤10 kB |
+| Lazy size | `npm run build:prod` | exit 0; initial JS ≤750 kB (warning 700); каждый lazy `.js` ≤250 kB |
 | Tests | `npm run test:coverage` | все зелёные; core/api ≥70 % |
 | Forbidden | см. ниже | 0 совпадений |
 | Responsive | ручной checklist | 360×800, 375×812, 768×1024, 1280×720, 1920×1080 |
@@ -4275,7 +5437,7 @@ Select-String -Path (Get-ChildItem src -Recurse -File -Include *.ts) `
 | PrimeNG 21 theme API отличается от документации | средняя | Импорты проверены: `providePrimeNG` из `primeng/config`, `definePreset` из `@primeng/themes`, `Aura` из `@primeng/themes/aura`; preset покрыт визуальным чек-листом и `gp-preset.spec.ts` (snapshot токенов) |
 | Zoneless + PrimeNG overlay/Chart | средняя | Angular 21 default zoneless; PrimeNG 21 signal-based; Chart.js грузится через `chart.js/auto`; если конкретный overlay не обновляется — точечно `ChangeDetectorRef.markForCheck()` в обёртке, без возврата zone.js |
 | Vitest/jsdom не поддерживает Canvas | высокая для графиков | В `src/testing/setup.ts` мок `HTMLCanvasElement.prototype.getContext`; тестировать `ChartCard` по таблице-дублю, не по пикселям |
-| Initial bundle >600 kB | средняя | Lazy routes, прямые PrimeNG-импорты, без barrel; `npm run build:prod` падает; при превышении — вынести тяжёлые модули (Chart/Table) в lazy-чанки |
+| Initial bundle >750 kB | средняя | Замерено 694,99 kB; PB-D11 accepted (warning 700/error 750). `npm run build:prod` падает только >750 kB; при превышении — вынести тяжёлые модули (Chart/Table) в lazy-чанки |
 | Lazy-чанк >250 kB | средняя | Разделять analytics/reports/admin; не импортировать Chart.js в shell; `npm run build:prod` падает |
 | Multi-tab refresh race | средняя | Один refresh на вкладку; `localStorage` last-write-wins; при `401` — очистка; cross-tab policy §1.4; не пытаться синхронизировать access между вкладками |
 | Локальный Docker на 5432 конфликтует с SSH-туннелем | высокая | Все локальные команды — **5433**; 5432 не занимать; compose фиксирует 5433 |
@@ -4299,7 +5461,7 @@ Select-String -Path (Get-ChildItem src -Recurse -File -Include *.ts) `
 |---|---|---|---|---|
 | AUTH-01 | M2 | `features/auth/login-page/*`, `api/auth.api.ts`, `core/auth/auth.service.ts` | `POST /auth/login` | `login-page.spec.ts`, `auth.service.spec.ts` |
 | AUTH-02 | M2 | `features/auth/register-page/*`, `api/auth.api.ts` | `POST /auth/client/register` | `register-page.spec.ts` |
-| AUTH-03 | M1/M2 | `core/auth/session.service.ts`, `auth.service.ts`, `app.config.ts` | `POST /auth/refresh`, `GET /auth/me` | `session.service.spec.ts`, `auth.service.spec.ts` |
+| AUTH-03 | M1/M2 | `core/auth/session.service.ts`, `auth.service.ts`, `app.config.ts`, `core/http/*.interceptor.ts` | `POST /auth/refresh`, `GET /auth/me` | `session.service.spec.ts`, `auth.service.spec.ts`, `auth.interceptor.spec.ts`, `error.interceptor.spec.ts`, `interceptors.integration.spec.ts` |
 | AUTH-04 | M2 | `core/auth/auth.service.ts`, `features/auth/profile/*` | `POST /auth/logout` | `auth.service.spec.ts`, `profile-page.spec.ts` |
 | AUTH-05 | M2 | `features/auth/profile/*` | `GET /auth/me` | `profile-page.spec.ts` |
 | AUTH-06 | M1/M2 | `core/auth/*.guard.ts`, `return-url.ts`, `app.routes.ts` | — | `auth.guard.spec.ts`, `role.guard.spec.ts`, `guest.guard.spec.ts`, `return-url.spec.ts` |
@@ -4307,68 +5469,68 @@ Select-String -Path (Get-ChildItem src -Recurse -File -Include *.ts) `
 | SHELL-02 | M2 | `layout/staff-shell/*` | — | `staff-shell.spec.ts` |
 | SHELL-03 | M9 | `core/services/notification-polling.service.ts`, `layout/staff-shell/notification-bell/*` | `GET /notifications/unread-count` | `notification-polling.service.spec.ts`, `notification-bell.spec.ts` |
 | SHELL-04 | M2 | `app.title-strategy.ts`, `core/services/page-title.service.ts`, `shared/ui/page-header/*` | — | `app.title-strategy.spec.ts`, `page-header.spec.ts` |
-| CAT-01 | M3 | `features/public/landing/*` | `GET /stock-summary`, `GET /spots`, `GET /inventory-types` | `landing-page.spec.ts` |
-| CAT-02 | M3 | `features/public/spots/spot-list-page.*` | `GET /spots`, `GET /stock-summary` | `spot-list-page.spec.ts` |
-| CAT-03 | M3 | `features/public/spots/spot-detail-page.*` | `GET /spots/{id}`, `GET /stock-summary`, `GET /inventory-types`, `GET /spots/{spotId}/sizes` | `spot-detail-page.spec.ts` |
-| CAT-04 | M3 | `features/public/types/type-list-page.*` | `GET /inventory-types` | `type-list-page.spec.ts` |
-| CAT-05 | M3 | `landing-page.*`, `spot-list-page.*` | `GET /stock-summary` | `landing-page.spec.ts`, `spot-list-page.spec.ts` |
-| SRCH-01 | M3 | `features/public/search/search-form/*` | `GET /spots`, `GET /inventory-types`, `GET /spots/{spotId}/sizes` | `search-form.spec.ts` |
-| SRCH-02 | M3 | `features/public/search/search-results/*` | `GET /spots/{spotId}/availability` | `search-results.spec.ts` |
-| SRCH-03 | M3 | `features/public/search/search-form/*` | `GET /spots/{spotId}/sizes` | `search-form.spec.ts` |
-| BKG-01 | M3 | `shared/ui/booking-dialog/*`, `features/public/search/search-results/*` | `POST /bookings`, `GET /bookings/{id}` | `shared/ui/booking-dialog/booking-dialog.spec.ts`, `search/search-results/search-results.spec.ts` |
-| BKG-02 | M4 | `features/client/bookings/my-bookings-page.*` | `GET /bookings/my` | `my-bookings-page.spec.ts` |
-| BKG-03 | M4 | `features/client/bookings/my-booking-detail-page.*` | `GET /bookings/{id}` | `my-booking-detail-page.spec.ts` |
-| BKG-04 | M4 | `features/client/bookings/my-booking-detail-page.*` | `DELETE /bookings/{id}` | `my-booking-detail-page.spec.ts` |
-| CRNT-01 | M4 | `features/client/rents/my-rents-page.*` | `GET /rents/my` | `my-rents-page.spec.ts` |
-| CRNT-02 | M4 | `features/client/rents/my-rent-detail-page.*` | `GET /rents/{id}` | `my-rent-detail-page.spec.ts` |
-| EBKG-01 | M5 | `features/staff/bookings/staff-bookings-page.*` | `GET /bookings`, `GET /spots` | `staff-bookings-page.spec.ts` |
-| EBKG-02 | M5 | `features/staff/bookings/staff-booking-detail-page.*` | `GET /bookings/{id}` | `staff-booking-detail-page.spec.ts` |
-| EBKG-03 | M5 | `features/staff/bookings/issue-rent-dialog/*` | `POST /rents`, `GET /rents/{id}` | `issue-rent-dialog.spec.ts` |
-| EBKG-04 | M5 | `features/staff/bookings/staff-booking-detail-page.*` | `DELETE /bookings/{id}` | `staff-booking-detail-page.spec.ts` |
-| ERNT-01 | M5 | `features/staff/rents/staff-rents-page.*` | `GET /rents`, `GET /spots` | `staff-rents-page.spec.ts` |
-| ERNT-02 | M5 | `features/staff/rents/staff-rent-detail-page.*` | `GET /rents/{id}` | `staff-rent-detail-page.spec.ts` |
-| ERNT-03 | M5 | `features/staff/rents/return-dialog/*` | `POST /rents/{id}/return` | `return-dialog.spec.ts` |
+| CAT-01 | M3 | `features/public/landing/*`, `features/public/catalog.store.ts` | `GET /stock-summary`, `GET /spots`, `GET /inventory-types` | `landing-page.spec.ts`, `catalog.store.spec.ts` |
+| CAT-02 | M3 | `features/public/spots/spot-list-page.*`, `features/public/catalog.store.ts` | `GET /spots`, `GET /stock-summary` | `spot-list-page.spec.ts`, `catalog.store.spec.ts` |
+| CAT-03 | M3 | `features/public/spots/spot-detail-page.*`, `features/public/catalog.store.ts` | `GET /spots/{id}`, `GET /stock-summary`, `GET /inventory-types`, `GET /spots/{spotId}/sizes` | `spot-detail-page.spec.ts`, `catalog.store.spec.ts` |
+| CAT-04 | M3 | `features/public/types/type-list-page.*`, `features/public/catalog.store.ts` | `GET /inventory-types` | `type-list-page.spec.ts`, `catalog.store.spec.ts` |
+| CAT-05 | M3 | `landing-page.*`, `spot-list-page.*`, `catalog.store.ts` | `GET /stock-summary` | `landing-page.spec.ts`, `spot-list-page.spec.ts`, `catalog.store.spec.ts` |
+| SRCH-01 | M3 | `features/public/search/search-form/*`, `features/public/search/search.store.ts` | `GET /spots`, `GET /inventory-types`, `GET /spots/{spotId}/sizes` | `search-form.spec.ts`, `search.store.spec.ts` |
+| SRCH-02 | M3 | `features/public/search/search-results/*`, `features/public/search/search.store.ts` | `GET /spots/{spotId}/availability` | `search-results.spec.ts`, `search.store.spec.ts` |
+| SRCH-03 | M3 | `features/public/search/search-form/*`, `features/public/search/search.store.ts` | `GET /spots/{spotId}/sizes` | `search-form.spec.ts`, `search.store.spec.ts` |
+| BKG-01 | M3 | `shared/ui/booking-dialog/*`, `features/public/search/search-results/*`, `features/public/search/search-page.*` | `POST /bookings`, `GET /bookings/{id}` | `shared/ui/booking-dialog/booking-dialog.spec.ts`, `features/public/search/search-results/search-results.spec.ts`, `features/public/search/search-page.spec.ts` |
+| BKG-02 | M4 | `features/client/bookings/my-bookings-page.*`, `features/client/bookings/bookings.store.ts` | `GET /bookings/my` | `bookings.store.spec.ts`, `my-bookings-page.spec.ts` |
+| BKG-03 | M4 | `features/client/bookings/my-booking-detail-page.*` | `GET /bookings/{id}` | `my-booking-detail-page.spec.ts` (direct `BookingApi.get`) |
+| BKG-04 | M4 | `features/client/bookings/bookings.store.ts`, `my-booking-detail-page.*` | `DELETE /bookings/{id}` | `bookings.store.spec.ts` (cancel/page-back), `my-booking-detail-page.spec.ts` |
+| CRNT-01 | M4 | `features/client/rents/my-rents-page.*`, `features/client/rents/rents.store.ts` | `GET /rents/my` | `rents.store.spec.ts`, `my-rents-page.spec.ts` |
+| CRNT-02 | M4 | `features/client/rents/my-rent-detail-page.*` | `GET /rents/{id}` | `my-rent-detail-page.spec.ts` (direct `RentApi.get`) |
+| EBKG-01 | M5 | `features/staff/bookings/staff-bookings-page.*`, `features/staff/bookings/staff-bookings.store.ts` | `GET /bookings`, `GET /spots` | `staff-bookings.store.spec.ts`, `staff-bookings-page.spec.ts` |
+| EBKG-02 | M5 | `features/staff/bookings/staff-booking-detail-page.*` | `GET /bookings/{id}` | `staff-booking-detail-page.spec.ts` (direct `BookingApi.get`) |
+| EBKG-03 | M5 | `features/staff/bookings/issue-rent-dialog/*`, `features/staff/bookings/staff-bookings.store.ts` | `POST /rents`, `GET /rents/{id}` | `issue-rent-dialog.spec.ts`, `staff-bookings.store.spec.ts` |
+| EBKG-04 | M5 | `features/staff/bookings/staff-bookings.store.ts`, `staff-booking-detail-page.*` | `DELETE /bookings/{id}` | `staff-bookings.store.spec.ts` (cancel), `staff-booking-detail-page.spec.ts` |
+| ERNT-01 | M5 | `features/staff/rents/staff-rents-page.*`, `features/staff/rents/staff-rents.store.ts` | `GET /rents`, `GET /spots` | `staff-rents.store.spec.ts`, `staff-rents-page.spec.ts` |
+| ERNT-02 | M5 | `features/staff/rents/staff-rent-detail-page.*` | `GET /rents/{id}` | `staff-rent-detail-page.spec.ts` (direct `RentApi.get`) |
+| ERNT-03 | M5 | `features/staff/rents/return-dialog/*`, `features/staff/rents/staff-rents.store.ts` | `POST /rents/{id}/return` | `return-dialog.spec.ts`, `staff-rents.store.spec.ts` |
 | ERNT-04 | M5 | `features/staff/rents/*` (отсутствие U019-кнопок), `README.md` | — | `staff-rent-detail-page.spec.ts` (assert absence) |
-| INV-01 | M6 | `features/staff/inventory/inventory-list-page.*`, `inventory.store.ts` | `GET /inventory` | `inventory-list-page.spec.ts`, `inventory.store.spec.ts` |
-| INV-02 | M6 | `features/staff/inventory/inventory-detail-page.*` | `GET /inventory/{id}`, `GET /inventory/{id}/history` | `inventory-detail-page.spec.ts` |
-| INV-03 | M6 | `features/staff/inventory/inventory-detail-page.*` | `GET /inventory/{id}/history` | `inventory-detail-page.spec.ts` |
-| INV-04 | M6 | `features/staff/inventory/damage-dialog/*` | `POST /inventory/{id}/damage`, `GET /repair-centers` | `damage-dialog.spec.ts` |
-| INV-05 | M6 | `features/staff/inventory/inventory-attention-page.*` | `GET /inventory/attention` | `inventory-attention-page.spec.ts` |
-| INV-06 | M6 | `features/staff/inventory/inventory-detail-page.*` | `GET /inventory/{id}/repair-recommendation` | `inventory-detail-page.spec.ts` |
+| INV-01 | M6 | `features/staff/inventory/inventory-list-page.*`, `inventory.store.ts` | `GET /inventory` | `inventory.store.spec.ts`, `inventory-list-page.spec.ts` |
+| INV-02 | M6 | `features/staff/inventory/inventory-detail-page.*`, `inventory-detail.store.ts` | `GET /inventory/{id}`, `GET /inventory/{id}/history` | `inventory-detail.store.spec.ts`, `inventory-detail-page.spec.ts` |
+| INV-03 | M6 | `features/staff/inventory/inventory-detail-page.*`, `inventory-detail.store.ts` | `GET /inventory/{id}/history` | `inventory-detail.store.spec.ts`, `inventory-detail-page.spec.ts` |
+| INV-04 | M6 | `features/staff/inventory/damage-dialog/*`, `inventory-detail.store.ts` | `POST /inventory/{id}/damage`, `GET /repair-centers` | `damage-dialog.spec.ts`, `inventory-detail.store.spec.ts` |
+| INV-05 | M6 | `features/staff/inventory/inventory-attention-page.*`, `attention.store.ts` | `GET /inventory/attention` | `attention.store.spec.ts`, `inventory-attention-page.spec.ts` |
+| INV-06 | M6 | `features/staff/inventory/inventory-detail-page.*`, `recommendation-card/*` | `GET /inventory/{id}/repair-recommendation` | `recommendation-card.spec.ts`, `inventory-detail-page.spec.ts` |
 | INV-07 | M6 | `features/staff/inventory/pricing-dialog/*` | `PUT /inventory/{id}/pricing`, `GET /spots` | `pricing-dialog.spec.ts` |
-| INV-08 | M7 | `features/staff/inventory/write-off-dialog/*` | `POST /inventory/{id}/write-off` | `write-off-dialog.spec.ts` |
-| INV-09 | M7 | `features/staff/inventory/purchase-dialog/*` | `POST /inventory/purchases`, `GET /inventory-types`, `GET /spots` | `purchase-dialog.spec.ts` |
-| REP-01 | M7 | `features/staff/repairs/repairs-list-page.*` | `GET /repair-requests` | `repairs-list-page.spec.ts` |
-| REP-02 | M7 | `features/staff/repairs/repair-detail-page.*` | `GET /repair-requests/{id}`, `PATCH /repair-requests/{id}`, `GET /repair-centers` | `repair-detail-page.spec.ts` |
-| REP-03 | M7 | `features/staff/repairs/repair-detail-page.*` | `POST /repair-requests/{id}/complete` | `repair-detail-page.spec.ts` |
-| REP-04 | M7 | `features/staff/repairs/repair-detail-page.*` | `PATCH /repair-requests/{id}` | `repair-detail-page.spec.ts` |
-| TRF-01 | M8 | `features/staff/transfers/transfers-list-page.*` | `GET /transfers` | `transfers-list-page.spec.ts` |
-| TRF-02 | M8 | `features/staff/transfers/transfer-detail-page.*` | `GET /transfers/{id}` | `transfer-detail-page.spec.ts` |
-| TRF-03 | M8 | `features/staff/transfers/transfer-create-page.*` | `POST /transfers`, `GET /spots`, `GET /inventory` | `transfer-create-page.spec.ts` |
-| TRF-04 | M8 | `features/staff/transfers/add-transfer-items-dialog/*` | `POST /transfers/{id}/inventory`, `GET /inventory` | `add-transfer-items-dialog.spec.ts` |
-| TRF-05 | M8 | `features/staff/transfers/transfer-detail-page.*` | `DELETE /transfers/{id}/inventory/{inventoryId}` | `transfer-detail-page.spec.ts` |
-| TRF-06 | M8 | `features/staff/transfers/transfer-detail-page.*` | `POST /transfers/{id}/ship` | `transfer-detail-page.spec.ts` |
-| TRF-07 | M8 | `features/staff/transfers/transfer-detail-page.*` | `POST /transfers/{id}/deliver` | `transfer-detail-page.spec.ts` |
-| TRF-08 | M8 | `features/staff/transfers/transfer-detail-page.*` | `POST /transfers/{id}/cancel` | `transfer-detail-page.spec.ts` |
+| INV-08 | M7 | `features/staff/inventory/write-off-dialog/*` | `POST /inventory/{id}/write-off` | `write-off-dialog.spec.ts` (`writtenOff`+`closed`, 409) |
+| INV-09 | M7 | `features/staff/inventory/purchase-dialog/*` | `POST /inventory/purchases`, `GET /inventory-types`, `GET /spots` | `purchase-dialog.spec.ts` (`purchased`+`closed`, 400 paths) |
+| REP-01 | M7 | `features/staff/repairs/repairs-list-page.*`, `repairs.store.ts` | `GET /repair-requests` | `repairs.store.spec.ts`, `repairs-list-page.spec.ts` |
+| REP-02 | M7 | `features/staff/repairs/repair-detail-page.*`, `repair-detail.store.ts`, `repair-update-form/*` | `GET /repair-requests/{id}`, `PATCH /repair-requests/{id}`, `GET /repair-centers` | `repair-detail.store.spec.ts`, `repair-update-form.spec.ts`, `repair-detail-page.spec.ts` |
+| REP-03 | M7 | `features/staff/repairs/repair-detail-page.*`, `repair-detail.store.ts`, `complete-repair-dialog/*` | `POST /repair-requests/{id}/complete` | `repair-detail.store.spec.ts`, `complete-repair-dialog.spec.ts`, `repair-detail-page.spec.ts` |
+| REP-04 | M7 | `features/staff/repairs/repair-detail-page.*`, `repair-detail.store.ts`, `repair-update-form/*` | `PATCH /repair-requests/{id}` | `repair-update-form.spec.ts`, `repair-detail.store.spec.ts` |
+| TRF-01 | M8 | `features/staff/transfers/transfers-list-page.*`, `transfers.store.ts` | `GET /transfers` | `transfers.store.spec.ts`, `transfers-list-page.spec.ts` |
+| TRF-02 | M8 | `features/staff/transfers/transfer-detail-page.*`, `transfer-detail.store.ts` | `GET /transfers/{id}` | `transfer-detail.store.spec.ts`, `transfer-detail-page.spec.ts` |
+| TRF-03 | M8 | `features/staff/transfers/transfer-create-page.*`, `transfer-create-form/*` | `POST /transfers`, `GET /spots`, `GET /inventory` | `transfer-create-form.spec.ts`, `transfer-create-page.spec.ts` |
+| TRF-04 | M8 | `features/staff/transfers/add-transfer-items-dialog/*` | `POST /transfers/{id}/inventory`, `GET /inventory` | `add-transfer-items-dialog.spec.ts` (`added`+`closed`) |
+| TRF-05 | M8 | `features/staff/transfers/transfer-detail-page.*`, `transfer-detail.store.ts` | `DELETE /transfers/{id}/inventory/{inventoryId}` | `transfer-detail.store.spec.ts`, `transfer-detail-page.spec.ts` |
+| TRF-06 | M8 | `features/staff/transfers/transfer-detail-page.*`, `transfer-detail.store.ts` | `POST /transfers/{id}/ship` | `transfer-detail.store.spec.ts`, `transfer-detail-page.spec.ts` |
+| TRF-07 | M8 | `features/staff/transfers/transfer-detail-page.*`, `transfer-detail.store.ts` | `POST /transfers/{id}/deliver` | `transfer-detail.store.spec.ts`, `transfer-detail-page.spec.ts` |
+| TRF-08 | M8 | `features/staff/transfers/transfer-detail-page.*`, `transfer-detail.store.ts` | `POST /transfers/{id}/cancel` | `transfer-detail.store.spec.ts`, `transfer-detail-page.spec.ts` |
 | TRF-09 | M8 | `transfer-detail-page.*` (нет полей недостачи), `README.md` | — | `transfer-detail-page.spec.ts` (assert absence) |
-| NTF-01 | M9 | `features/staff/notifications/notifications-page.*` | `GET /notifications` | `notifications-page.spec.ts` |
-| NTF-02 | M9 | `notifications-page.*`, `notifications.store.ts` | `POST /notifications/{id}/read`, `POST /notifications/read-all` | `notifications-page.spec.ts` |
+| NTF-01 | M9 | `features/staff/notifications/notifications-page.*`, `notifications.store.ts` | `GET /notifications` | `notifications.store.spec.ts`, `notifications-page.spec.ts` |
+| NTF-02 | M9 | `notifications-page.*`, `notifications.store.ts` | `POST /notifications/{id}/read`, `POST /notifications/read-all` | `notifications.store.spec.ts`, `notifications-page.spec.ts` |
 | NTF-03 | M9 | `features/staff/notifications/notification-create-dialog/*` | `POST /notifications`, `GET /employees` | `notification-create-dialog.spec.ts` |
-| ANL-01 | M10 | `analytics-dashboard-page.*` | `GET /analytics/dashboard` | `analytics-dashboard-page.spec.ts` |
-| ANL-02 | M10 | `analytics-dashboard-page.*` | `GET /analytics/financial` | `analytics-dashboard-page.spec.ts` (chart from rows + duplicate table) |
-| ANL-03 | M10 | `analytics-dashboard-page.*` | `GET /analytics/inventory` | `analytics-dashboard-page.spec.ts` |
-| ANL-04 | M10 | `features/staff/analytics/reports-page.*` | `GET /analytics/reports` | `reports-page.spec.ts` (dynamic chart + duplicate table; table-only fallback) |
-| ANL-05 | M10 | `reports-page.*`, `core/http/download.service.ts` | `GET /analytics/reports/export` | `reports-page.spec.ts`, `download.service.spec.ts` |
-| ANL-06 | M10 | `features/staff/analytics/forecast-page.*` | `GET /analytics/forecast`, `POST /analytics/forecast/refresh` | `forecast-page.spec.ts` |
-| ANL-07 | M10 | `features/staff/analytics/transfer-advice-page.*` | `GET /analytics/transfer-advice` | `transfer-advice-page.spec.ts` |
-| ADM-01 | M11 | `features/staff/admin/employees-page.*` | `GET /employees` | `employees-page.spec.ts` |
-| ADM-02 | M11 | `features/staff/admin/employee-dialog/*` | `POST /employees`, `GET /spots` | `employee-dialog.spec.ts` |
-| ADM-03 | M11 | `features/staff/admin/employee-dialog/*` | `PATCH /employees/{id}` | `employee-dialog.spec.ts` |
-| ADM-04 | M11 | `features/staff/admin/employees-page.*` | `DELETE /employees/{id}` | `employees-page.spec.ts` |
-| ADM-05 | M11 | `features/staff/admin/reset-password-dialog/*` | `POST /employees/{id}/reset-password` | `reset-password-dialog.spec.ts` |
-| ADM-06 | M11 | `spots-page.*`, `spot-dialog/*` | `GET/POST /spots`, `PATCH/DELETE /spots/{id}` | `spots-page.spec.ts`, `spot-dialog.spec.ts` |
-| ADM-07 | M11 | `types-page.*`, `type-dialog/*` | `GET/POST /inventory-types`, `PATCH/DELETE /inventory-types/{id}` | `types-page.spec.ts`, `type-dialog.spec.ts` |
-| ADM-08 | M11 | `repair-centers-page.*`, `repair-center-dialog/*` | `GET/POST /repair-centers`, `PATCH/DELETE /repair-centers/{id}` | `repair-centers-page.spec.ts`, `repair-center-dialog.spec.ts` |
+| ANL-01 | M10 | `features/staff/analytics/analytics-dashboard-page.*`, `analytics.store.ts` | `GET /analytics/dashboard` | `analytics.store.spec.ts`, `analytics-dashboard-page.spec.ts` |
+| ANL-02 | M10 | `analytics-dashboard-page.*`, `analytics.store.ts` | `GET /analytics/financial` | `analytics.store.spec.ts`, `analytics-dashboard-page.spec.ts` (chart + duplicate table) |
+| ANL-03 | M10 | `analytics-dashboard-page.*`, `analytics.store.ts` | `GET /analytics/inventory` | `analytics.store.spec.ts`, `analytics-dashboard-page.spec.ts` |
+| ANL-04 | M10 | `features/staff/analytics/reports-page.*`, `reports.store.ts` | `GET /analytics/reports` | `reports.store.spec.ts`, `reports-page.spec.ts` (dynamic chart/fallback) |
+| ANL-05 | M10 | `reports-page.*`, `reports.store.ts`, `core/http/download.service.ts` | `GET /analytics/reports/export` | `reports.store.spec.ts`, `reports-page.spec.ts`, `download.service.spec.ts` |
+| ANL-06 | M10 | `features/staff/analytics/forecast-page.*`, `forecast.store.ts` | `GET /analytics/forecast`, `POST /analytics/forecast/refresh` | `forecast.store.spec.ts`, `forecast-page.spec.ts` |
+| ANL-07 | M10 | `features/staff/analytics/transfer-advice-page.*`, `transfer-advice.store.ts` | `GET /analytics/transfer-advice` | `transfer-advice.store.spec.ts`, `transfer-advice-page.spec.ts` |
+| ADM-01 | M11 | `features/staff/admin/employees-page.*`, `employees.store.ts` | `GET /employees` | `employees.store.spec.ts`, `employees-page.spec.ts` (list/open/refetch) |
+| ADM-02 | M11 | `features/staff/admin/employee-create-dialog/*` | `POST /employees`, `GET /spots` | `employee-create-dialog.spec.ts` (mutation + errors) |
+| ADM-03 | M11 | `features/staff/admin/employee-edit-dialog/*` | `PATCH /employees/{id}` | `employee-edit-dialog.spec.ts` (mutation + errors) |
+| ADM-04 | M11 | `features/staff/admin/employees-page.*`, `employees.store.ts` | `DELETE /employees/{id}` | `employees.store.spec.ts`, `employees-page.spec.ts` (delete/refetch) |
+| ADM-05 | M11 | `features/staff/admin/reset-password-dialog/*` | `POST /employees/{id}/reset-password` | `reset-password-dialog.spec.ts` (mutation + 404) |
+| ADM-06 | M11 | `features/staff/admin/spots-page.*`, `spot-dialog/*`, `spots.store.ts` | `GET/POST /spots`, `PATCH/DELETE /spots/{id}` | `spots.store.spec.ts`, `spot-dialog.spec.ts` (mutation + 409), `spots-page.spec.ts` (list/open/refetch) |
+| ADM-07 | M11 | `features/staff/admin/types-page.*`, `inventory-type-dialog/*`, `inventory-types.store.ts` | `GET/POST /inventory-types`, `PATCH/DELETE /inventory-types/{id}` | `inventory-types.store.spec.ts`, `inventory-type-dialog.spec.ts` (mutation + 409), `types-page.spec.ts` |
+| ADM-08 | M11 | `features/staff/admin/repair-centers-page.*`, `repair-center-dialog/*`, `repair-centers.store.ts` | `GET/POST /repair-centers`, `PATCH/DELETE /repair-centers/{id}` | `repair-centers.store.spec.ts`, `repair-center-dialog.spec.ts` (mutation + 409), `repair-centers-page.spec.ts` |
 | UISYS-01 | M1 | `shared/theme/gp-preset.ts`, `app.config.ts` | — | `gp-preset.spec.ts` (token snapshot) |
 | UISYS-02 | M1 | `styles/_tokens.scss`, компонентные SCSS | — | forbidden-hex gate |
 | UISYS-03 | M1 | `shared/ui/*`, `styles/*` | — | visual checklist, forbidden-grep |
@@ -4389,7 +5551,7 @@ Select-String -Path (Get-ChildItem src -Recurse -File -Include *.ts) `
 | NFR-UI-01 | M0/M1: pinned stack, standalone/signals, без NgRx |
 | NFR-UI-02 | M2: один SPA, PublicShell/StaffShell |
 | NFR-UI-03 | M2/M12: Router-only, forbidden-grep |
-| NFR-UI-04 | M0 бюджеты, M12 `build:prod` (enforced size gate) |
+| NFR-UI-04 | M0 бюджеты, M12 `build:prod` (enforced size gate): initial ≤750 kB (warning 700), lazy ≤250 kB; deviation PB-D11 approved |
 | NFR-UI-05 | M3/M6/M10: debounce 300 мс, lazy, серверная пагинация |
 | NFR-UI-06 | M12: Chrome/Firefox/Safari/Яндекс, без IE-полифилов |
 | NFR-UI-07 | M12: 5 разрешений, запрет горизонтального скролла |
@@ -4427,7 +5589,7 @@ Select-String -Path (Get-ChildItem src -Recurse -File -Include *.ts) `
 | U013 | Ремонт | PARTIAL | M7 | `/app/repairs*` |
 | U014 | Списание и закупка | PARTIAL | M7 | `/app/inventory*` |
 | U015 | Поиск и выбор инвентаря | FULL | M3 | `/search` |
-| U016 | Создание брони | FULL | M4 | `/search` (диалог), `/my/bookings/:id` |
+| U016 | Создание брони | FULL | M3/M4 | `/search` (диалог), `/my/bookings/:id` |
 | U017 | Выдача инвентаря | FULL | M5 | `/app/bookings/:id` |
 | U018 | Возврат и предупреждение | PARTIAL | M5 | `/app/rents/:id` |
 | U019 | Возврат с поломкой перед бронью | NOT SUPPORTED | — | — |
@@ -4484,8 +5646,8 @@ AC-UC-000…024 покрыты §13.3; сквозные AC-X-01…12 — quality
 ## 14. Definition of Done
 
 1. Все FR-UI (84 идентификатора) реализованы; все AC из Requirements §12.1–12.3 пройдены.
-2. `npm ci`, `npm run lint`, `npm run build`, `npm test` — зелёные; initial ≤600 kB;
-   lazy-чанки ≤250 kB (`npm run build:prod`, enforced).
+2. `npm ci`, `npm run lint`, `npm run build`, `npm test` — зелёные; initial ≤750 kB
+   (warning 700); lazy-чанки ≤250 kB (`npm run build:prod`, enforced, PB-D11 accepted).
 3. Unit/компонентные тесты зелёные; критичные сервисы покрыты ≥70 % (lines/statements/functions);
    branches ≥60 %.
 4. Ручная проверка на 360×800, 375×812, 768×1024, 1280×720, 1920×1080; Chrome, Firefox,
@@ -4497,7 +5659,7 @@ AC-UC-000…024 покрыты §13.3; сквозные AC-X-01…12 — quality
    `config.json`), `step_4/deploy/README.md`, `nginx.conf`, prod `config.json`,
    список NOT SUPPORTED (U006, U008, U019) и PARTIAL-ограничений.
 7. Пользователь подтвердил демо и принял NOT SUPPORTED/PARTIAL; `STATUS.md` содержит
-   фактические `UI-DEVIATION` (если были) и отклонения PB-D01…PB-D10.
+   фактические `UI-DEVIATION` (если были) и отклонения PB-D01…PB-D09, PB-D11 (accepted UI-DEVIATION).
 8. Нет изменений backend-кода; frontend ходит только в `/api`; CORS настроен на backend;
    runtime `config.json` меняет API без пересборки.
 
