@@ -97,3 +97,17 @@ INSERT INTO demandforecast (inventorytype, spotid, size, amount, forecastdate) V
     (1, 1, 155, 4, CURRENT_DATE + 3), (1, 1, 160, 3, CURRENT_DATE + 3),
     (2, 1, 170, 2, CURRENT_DATE + 3), (1, 2, 155, 2, CURRENT_DATE + 3), (2, 2, 170, 4, CURRENT_DATE + 3)
 ON CONFLICT (inventorytype, spotid, size, forecastdate) DO UPDATE SET amount = EXCLUDED.amount;
+-- ----------------------------------------------------------------------------
+-- P2 (M14) / §21.1: конкуренты и их цены. Аддитивно; P0/P1-инварианты
+-- (inventory 1 = rented, inventory 5 = available, три точки, 15 forecast-строк)
+-- не затрагиваются, TRUNCATE выше очищает обе таблицы.
+-- ----------------------------------------------------------------------------
+INSERT INTO opponents (id, orgname, address) VALUES
+    (1, 'SnowRent Competitor', 'ул. Горная, 17');
+
+INSERT INTO opponentprices (id, inventorytype, opspotid, size, amount) VALUES
+    (1, 1, 1, 160, 2000),
+    (2, 2, 1, 170, 3000);
+
+SELECT setval(pg_get_serial_sequence('opponents', 'id'), (SELECT MAX(id) FROM opponents));
+SELECT setval(pg_get_serial_sequence('opponentprices', 'id'), (SELECT MAX(id) FROM opponentprices));

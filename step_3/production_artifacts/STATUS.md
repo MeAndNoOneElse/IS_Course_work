@@ -5,12 +5,13 @@
 Тесты: `step_3/src/test/java`
 Артефакты конвейера: `step_3/production_artifacts/`
 
-PROJECT_STATUS: DONE (P0+P1; P2 deferred)
-PIPELINE_PHASE: 5. P1 complete — final delivery
-P1_STATUS: DONE (M9–M13)
-P1_TEST_TOTAL: 510 (final clean build, 0 failed)
+PROJECT_STATUS: IN_PROGRESS (P2 iteration)
+PIPELINE_PHASE: 4. Implementation loop (P2) — M14 COMPLETED; M15 (test spec)
+P2_AUDIT: APPROVED (targeted fix; P2-11 verified: Objects.equals/Float.compare; P2-12…P2-18 accepted)
+P0P1_STATUS: DONE (68 endpoints, 510/510 tests)
 P1_FINAL_COMMIT: 215e310
 FINAL_DOCS: step_3/report_part_3.md; step_3/docs/CLASS_DIAGRAM.md; step_3/docs/DEMO.md
+P2_SCOPE: 14 endpoints — clients (3), opponents+prices (6), repair-centers CRUD (3), forecast/refresh (1), pricing-recommendation (1)
 P1_AUDIT: APPROVED (cycle 2; P1-01/P1-02 closed, 8 minor accepted)
 P0_STATUS: DONE (42 endpoints, 371/371 tests)
 P0_FINAL_COMMIT: e875ac2 (STATUS: 2d68f97)
@@ -216,3 +217,31 @@ COMMIT: pending
 - Гигиена: `step_2/dml.sql` откачен, `step_2/.$ER.drawio.bkp` удалён; рабочее дерево чистое.
 - `.docx` не генерировался: `pandoc`/`python-docx` в окружении отсутствуют; Markdown открывается в Word/Typora и сохраняется как `.docx`.
 - Финальный docs-commit/push выполняется после переноса файлов в `step_3/`.
+- 2026-12-06: финальная сдача P0+P1 завершена (`9f3491b`, push OK); staging-копии удалены, рабочее дерево чистое.
+- 2026-12-06: пользователь запустил P2 («весь бек готов»). Роли: `architect` → `arch-auditor` → `test-designer` → `engineer` (только main) → `tester`. P2ScopeIT должен быть выведен/заменён, иначе P2 сломает `clean build`.
+- 2026-12-06: `architect` P2 READY: M14–M16, 14 endpoint, §13.2/§19–§22, новые `Opponent`/`OpponentPrice` + repos, формулы ClientHistory/refresh/pricing, `P2ScopeIT` → `UnknownRoutesIT`. OI-P2-1…11. Запущен `arch-auditor` на P2.
+- 2026-12-06: `arch-auditor` P2 → **REJECTED** (P2-01 critical: нет метода/владельца `demandHistory` для forecast refresh; P2-02…P2-10 minor: size-фильтр inventoryReport, стиль проекций, `@Valid` на списке цен, `scope.*` в приёмке, точные фикстуры, /4, 404 base vs spot, query-count reset). Правки отправлены architect; main не меняем.
+- 2026-12-06: architect P2-01…P2-10 FIXED: `AnalyticsRepository.demandHistory` (interface-projection), size-фильтр inventoryReport, interface-projections, `@Valid List<@Valid …>`, `scope.*` только M14, точные ClientHistory/ForecastRefresh фикстуры, `/4` как приближение, 404 base, query-count без DbClock. Запущен повторный P2-аудит.
+- 2026-12-06: `arch-auditor` P2 повторно → **REJECTED** (остался 1 critical P2-11: `getSize() == size` для `Float` → нужно `Objects.equals`/`Float.compare`; 7 minor P2-12…P2-18). Архитектура не пересматривается; ожидается решение пользователя (лимит 2 циклов аудита).
+- 2026-12-06: пользователь разрешил точечную правку P2-11…P2-18 без нового полного аудита. Отправлено architect; после ответа координатор лично проверяет P2-11 и запускает M14.
+- 2026-12-06: architect P2-11…P2-18 FIXED; лично проверено: `Objects.equals`/`Float.compare` для size, `==` по ссылке запрещён; методика query-count, `@Positive size`, единый `now`, 404 detail, точные фикстуры, `[null]` prices, quoted aliases. `P2_AUDIT: APPROVED`. Запущен `test-designer` на M14 + `UnknownRoutesIT`.
+- 2026-12-06: `engineer` M14 IMPLEMENTED: ClientController/Service/Mapper/HistoryRepository, Opponent/OpponentPrice entities/repos/service/controller/DTO; `compileJava`/`bootJar` OK; тесты не запускались. Запущен `tester` на M14 + `scope.*` + регресс.
+- 2026-12-06: `tester` M14: TEST_STATUS=FAILED (535/537). D-01: `GET /clients?page=1&size=2` → 500 `lower(bytea)` (nullable `search` + offset); T-01: `m3/CatalogIT.p2CatalogOperationsAreNotImplemented` ещё требует 404 на `/opponents`, а M14 его реализовал. D-01 → engineer (main), T-01 → test-designer (тест), параллельно.
+- 2026-12-06: `test-designer` T-01 FIXED: удалён устаревший `p2CatalogOperationsAreNotImplemented` (и helper/import); P0-проверки каталога сохранены; `compileTestJava` OK. D-01 у engineer в работе.
+- 2026-12-06: `engineer` D-01 FIXED: blank/null search → `findAllPage`+`count()` без `lower(...)`; непустой search → `search/countSearch`; page/size/`id asc`/`ClientResponse` сохранены; `compileJava`/`bootJar` OK. Запущен `tester` на retest M14 + `scope.*` + регресс.
+- 2026-12-06: `tester` M14 retest: REVIEW_STATUS=PASSED, TEST_STATUS=PASSED (536/536: m14=27, scope=3, M13=12, M12=22, M11=22, M10=26, M9=59, M8=17, M7=53, M6=82, M5=45, M4=50, M3=21, M2=38, M1=43, unit=16). D-01/T-01 закрыты. M14 → COMPLETED. Запрошен коммит M14. M15: repair-centers CRUD, `DELETE` 409 `ENTITY_IN_USE`, `GET` P1 не ломать.
+- 2026-12-06: `test-designer` M14 READY: 30 тестов (`ClientListIT` 5, `ClientGetIT` 3, `ClientHistoryIT` 5, `OpponentCrudIT` 7, `OpponentPricesIT` 7, `UnknownRoutesIT` 3); `P2ScopeIT` удалён; `reset.sql` + opponents/opponentprices; `compileTestJava` OK. Запущен `engineer` на M14 (только main).
+
+### P2 modules (из PLAYBOOK §20; аудит в процессе)
+
+| Модуль | FR | Статус |
+|---|---|---|
+| M14 Clients + Opponents + OpponentPrices | FR-CLI-1…3, FR-CAT-14…19 | **COMPLETED** (536/536; commit pending) |
+| M15 Repair-centers CRUD | FR-CAT-11…13 | **TESTS_IN_PROGRESS** |
+| M16 Analytics P2: forecast/refresh + pricing-recommendation | FR-ANL-8/9 | PENDING |
+
+- Architect добавил §13.2 (P2-чек-лист), §19 (14 P2-контрактов), §20 (M14–M16), §21 (P2 test plan), §22 (OI-P2).
+- P2 завершает контракт: 68 + 14 = **82 endpoint**.
+- Новые сущности: `Opponents`, `OpponentPrices` (в БД есть, в JPA не маппились).
+- `P2ScopeIT` перестаёт быть валидным; заменить на `UnknownRoutesIT` (только реально неизвестные пути) или удалить.
+- Новые формулы: `ClientHistory` (OQ-4), forecast refresh, pricing recommendation — зафиксировать в PLAYBOOK с OI-P2.

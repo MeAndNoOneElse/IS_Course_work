@@ -7,7 +7,6 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import ru.itmo.is.support.AbstractIntegrationTest;
 import ru.itmo.is.support.JsonBody;
-import ru.itmo.is.support.TestTokens;
 
 import java.util.List;
 import java.util.Map;
@@ -102,28 +101,6 @@ class CatalogIT extends AbstractIntegrationTest {
 
         assertThat(spots.getStatusCode().value()).as("A-5: GET /api/spots").isEqualTo(200);
         assertThat(types.getStatusCode().value()).as("A-5: GET /api/inventory-types").isEqualTo(200);
-    }
-
-    /**
-     * Covers P1-01 / PLAYBOOK §16.5: после введения P1 (M9) P1-пути справочников реализованы,
-     * поэтому здесь проверяется только P2 ({@code /opponents}). Полный P2-scope — единый
-     * {@code ru.itmo.is.scope.P2ScopeIT}; P1-пути как отсутствующие не проверяются.
-     */
-    @Test
-    void p2CatalogOperationsAreNotImplemented() {
-        String managerToken = api().login(TestTokens.MANAGER_EMAIL, TestTokens.PASSWORD);
-
-        assertAbsent(managerToken, HttpMethod.GET, "/opponents", null);
-        assertAbsent(managerToken, HttpMethod.POST, "/opponents",
-                Map.of("orgName", "Конкурент", "address", "ул. Новая, 1"));
-    }
-
-    private void assertAbsent(String accessToken, HttpMethod method, String path, Object body) {
-        var response = api().withToken(accessToken).exchange(method, path, body, null);
-
-        assertThat(response.getStatusCode().value())
-                .as("%s %s не должен быть реализован в P0 (тело: %s)", method, path, response.getBody())
-                .isIn(404, 405);
     }
 
     private static Long durabilityDays(List<Map<String, Object>> types, long typeId) {

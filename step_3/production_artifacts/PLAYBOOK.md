@@ -53,7 +53,10 @@
 | Notifications | FR-NTF-1 … FR-NTF-3 |
 | System | FR-SYS-1 |
 
-### 1.3. Вне scope (не реализуется, заглушек не создаётся)
+### 1.3. Вне scope P0 (в итерации P0 не реализуется, заглушек не создаётся)
+
+> Реализовано позже отдельными итерациями: **P1** — §13.1/§14–§16 (M9–M13), **P2** —
+> §13.2/§19–§21 (M14–M16). Ниже — исходные границы итерации P0.
 
 - **P1:** FR-EMP-2…FR-EMP-6; FR-CAT-3, FR-CAT-4, FR-CAT-5, FR-CAT-7, FR-CAT-8, FR-CAT-9,
   FR-CAT-10; FR-INV-6, FR-INV-7, FR-INV-8, FR-INV-9; FR-TRF-7, FR-TRF-8; FR-ANL-2…FR-ANL-7;
@@ -2782,7 +2785,7 @@ curl.exe -s -H "Accept: application/problem+json" http://localhost:28190/api/inv
 | D-11 | Ремонт: `PENDING→IN_PROGRESS→COMPLETED` (только `/complete`) или `→CANCELLED`; `IN_PROGRESS` ставит `in_repair`; отмена не меняет инвентарь | OQ-8 |
 | D-12 | Списание запрещено при `rented/in_transfer/written_off`; повреждение — при открытой заявке и `rented/in_transfer/written_off` | OQ-8 |
 | D-13 | `ship` с пустой посылкой → `409 TRANSFER_INVALID_STATE` | OQ-8 |
-| D-14 | `DELETE /spots/{id}` и прочее P1 — не реализуется; правило OQ-9 зафиксировано на будущее | REQ §5.2 |
+| D-14 | `DELETE /spots/{id}` и прочее P1 — **в итерации P0** не реализуется; реализовано в P1 (M9), правило OQ-9 действует | REQ §5.2 |
 | D-15 | Отмена брони с `start <= now` → `409 BOOKING_CONFLICT`; `start` в прошлом не запрещён; без `Pricing` → `400` | OQ-10 |
 | D-16 | HS256 + `JWT_SECRET`; `Position IS NULL → EMPLOYEE` без точки (spot-операции → 403) | OQ-11 |
 | D-17 | `INTERNAL_ERROR` = 500; сообщения валидации — русские | OQ-13 |
@@ -2923,7 +2926,7 @@ OI-12 (C-04).
 | M8 | FR-ANL-1 + AC-CROSS-1…7 | TODO | `.\gradlew.bat clean build` | `feat(m8): dashboard and cross-cutting` |
 
 Трассировка «FR → endpoint → модуль» полная: 42 операции распределены по M1–M8, ни одна
-P0-операция не осталась без модуля. P1 — §13.1/§14–§16; P2 не реализуется.
+P0-операция не осталась без модуля. P1 — §13.1/§14–§16; P2 — §13.2/§19–§21.
 
 ### 13.1. P1-модули (append; детали — §14–§16)
 
@@ -2944,12 +2947,31 @@ P0-операция не осталась без модуля. P1 — §13.1/§1
 P1: M9 PENDING, M10 PENDING, M11 PENDING, M12 PENDING, M13 PENDING
 ```
 
-Приёмка каждого P1-модуля дополнительно включает `.\gradlew.bat test --tests "ru.itmo.is.scope.*"`
-(`P2ScopeIT`, §16.5) — проверка, что P2-маршруты отсутствуют.
+В P1-итерации приёмка включала `.\gradlew.bat test --tests "ru.itmo.is.scope.*"`
+(`P2ScopeIT`, §16.5). В P2 `P2ScopeIT` заменяется на `UnknownRoutesIT` (§21.2); команда
+`scope.*` остаётся в приёмке всех модулей.
 
-**P2 не реализуется:** `GET /clients*`, `POST/PATCH/DELETE /repair-centers*`, `/opponents*`,
-`POST /analytics/forecast/refresh`, `GET /analytics/pricing-recommendation`. Маршруты
-отсутствуют (404 от контейнера), заглушек и DTO нет.
+**P2 (14 endpoint)** — теперь в scope, см. §13.2 и §19–§21. До P2 маршруты отсутствовали
+(404 от контейнера); заглушек и DTO не было.
+
+### 13.2. P2-модули (append; детали — §19–§21)
+
+> P0/P1-строки не меняются. P2 — последняя итерация: после неё реализованы все **82 endpoint**.
+
+| Модуль | FR | Статус | Приёмочный тест | Коммит |
+|---|---|---|---|---|
+| M14 Clients + Opponents + OpponentPrices | FR-CLI-1…3, FR-CAT-14…19 | PENDING | `.\gradlew.bat test --tests "ru.itmo.is.m14.*" --tests "ru.itmo.is.scope.*"` | `feat(m14): clients and opponents` |
+| M15 Repair-centers CRUD | FR-CAT-11…13 | PENDING | `.\gradlew.bat test --tests "ru.itmo.is.m15.*"` | `feat(m15): repair center crud` |
+| M16 Analytics P2: forecast refresh + pricing recommendation | FR-ANL-8/9 | PENDING | `.\gradlew.bat test --tests "ru.itmo.is.m16.*"` | `feat(m16): forecast refresh and pricing recommendation` |
+
+Контрольная строка для `STATUS.md`:
+
+```
+P2: M14 PENDING, M15 PENDING, M16 PENDING; total endpoints = 82
+```
+
+**Обязательно в цикле M14:** `scope/P2ScopeIT` удаляется/заменяется на `scope/UnknownRoutesIT`
+(§21.2) — иначе `clean build` красный, т.к. P2-маршруты начнут отвечать `200/201`.
 
 ---
 
@@ -3004,9 +3026,8 @@ P1: M9 PENDING, M10 PENDING, M11 PENDING, M12 PENDING, M13 PENDING
 | | FR-ANL-6 | `GET /analytics/forecast` |
 | | FR-ANL-7 | `GET /analytics/transfer-advice` |
 
-> P2 **не реализуется**: `GET /clients*`; `POST/PATCH/DELETE /repair-centers*`; `/opponents*`;
-> `POST /analytics/forecast/refresh`; `GET /analytics/pricing-recommendation`. Маршрутов нет,
-> заглушек/DTO нет.
+> P2 (14 endpoint) — отдельная итерация: §13.2, §19–§21. В P1-итерации этих маршрутов не было
+> (404 от контейнера); заглушек/DTO не создавалось.
 
 ### 14.2. Общие правила и решения P1
 
@@ -3996,7 +4017,7 @@ docker info
 .\gradlew.bat test --tests "ru.itmo.is.m11.*"
 .\gradlew.bat test --tests "ru.itmo.is.m12.*"
 .\gradlew.bat test --tests "ru.itmo.is.m13.*"
-.\gradlew.bat test --tests "ru.itmo.is.scope.*"     # P2ScopeIT (P1-01)
+.\gradlew.bat test --tests "ru.itmo.is.scope.*"     # scope (P2: P2ScopeIT → UnknownRoutesIT)
 .\gradlew.bat clean build          # P1 + полный регресс P0 (371+)
 ```
 
@@ -4021,7 +4042,7 @@ docker info
 | `src/test/java/ru/itmo/is/m3/CatalogIT.java` | Удалить метод `absentCatalogOperationsAreNotImplemented` (или все ассерты P1-путей в нём): `POST/PATCH/DELETE /spots`, `POST/PATCH/DELETE /inventory-types`, `GET /repair-centers`. P0-проверки `spotsArePublicAndSortedById`, `spotByIdIsReturned`, `unknownSpotIsNotFound`, `inventoryTypesArePublicAndSortedByName`, `invalidAuthorizationOnPublicCatalogEndpointsIsIgnored` **не менять**. |
 | `src/test/java/ru/itmo/is/m4/InventoryScopeIT.java` | Удалить класс целиком (все его ассерты — P1: `history`, `pricing`, `attention`, `repair-recommendation`). Замена — позитивные тесты `m10/*`. |
 | `src/test/java/ru/itmo/is/m7/NotificationScopeIT.java` | Удалить `p1NotificationOperationsAreAbsent`. Метод `p1OperationsDoNotChangeNotificationState` перенести в `m11/NotificationReadAllIT` и **инвертировать** (после `POST /notifications/read-all` `isRead=true`, `readAt` заполнен, счётчик уменьшился). |
-| `src/test/java/ru/itmo/is/scope/P2ScopeIT.java` (новый) | Единый P2-scope: `/clients*`, `/opponents*`, repair-centers CRUD, `forecast/refresh`, `pricing-recommendation` → `404/405`. P1-пути здесь **не** проверяются как отсутствующие. |
+| `src/test/java/ru/itmo/is/scope/P2ScopeIT.java` (новый) | Единый P2-scope: `/clients*`, `/opponents*`, repair-centers CRUD, `forecast/refresh`, `pricing-recommendation` → `404/405`. P1-пути здесь **не** проверяются как отсутствующие. **В P2 заменяется на `UnknownRoutesIT` (§21.2).** |
 
 `P2ScopeIT` (MANAGER-токен, `TestRestTemplate`, пакет `ru.itmo.is.scope`):
 
@@ -4094,3 +4115,689 @@ GET    /analytics/pricing-recommendation -> 404/405
 | P1-10 | §14.8: `GET /analytics/inventory` — `from/to` только валидируются и эхо-возвращаются; счётчики всегда текущие (P1-10, OI-P1-3). |
 | P1-11 | §M11 target files: `NotificationService` + `EntityManager.refresh(notification)` после `saveAndFlush` (`createdAt` — `insertable=false`). |
 | P1-12 | §14.5: `condition IS NULL → GOOD`; в attention `DAMAGED` не срабатывает на `null`; в recommendation правило 4 учитывает `null` как `GOOD`. |
+
+---
+
+## 19. P2 — контракты (append к P0/P1)
+
+Раздел только дополняет §3–§18. P0/P1-контракты, DTO, модули и тесты не переписываются.
+P2 закрывает контракт полностью: **68 + 14 = 82 endpoint**.
+
+### 19.1. Состав P2 (14 операций)
+
+| Область | FR | Endpoint |
+|---|---|---|
+| Clients | FR-CLI-1 | `GET /clients` |
+| | FR-CLI-2 | `GET /clients/{id}` |
+| | FR-CLI-3 | `GET /clients/{id}/history` |
+| Opponents | FR-CAT-14 | `GET /opponents` |
+| | FR-CAT-15 | `POST /opponents` |
+| | FR-CAT-16 | `PATCH /opponents/{id}` |
+| | FR-CAT-17 | `DELETE /opponents/{id}` |
+| | FR-CAT-18 | `GET /opponents/{id}/prices` |
+| | FR-CAT-19 | `PUT /opponents/{id}/prices` |
+| Repair centers | FR-CAT-11 | `POST /repair-centers` |
+| | FR-CAT-12 | `PATCH /repair-centers/{id}` |
+| | FR-CAT-13 | `DELETE /repair-centers/{id}` |
+| Analytics | FR-ANL-8 | `POST /analytics/forecast/refresh` |
+| | FR-ANL-9 | `GET /analytics/pricing-recommendation` |
+
+`GET /repair-centers` — уже P1 (M9), в P2 не меняется.
+
+### 19.2. Правила и решения P2
+
+| ID | Решение |
+|---|---|
+| D-P2-01 | Классы сущностей — в единственном числе (`Opponent`, `OpponentPrice`), таблицы — как в DDL (`opponents`, `opponentprices`). |
+| D-P2-02 | `scope/P2ScopeIT` удаляется, вместо него — `scope/UnknownRoutesIT` (реально неизвестные пути). Обязательно в том же change-set, что M14 (иначе `clean build` красный). Владелец — `test-designer`. |
+| D-P2-03 | `ClientHistory` — формулы §19.3 (OQ-4; `OI-P2-1`). |
+| D-P2-04 | `POST /analytics/forecast/refresh` — детерминированный пересчёт §19.6 (`OI-P2-2`), не заглушка. |
+| D-P2-05 | `GET /analytics/pricing-recommendation` — правило §19.6 (`OI-P2-3`). |
+| D-P2-06 | `OpponentPrice.amount` в БД — `INT`; API принимает число, требует целое `>= 0` (иначе `400`), в ответе — `BigDecimal` scale 2 (`OI-P2-4`). |
+| D-P2-07 | `DELETE /opponents/{id}` — `204`; FK на цены — `CASCADE`, поэтому `409` в P2 не продуцируется (сохраняется в контракте как «на будущее», `OI-P2-5`). |
+| D-P2-08 | `DELETE /repair-centers/{id}` — `409 ENTITY_IN_USE`, если есть `RepairRequest.RepairCenterID` (хотя FK `SET NULL`), по контракту; предпроверка в сервисе (`OI-P2-6`). |
+| D-P2-09 | `PUT /opponents/{id}/prices` — полная замена списка в одной транзакции; дубликаты `(inventoryTypeId,size)` → `400`. |
+| D-P2-10 | `PATCH /opponents/{id}` — полная замена полей запроса (оба поля nullable; отсутствующее/`null` очищает). |
+| D-P2-11 | Новых зависимостей нет (POI уже в P1). `build.gradle` не меняется. |
+| D-P2-12 | `GET /clients` — без `sort` (в контракте его нет), фиксированный `id asc`. |
+| D-P2-13 | `@Validated` на новых контроллерах с `@RequestParam` (`ClientController`); `@Valid` на всех новых `@RequestBody`. |
+
+### 19.3. Clients (FR-CLI-1…3)
+
+| Метод, путь | Роль | Query | Ответ | Коды |
+|---|---|---|---|---|
+| `GET /clients` | MANAGER | `page`(0,`@Min(0)`), `size`(20,`@Min(1)@Max(100)`), `search?` | `200 PageResponse<ClientResponse>` | 400, 401, 403 |
+| `GET /clients/{id}` | MANAGER | — | `200 ClientResponse` | 401, 403, 404 |
+| `GET /clients/{id}/history` | MANAGER | — | `200 ClientHistoryResponse` | 401, 403, 404 |
+
+```java
+public record ClientResponse(Long id, String name, String email) {}
+
+public record ClientHistoryResponse(Long clientId,
+                                    int rentsCount, int completedRents, int overdueRents,
+                                    int damagesCount, BigDecimal totalSpent,
+                                    LocalDateTime lastRentAt, int reliabilityScore) {}
+```
+
+- `GET /clients`: `search` — `ILIKE` по `Name`/`Email` (пустой/blank = без фильтра),
+  `lower(...) like lower(concat('%',:q,'%'))`; сортировка `id asc` (D-P2-12); пагинация.
+  Пароль/refresh-хэш в ответ не попадают. Запросы: content + count = 2.
+- `GET /clients/{id}`: `404 NOT_FOUND`.
+- `GET /clients/{id}/history`: `404`, если клиента нет.
+
+**Формулы `ClientHistory` (D-P2-03, OI-P2-1)** — один native-запрос (`ClientHistoryRow`),
+`reliabilityScore` считается в Java:
+
+```sql
+SELECT
+  (SELECT COUNT(*) FROM rent r WHERE r.clientid = :clientId)                       AS "rentsCount",
+  (SELECT COUNT(*) FROM rent r WHERE r.clientid = :clientId
+       AND r.state = 'completed')                                                  AS "completedRents",
+  (SELECT COUNT(*) FROM rent r WHERE r.clientid = :clientId AND r.state = 'active'
+       AND r.startat + r.duration < CURRENT_TIMESTAMP)                             AS "overdueRents",
+  (SELECT COUNT(DISTINCT rr.id) FROM repairrequest rr
+       JOIN rent r ON r.inventoryid = rr.inventoryid
+       WHERE r.clientid = :clientId)                                               AS "damagesCount",
+  (SELECT COALESCE(SUM(b.bookingprice), 0)::numeric FROM booking b
+       WHERE b.clientid = :clientId AND b.bookingstart <= CURRENT_TIMESTAMP)        AS "totalSpent",
+  (SELECT MAX(r.startat) FROM rent r WHERE r.clientid = :clientId)                  AS "lastRentAt"
+```
+
+| Поле | Правило |
+|---|---|
+| `rentsCount` | все аренды клиента |
+| `completedRents` | `state='completed'` |
+| `overdueRents` | `state='active' AND startat + duration < CURRENT_TIMESTAMP` |
+| `damagesCount` | `COUNT(DISTINCT repairrequest.id)` по предметам, которые клиент когда-либо арендовал (join по `inventoryid`); приближение — `OI-P2-1` |
+| `totalSpent` | `SUM(booking.bookingprice)` по броням клиента с `bookingstart <= CURRENT_TIMESTAMP`; `0.00`, если нет. Приближение: выдача аренды удаляет подходящую бронь, поэтому сумма может занижаться (`OI-P2-1`) |
+| `lastRentAt` | `MAX(rent.startat)`, nullable |
+| `reliabilityScore` | `clamp(0, 100, 100 - 15*overdueRents - 10*damagesCount)`; новый клиент = `100` (`OI-P2-1`) |
+
+Сигнатуры (`client/service/ClientService.java`):
+
+```java
+@Transactional(readOnly = true)
+public PageResponse<ClientResponse> list(String search, Pageable pageable);
+@Transactional(readOnly = true) public ClientResponse get(long id);
+@Transactional(readOnly = true) public ClientHistoryResponse history(long clientId);
+```
+
+### 19.4. Opponents + prices (FR-CAT-14…19)
+
+| Метод, путь | Роль | Body | Ответ | Коды |
+|---|---|---|---|---|
+| `GET /opponents` | MANAGER | — | `200 OpponentResponse[]` | 401, 403 |
+| `POST /opponents` | MANAGER | `OpponentRequest` | `201 OpponentResponse` | 400, 401, 403 |
+| `PATCH /opponents/{id}` | MANAGER | `OpponentRequest` | `200 OpponentResponse` | 400, 401, 403, 404 |
+| `DELETE /opponents/{id}` | MANAGER | — | `204` | 401, 403, 404, 409* |
+| `GET /opponents/{id}/prices` | MANAGER | — | `200 OpponentPriceResponse[]` | 401, 403, 404 |
+| `PUT /opponents/{id}/prices` | MANAGER | `OpponentPriceRequest[]` | `200 OpponentPriceResponse[]` | 400, 401, 403, 404 |
+
+`*` `409` в P2 не продуцируется (D-P2-07).
+
+```java
+public record OpponentResponse(Long id, String orgName, String address) {}
+
+public record OpponentRequest(@Size(max = 150) String orgName,
+                              @Size(max = 255) String address) {}
+
+public record OpponentPriceResponse(Long id, Long inventoryTypeId, Float size, BigDecimal amount) {}
+
+public record OpponentPriceRequest(
+        @NotNull Long inventoryTypeId,
+        @NotNull @DecimalMin(value = "0.0", inclusive = false) Float size,
+        @NotNull @DecimalMin("0.0") BigDecimal amount) {}
+```
+
+Правила:
+
+- `POST`: хотя бы одно из `orgName`/`address` не blank после trim, иначе `400`
+  (`field=body`, `OI-P2-7`); тримминг; `201`.
+- `PATCH`: `404`; полная замена (D-P2-10): `orgName`/`address` устанавливаются как пришли
+  (`null` очищает); проверка «хотя бы одно не blank» — как в POST.
+- `DELETE`: `404`, иначе `204`; цены удаляются каскадом БД; `409` не используется.
+- `GET /opponents/{id}/prices`: `404`, если оппонент не найден; сортировка `id asc`.
+- `PUT .../prices` (P2-04): `404`, если оппонент не найден; контроллер принимает
+  `@Valid @RequestBody List<@Valid OpponentPriceRequest>` (element-level validation), сервис
+  дополнительно проверяет `null`-элементы → `400` (`field=items[i]`); далее: `inventoryTypeId`
+  существует (`400`, `field=items[i].inventoryTypeId`), `size > 0` (`field=items[i].size`),
+  `amount` целое `>= 0` и `<= 2_147_483_647` (`field=items[i].amount`, D-P2-06); дубликаты
+  `(inventoryTypeId,size)` → `400` (`field=items`); полная замена: `deleteByOpponentId` →
+  вставка → `flush` → ответ `id asc`. Пустой массив допустим → очищает все цены и возвращает `[]`.
+- Транзакции: `GET` — `readOnly`; `POST/PATCH/DELETE/PUT` — `@Transactional`.
+
+Сигнатуры (`catalog/service/OpponentService.java`):
+
+```java
+@Transactional(readOnly = true) public List<OpponentResponse> list();
+@Transactional public OpponentResponse create(OpponentRequest request);
+@Transactional public OpponentResponse update(long id, OpponentRequest request);
+@Transactional public void delete(long id);
+@Transactional(readOnly = true) public List<OpponentPriceResponse> listPrices(long opponentId);
+@Transactional public List<OpponentPriceResponse> replacePrices(long opponentId,
+                                                               List<OpponentPriceRequest> prices);
+```
+
+### 19.5. Repair-centers CRUD (FR-CAT-11…13)
+
+| Метод, путь | Роль | Body | Ответ | Коды |
+|---|---|---|---|---|
+| `POST /repair-centers` | MANAGER | `RepairCenterRequest` | `201 RepairCenterResponse` | 400, 401, 403 |
+| `PATCH /repair-centers/{id}` | MANAGER | `RepairCenterRequest` | `200 RepairCenterResponse` | 400, 401, 403, 404 |
+| `DELETE /repair-centers/{id}` | MANAGER | — | `204` | 401, 403, 404, 409 |
+
+```java
+public record RepairCenterRequest(@NotBlank @Size(max = 255) String address) {}
+```
+
+- `POST`: `address` not blank ≤255, тримминг; `201`.
+- `PATCH`: `404`; полная замена `address`; `200`.
+- `DELETE`: `404`; `409 ENTITY_IN_USE`, если `RepairRequestRepository
+  .existsByRepairCenterId(id)` (D-P2-08); иначе `204`.
+- `GET /repair-centers` (P1) не меняется.
+- `@Valid` на `@RequestBody`; `CatalogController` в P1 **не** аннотирован `@Validated` — для P2
+  это не требуется (нет `@Min/@Max` на параметрах).
+
+Сигнатуры (`catalog/service/CatalogService.java`, дополнение):
+
+```java
+@Transactional public RepairCenterResponse createRepairCenter(RepairCenterRequest request);
+@Transactional public RepairCenterResponse updateRepairCenter(long id, RepairCenterRequest request);
+@Transactional public void deleteRepairCenter(long id);
+```
+
+### 19.6. Analytics P2 (FR-ANL-8/9)
+
+| Метод, путь | Роль | Query | Ответ | Коды |
+|---|---|---|---|---|
+| `POST /analytics/forecast/refresh` | MANAGER | — | `204` | 401, 403 |
+| `GET /analytics/pricing-recommendation` | MANAGER | `spotId`(обяз.), `typeId`(обяз.), `size?` | `200 PricingRecommendationResponse` | 400, 401, 403, 404 |
+
+```java
+public record PricingRecommendationResponse(Long spotId, Long typeId, Float size,
+                                            BigDecimal currentPrice,
+                                            BigDecimal recommendedPrice,
+                                            BigDecimal minPrice, BigDecimal maxPrice,
+                                            String reason) {}
+```
+
+#### 19.6.1. `POST /analytics/forecast/refresh` (D-P2-04, OI-P2-2)
+
+Детерминированный пересчёт `DemandForecast` в одной транзакции:
+
+1. `now = DbClock.now()` — **один** снимок времени на вызов (P2-14); `today = now.toLocalDate()`.
+2. `DELETE FROM demandforecast WHERE forecastdate >= today` (включая сегодня).
+3. Историческое окно — `[from, to)`, где `from = now.minusDays(28)`, `to = now` (те же значения
+   передаются в `demandHistory`; `CURRENT_TIMESTAMP` внутри SQL не используется, чтобы не
+   расходиться на границе суток). Агрегат по `(type, size, spot, ISODOW)`:
+
+```sql
+SELECT i.type AS "typeId", i.size AS "size", r.spotid AS "spotId",
+       EXTRACT(ISODOW FROM r.startat)::int AS "isoDow", COUNT(*) AS "rents"
+FROM rent r JOIN inventory i ON i.id = r.inventoryid
+WHERE r.startat >= :from
+  AND r.startat <  :to
+GROUP BY i.type, i.size, r.spotid, EXTRACT(ISODOW FROM r.startat)
+```
+
+   Проекция `DemandHistoryRow` — **interface-projection** (quoted aliases, P2-03):
+   `Long getTypeId(); Float getSize(); Long getSpotId(); Integer getIsoDow(); Long getRents();`
+
+   Владелец запроса (P2-01): **`AnalyticsRepository.demandHistory(
+   @Param("from") LocalDateTime from, @Param("to") LocalDateTime to)`** →
+   `List<DemandHistoryRow>`. `ForecastRefreshService` вызывает именно его (окно:
+   `from = now - 28d`, `to = now`). Отдельный `DemandHistoryRepository` **не создаётся**.
+
+4. Для каждого `d ∈ {today+1, today+2, today+3}` и каждой строки истории с
+   `isoDow == d.getDayOfWeek().getValue()`:
+   `amount = (int) Math.round(rents / 4.0)` (HALF_UP).
+   **Явно:** `rents` — суммарное число аренд `(type,size,spot)` за 28 дней с этим `ISODOW`;
+   деление на 4 — намеренное приближение «среднее за 4 недели», а не точный прогноз
+   (D-P2-04, `OI-P2-2`). Строки с `amount == 0` **не вставляются**.
+5. Вставка: для каждой строки создать `new DemandForecast()` (no-arg) + `setId(new
+   DemandForecastId(typeId, spotId, size, d))` + `setAmount(amount)`; `saveAll`.
+6. `204`.
+
+Свойства: идемпотентно (повторный вызов даёт тот же набор строк), использует только БД-время,
+не читает JVM-часы. Тесты создают историю аренд с `startat = d - 28 days` (см. §21.1).
+
+#### 19.6.2. `GET /analytics/pricing-recommendation` (D-P2-05, OI-P2-3)
+
+Вход: `spotId`, `typeId` обязательны; `size` — `@RequestParam(required = false) @Positive Float`
+в `AnalyticsController` (P2-13); при `size <= 0` → `400 VALIDATION_ERROR`, `field = "size"`
+(дублирующая проверка в сервисе).
+
+1. `404`, если точка не существует (`RentalSpotRepository.existsById`); `detail =
+   "Точка проката не найдена"`. Тип отдельно не проверяется: `Pricing`/`OpponentPrices` имеют
+   FK на `InventoryType`, поэтому для несуществующего типа `base` будет `null` → `404`
+   (проверено тестом).
+
+2. `currentPrice/minPrice/maxPrice` — статистика `Pricing` по предметам типа на точке
+   (и размеру, если задан):
+
+```sql
+SELECT AVG(p.price)::numeric AS "avgPrice",
+       MIN(p.price)::numeric AS "minPrice",
+       MAX(p.price)::numeric AS "maxPrice"
+FROM pricing p JOIN inventory i ON i.id = p.inventoryid
+WHERE p.spotid = :spotId AND i.type = :typeId
+  AND (:size IS NULL OR i.size = :size)
+```
+
+3. `competitorAvg` — `AVG(opponentprices.amount)` по `inventorytype = :typeId`
+   (и `size`, если задан); `null`, если нет.
+4. `base = currentPrice ?? competitorAvg`; если `base == null` → `404 NOT_FOUND` с
+   `detail = "Нет данных для рекомендации цены"` (нет ни `Pricing`, ни `OpponentPrices`).
+   **Важно (P2-09/P2-15):** `404` для существующих `spot 3`/`type 3` — это именно `base == null`,
+   а не «точка не найдена» (точки 1–3 и типы 1–3 есть в `reset.sql`); тесты различают два `404`
+   по `detail`.
+5. `demand` = `SUM(demandforecast.amount)` за `[CURRENT_DATE, CURRENT_DATE + 3]` для
+   `(type,size?,spot)` — `AnalyticsRepository.sumForecastCurrent(spotId)` (БД-время, без
+   `DbClock`; P2-10).
+6. `total`/`rented` — из `AnalyticsRepository.inventoryReport(spotId, typeId)` (у метода **нет**
+   параметра `size`, P2-02): сервис фильтрует строки **по значению**, а не по ссылке (P2-11):
+   `Objects.equals(row.getSize(), size)` для `Float`-объектов (или
+   `Float.compare(row.getSize(), size) == 0` после unbox; `row.getSize() == size` запрещён);
+   затем суммирует `getTotal()`/`getRented()` по оставшимся строкам;
+   `utilization = total == 0 ? 0 : rented / total`.
+7. `multiplier`:
+   - `demand >= 2*total && total > 0` → `1.15`;
+   - иначе `demand > 0 && utilization >= 0.7` → `1.10`;
+   - иначе `demand == 0` → `0.95`;
+   - иначе `1.00`.
+8. `recommendedPrice = round2(base * multiplier)`; `currentPrice/minPrice/maxPrice` — scale 2
+   (`null` сохраняется).
+9. `reason` — русская строка: спрос за 3 дня, загрузка (%), применённый коэффициент.
+
+Пример (seed): `spotId=1,typeId=1,size=160` → `currentPrice=1500.00`, demand=13, total=1 →
+`recommendedPrice=1725.00`.
+
+Сигнатуры:
+
+```java
+// analytics/service/ForecastRefreshService.java
+@Transactional public void refresh();
+
+// analytics/service/PricingRecommendationService.java
+@Transactional(readOnly = true)
+public PricingRecommendationResponse recommend(long spotId, long typeId, Float size);
+```
+
+### 19.7. Storage P2
+
+**`Opponent`** → `catalog/domain/Opponent.java`, `@Table(name="opponents")`:
+
+| Поле | Колонка | Java | Прим. |
+|---|---|---|---|
+| `id` | `id` | `Long` | PK, IDENTITY |
+| `orgName` | `orgname` | `String` | 150, nullable |
+| `address` | `address` | `String` | 255, nullable |
+
+**`OpponentPrice`** → `catalog/domain/OpponentPrice.java`, `@Table(name="opponentprices")`:
+
+| Поле | Колонка | Java | Прим. |
+|---|---|---|---|
+| `id` | `id` | `Long` | PK, IDENTITY |
+| `inventoryTypeId` | `inventorytype` | `Long` | FK CASCADE, nullable в DDL |
+| `opponentId` | `opspotid` | `Long` | FK CASCADE, nullable в DDL |
+| `size` | `size` | `Float` | CHECK > 0 |
+| `amount` | `amount` | `Integer` | CHECK >= 0 |
+
+Репозитории:
+
+```java
+// P2-сущности создаются через no-arg конструктор + setters (конвенция P0/P1).
+public interface OpponentRepository extends JpaRepository<Opponent, Long> {
+    List<Opponent> findAllByOrderByIdAsc();
+}
+
+public interface OpponentPriceRepository extends JpaRepository<OpponentPrice, Long> {
+    List<OpponentPrice> findAllByOpponentIdOrderByIdAsc(long opponentId);
+    void deleteByOpponentId(long opponentId);
+
+    @Query(value = """
+        SELECT AVG(op.amount)::numeric FROM opponentprices op
+        WHERE op.inventorytype = :typeId AND (:size IS NULL OR op.size = :size)
+        """, nativeQuery = true)
+    BigDecimal averageAmount(@Param("typeId") long typeId, @Param("size") Float size);
+}
+
+// client/repository/ClientHistoryRepository.java [+]
+public interface ClientHistoryRepository extends Repository<Client, Long> {
+    /** SQL — §19.3 (шесть скалярных подзапросов, алиасы в кавычках). */
+    @Query(value = "…см. §19.3…", nativeQuery = true)
+    ClientHistoryRow history(@Param("clientId") long clientId);
+}
+
+// Все проекции — interface-projection с quoted aliases (P2-03/P2-18, как NotificationRow/InventoryReportRow):
+// P2-18: PriceStatsRow — "avgPrice"/"minPrice"/"maxPrice";
+//        DemandHistoryRow — "typeId"/"size"/"spotId"/"isoDow"/"rents".
+// Без кавычек PostgreSQL вернёт lower-case alias и проекция не свяжется. Record-проекции запрещены.
+public interface ClientHistoryRow {
+    long getRentsCount(); long getCompletedRents(); long getOverdueRents();
+    long getDamagesCount(); BigDecimal getTotalSpent(); LocalDateTime getLastRentAt();
+}
+
+public interface DemandHistoryRow {
+    Long getTypeId(); Float getSize(); Long getSpotId(); Integer getIsoDow(); Long getRents();
+}
+
+public interface PriceStatsRow {
+    BigDecimal getAvgPrice(); BigDecimal getMinPrice(); BigDecimal getMaxPrice();
+}
+
+// AnalyticsRepository [M] (M16, P2-01/P2-10)
+@Query(value = """
+    SELECT i.type AS "typeId", i.size AS "size", r.spotid AS "spotId",
+           EXTRACT(ISODOW FROM r.startat)::int AS "isoDow", COUNT(*) AS "rents"
+    FROM rent r JOIN inventory i ON i.id = r.inventoryid
+    WHERE r.startat >= :from AND r.startat < :to
+    GROUP BY i.type, i.size, r.spotid, EXTRACT(ISODOW FROM r.startat)
+    """, nativeQuery = true)
+List<DemandHistoryRow> demandHistory(@Param("from") LocalDateTime from,
+                                     @Param("to") LocalDateTime to);
+
+@Query(value = """
+    SELECT d.inventorytype AS "typeId", d.size AS "size", d.spotid AS "spotId",
+           COALESCE(SUM(d.amount), 0) AS "amount"
+    FROM demandforecast d
+    WHERE d.forecastdate >= CURRENT_DATE AND d.forecastdate <= CURRENT_DATE + 3
+      AND (:spotId IS NULL OR d.spotid = :spotId)
+    GROUP BY d.inventorytype, d.size, d.spotid
+    ORDER BY d.inventorytype, d.size, d.spotid
+    """, nativeQuery = true)
+List<ForecastAggregateRow> sumForecastCurrent(@Param("spotId") Long spotId);
+
+// ClientRepository [M]
+@Query("""
+    select c from Client c
+    where (:q is null or lower(c.name) like lower(concat('%', :q, '%'))
+           or lower(c.email) like lower(concat('%', :q, '%')))
+    """)
+Page<Client> search(@Param("q") String q, Pageable pageable);
+
+// RepairRequestRepository [M]
+boolean existsByRepairCenterId(long repairCenterId);
+
+// PricingRepository [M]
+@Query(value = """
+    SELECT AVG(p.price)::numeric AS "avgPrice",
+           MIN(p.price)::numeric AS "minPrice",
+           MAX(p.price)::numeric AS "maxPrice"
+    FROM pricing p JOIN inventory i ON i.id = p.inventoryid
+    WHERE p.spotid = :spotId AND i.type = :typeId
+      AND (:size IS NULL OR i.size = :size)
+    """, nativeQuery = true)
+PriceStatsRow priceStats(@Param("spotId") long spotId, @Param("typeId") long typeId,
+                         @Param("size") Float size);
+
+// DemandForecastRepository [M]
+@Modifying(clearAutomatically = true, flushAutomatically = true)
+@Query("delete from DemandForecast f where f.id.forecastDate >= :fromDate")
+int deleteFromDate(@Param("fromDate") LocalDate fromDate);
+```
+
+Новые **interface-проекции** (getters, quoted aliases — как `NotificationRow`/`InventoryReportRow`):
+`client/repository/ClientHistoryRow`, `analytics/repository/DemandHistoryRow`,
+`inventory/repository/PriceStatsRow`.
+
+---
+
+## 20. P2-модули (M14…M16)
+
+### M14 — Clients + Opponents + OpponentPrices
+
+**Target files:**
+
+- `client/web/ClientController.java` [+], `client/service/ClientService.java` [+],
+  `client/mapper/ClientMapper.java` [+], `client/repository/ClientHistoryRepository.java` [+],
+  `client/repository/ClientHistoryRow.java` [+],
+  `client/web/dto/ClientResponse.java` [+], `client/web/dto/ClientHistoryResponse.java` [+]
+- `catalog/domain/Opponent.java` [+], `catalog/domain/OpponentPrice.java` [+],
+  `catalog/repository/OpponentRepository.java` [+], `catalog/repository/OpponentPriceRepository.java` [+],
+  `catalog/web/OpponentController.java` [+], `catalog/service/OpponentService.java` [+],
+  `catalog/mapper/OpponentMapper.java` [+],
+  `catalog/web/dto/OpponentResponse.java` [+], `catalog/web/dto/OpponentRequest.java` [+],
+  `catalog/web/dto/OpponentPriceResponse.java` [+], `catalog/web/dto/OpponentPriceRequest.java` [+]
+- `employee/repository/ClientRepository.java` [M] (`search`)
+- тесты: `src/test/java/ru/itmo/is/m14/**`; миграция `scope/*` (§21.2)
+
+**Dependencies:** P0 (Client, Rent, Pricing) + P1 (ErrorCode, `SortParameters`).
+
+**Responsibilities:** FR-CLI-1…3, FR-CAT-14…19 — по §19.3/§19.4.
+
+**Verification criteria:**
+
+1. `.\gradlew.bat test --tests "ru.itmo.is.m14.*" --tests "ru.itmo.is.scope.*"`.
+2. `GET /clients`: пагинация, `search` (регистронезависимый), `id asc`; EMPLOYEE/CLIENT → `403`.
+3. `GET /clients/{id}`: `200/404`; `GET .../history` — точные значения на seed (P2-06):
+   - `client 3`: `rentsCount=1`, `completedRents=0`, `overdueRents=1`, `damagesCount=0`,
+     `totalSpent=0.00`, `reliabilityScore=85`;
+   - `client 1`: `overdueRents=0`, `damagesCount=0`, `totalSpent=0.00`, `reliabilityScore=100`;
+   - `client 2`: `lastRentAt=null`, `totalSpent=0.00`, `reliabilityScore=100`.
+4. Opponents CRUD: `201/200/204/404`, валидации `400`; `409` не возвращается.
+5. Prices: `GET` сортировка, `PUT` полная замена, дубликаты → `400`, пустой список → `[]`.
+6. `P2ScopeIT` удалён, `UnknownRoutesIT` зелёный; P1/P0 регресс зелёный.
+7. Число SQL: clients list = 2; history = 1.
+
+**Risks:** `ClientHistory` приближения (`OI-P2-1`); `OpponentPrice.amount` INT
+(`OI-P2-4`); `opponents`/`opponentprices` пусты в `reset.sql` без фикстур (§21.1).
+
+---
+
+### M15 — Repair-centers CRUD
+
+**Target files:**
+
+- `catalog/web/CatalogController.java` [M] (3 эндпоинта),
+  `catalog/service/CatalogService.java` [M],
+  `catalog/mapper/CatalogMapper.java` [M],
+  `catalog/web/dto/RepairCenterRequest.java` [+]
+- `repair/repository/RepairRequestRepository.java` [M] (`existsByRepairCenterId`)
+- тесты: `src/test/java/ru/itmo/is/m15/**`
+
+**Dependencies:** M9 (P1: `CatalogService`, `ENTITY_IN_USE`).
+
+**Responsibilities:** FR-CAT-11…13 — по §19.5.
+
+**Verification criteria:**
+
+1. `.\gradlew.bat test --tests "ru.itmo.is.m15.*"`.
+2. `POST` `201`; `PATCH` `200/404`; `DELETE` `204/404`; `409 ENTITY_IN_USE` при заявке на ремонте
+   (seed: `repairrequest 1 → repaircenter 1`).
+3. Валидации `400` (пустой/длинный адрес); MANAGER-only (`403` для EMPLOYEE/CLIENT).
+4. `GET /repair-centers` (P1) не сломан.
+5. Регресс P0/P1/M14 зелёный.
+
+**Risks:** FK `SET NULL` vs контрактный `409` (D-P2-08); `CatalogService` constructor получает
+`RepairRequestRepository`.
+
+---
+
+### M16 — Analytics P2: forecast refresh + pricing recommendation
+
+**Target files:**
+
+- `analytics/web/AnalyticsController.java` [M] (2 эндпоинта),
+  `analytics/service/ForecastRefreshService.java` [+],
+  `analytics/service/PricingRecommendationService.java` [+],
+  `analytics/web/dto/PricingRecommendationResponse.java` [+],
+  `analytics/repository/AnalyticsRepository.java` [M] (`demandHistory`, `sumForecastCurrent`),
+  `analytics/repository/DemandHistoryRow.java` [+] (interface-projection),
+  `analytics/repository/DemandForecastRepository.java` [M],
+  `inventory/repository/PricingRepository.java` [M], `inventory/repository/PriceStatsRow.java` [+] (interface-projection),
+  `catalog/repository/OpponentPriceRepository.java` [M] (`averageAmount`)
+- тесты: `src/test/java/ru/itmo/is/m16/**`
+
+**Dependencies:** M13 (`DemandForecast`, `AnalyticsRepository`), M14 (`OpponentPrice`),
+P0 (`Pricing`).
+
+**Responsibilities:** FR-ANL-8/9 — по §19.6.
+
+**Verification criteria:**
+
+1. `.\gradlew.bat test --tests "ru.itmo.is.m16.*"`.
+2. Refresh: `204`; строки `today+1..+3` пересчитаны; `amount = round(rents/4)`; идемпотентность;
+   `forecastdate >= today` предварительно удалены.
+3. Refresh: только MANAGER (`403` иначе).
+4. Pricing recommendation: seed `spot 1, type 1, size 160` → `recommendedPrice=1725.00`,
+   `currentPrice=1500.00`, `min/max=1500.00`; `404` при отсутствии данных; `400` при
+   `size<=0`/отсутствии `spotId`/`typeId`.
+5. Число SQL — **полный HTTP** (JwtFilter включён; логин не входит; P2-12): refresh =
+   JwtFilter (1) + `DbClock` (1) + delete (1) + `demandHistory` (1) + N вставок;
+   recommendation ≤6 = JwtFilter (1) + 5 сервисных (spot exists, priceStats, competitorAvg,
+   inventoryReport, `sumForecastCurrent`). Service-only бюджет — **5**.
+6. Регресс P0/P1/M14/M15 зелёный; `clean build` зелёный.
+
+**Risks:** алгоритм пересчёта/рекомендации — допущения (`OI-P2-2`, `OI-P2-3`); `size` в PK
+`Float` — точное сравнение; пустая история → forecast пуст после refresh (ожидаемо).
+
+---
+
+## 21. P2 test plan
+
+### 21.1. Инфраструктура и фикстуры
+
+- Переиспользуются `AbstractIntegrationTest`, `ApiTestClient`, `TestRestTemplate`, `TestTokens`,
+  `ProblemAssertions`; пакеты `ru.itmo.is.m14.*`, `m15.*`, `m16.*`.
+- `@Min/@Max`, enum UPPERCASE, деньги scale 2 — как в P0/P1.
+- `reset.sql` (owner — `test-designer`) расширяется **аддитивно** (не ломая P0/P1-инварианты):
+
+```sql
+INSERT INTO opponents (id, orgname, address) VALUES
+ (1, 'SnowRent Competitor', 'ул. Горная, 17');
+
+INSERT INTO opponentprices (id, inventorytype, opspotid, size, amount) VALUES
+ (1, 1, 1, 160, 2000),
+ (2, 2, 1, 170, 3000);
+
+SELECT setval(pg_get_serial_sequence('opponents','id'),      (SELECT MAX(id) FROM opponents));
+SELECT setval(pg_get_serial_sequence('opponentprices','id'), (SELECT MAX(id) FROM opponentprices));
+```
+
+  P0/P1-инварианты (`inventory 1 = rented`, `inventory 5 = available`, три точки, 15 forecast-строк)
+  сохраняются.
+- Для `ForecastRefreshIT` (P2-07) история аренд создаётся прямым SQL **до** `POST /refresh`:
+
+```sql
+-- 4 аренды предмета inventory 2 (type 1, size 160, spot 1) с датой d = today + 1,
+-- сдвинутой на 28 дней назад (тот же ISODOW) → amount = round(4/4) = 1.
+INSERT INTO rent (clientid, inventoryid, employeeid, spotid, duration, state, startat)
+SELECT 1, 2, 1, 1, INTERVAL '1 hour', 'active', (CURRENT_DATE + 1) - INTERVAL '28 days'
+FROM generate_series(1, 4);
+```
+
+  После `POST /analytics/forecast/refresh` ожидается ровно одна строка
+  `(inventorytype=1, spotid=1, size=160, forecastdate=today+1, amount=1)`; строки `today+2/+3`
+  для этого `ISODOW` не создаются.
+  **P2-14:** все даты теста берутся из БД (`CURRENT_DATE`, `LOCALTIMESTAMP`,
+  `date_trunc('day', LOCALTIMESTAMP)`), не из JVM (`LocalDate.now()` запрещён); ожидаемая
+  `forecastdate` вычисляется SQL-запросом `date_trunc('day', LOCALTIMESTAMP) + 1`, чтобы не
+  расходиться на границе суток.
+- Для `PricingRecommendationIT` (P2-09): `404` на `spotId=3&typeId=3` — это `base == null`
+  (точка 3 и тип 3 существуют, но нет ни `Pricing`, ни `OpponentPrices`); «точка не найдена»
+  проверяется отдельно `spotId=999999`.
+- Для `ClientHistoryIT` (P2-16) значения фиксированы seed-фикстурами:
+  `booking 1`/`booking 2` имеют `startat = +1 day` (`> now`) → `totalSpent=0.00` у client 2/3;
+  `rent 2` (`inventory 6`, `startat=-10h`, `duration=4h`) → `overdueRents=1` у client 3;
+  `repairrequest 1` — на `inventory 4`, который не арендовали client 1/3 → `damagesCount=0`.
+  **Нельзя** добавлять в `reset.sql` брони с `startat <= now` или ремонты на `inventory 1/6`,
+  иначе значения «поплывут».
+
+### 21.2. Миграция scope-теста (D-P2-02, owner — `test-designer`)
+
+- Удалить `src/test/java/ru/itmo/is/scope/P2ScopeIT.java`.
+- Добавить `src/test/java/ru/itmo/is/scope/UnknownRoutesIT.java` — только реально неизвестные
+  маршруты (MANAGER-токен), ожидание `404/405`:
+  `GET /nope`, `GET /analytics/nope`, `GET /clients-extra`, `GET /opponents/1/unknown`,
+  `GET /repair-centers/1/unknown`, `POST /health`.
+- Выполнить **в том же change-set, что M14**: после появления `/clients*`, `/opponents*`
+  старый `P2ScopeIT` начнёт падать.
+
+### 21.3. Новые тест-классы
+
+| Модуль | Классы | Покрытие |
+|---|---|---|
+| M14 | `ClientsListIT` (5) | пагинация, `search`, 403, `id asc` |
+| | `ClientGetIT` (3) | 200/404/403 |
+| | `ClientHistoryIT` (6) | P2-06: `client 3` → `rentsCount=1, completedRents=0, overdueRents=1, damagesCount=0, totalSpent=0.00, reliabilityScore=85`; `client 1` → `overdueRents=0, damagesCount=0, totalSpent=0.00, reliabilityScore=100`; `client 2` → `lastRentAt=null, totalSpent=0.00, reliabilityScore=100` |
+| | `OpponentsCrudIT` (8) | CRUD, валидации, `204/404` |
+| | `OpponentPricesIT` (7) | GET/PUT, полная замена, дубликаты, `[]`; P2-17: `[null]` и `{"inventoryTypeId":null}` → `400`, `field=items[i]` |
+| | `OpponentAccessIT` (2) | EMPLOYEE/CLIENT → 403 |
+| M15 | `RepairCenterCrudIT` (7) | POST/PATCH/DELETE, `409`, 400/404 |
+| | `RepairCenterAccessIT` (2) | EMPLOYEE/CLIENT → 403 |
+| M16 | `ForecastRefreshIT` (6) | 204, пересчёт, окно 28 дней, `amount=round`, 403 |
+| | `ForecastRefreshIdempotencyIT` (2) | два вызова → одинаковые строки |
+| | `PricingRecommendationIT` (7) | seed-пример (`spot1,type1,size160` → `1725.00`), множители, `min/max`; два `404` различаются по `detail`: (a) `spotId=3&typeId=3` → `"Нет данных для рекомендации цены"`, (b) `spotId=999999` → `"Точка проката не найдена"` (P2-09/P2-15) |
+| | `PricingRecommendationValidationIT` (4) | `400` (size, missing params), 403 |
+| | `P2QueryCountIT` (2) | P2-12: полный HTTP (вариант B): warm-up + `getPrepareStatementCount()` до/после одного запроса; логин не входит, JwtFilter **входит** (+1). refresh = JwtFilter+DbClock+delete+history+N; recommendation ≤6 (= JwtFilter + 5 сервисных); service-only бюджет = 5 |
+
+### 21.4. Приёмка и регресс
+
+```
+docker info
+.\gradlew.bat clean compileJava
+.\gradlew.bat test --tests "ru.itmo.is.m14.*" --tests "ru.itmo.is.scope.*"
+.\gradlew.bat test --tests "ru.itmo.is.m15.*"
+.\gradlew.bat test --tests "ru.itmo.is.m16.*"
+.\gradlew.bat clean build          # P2 + полный регресс P0/P1 (510+)
+```
+
+**Приёмка (P2-05):**
+
+- `M14` — обязательны `.\gradlew.bat test --tests "ru.itmo.is.m14.*" --tests "ru.itmo.is.scope.*"`
+  (в этом же цикле удаляется `P2ScopeIT` и добавляется `UnknownRoutesIT`).
+- `M15`, `M16` — приёмка = только свой пакет (`m15.*`, `m16.*`); `scope.*` отдельно **не
+  обязателен**, но входит в финальный `clean build`.
+- Финальная приёмка P2 — `clean build`: все пакеты `m1.*`…`m16.*`, `unit.*`, `scope.*`.
+  После M16 суммарно доступны **82 endpoint** (68 + 14), `P2ScopeIT` отсутствует.
+
+---
+
+## 22. P2 Open Issues
+
+| ID | Вопрос | Временное правило (в документе) |
+|---|---|---|
+| OI-P2-1 | `ClientHistory` (OQ-4): у `Rent` нет цены/`ReturnedAt`; `damagesCount` не привязан к клиенту напрямую. | Формулы §19.3: `totalSpent` по состоявшимся броням, `damagesCount` по предметам клиента, `score=clamp(100-15*overdue-10*damages)`. Требует подтверждения. |
+| OI-P2-2 | Алгоритм пересчёта `DemandForecast` не определён (FR-ANL-8: «алгоритм не определён, OQ-3»). | Среднее за 4 недели по тому же `ISODOW`, `round(rents/4)`, горизонт `today+1..+3`, нули не вставляются. |
+| OI-P2-3 | Формула `pricing-recommendation` не определена. | §19.6.2: `base = avg Pricing ?? avg OpponentPrices`, множители `1.15/1.10/0.95/1.00` по спросу и загрузке, `404` без базы. |
+| OI-P2-4 | `OpponentPrice.amount` — `INT` в DDL, `number/float` в контракте. | Принимается только целое `>= 0`; ответ — `BigDecimal` scale 2. |
+| OI-P2-5 | `DELETE /opponents/{id}` объявляет `409`, но FK на цены — `CASCADE`. | `409` не продуцируется; код сохранён в контракте «на будущее». |
+| OI-P2-6 | `DELETE /repair-centers/{id}`: FK `SET NULL`, контракт требует `409`. | Предпроверка `existsByRepairCenterId` → `409 ENTITY_IN_USE`. |
+| OI-P2-7 | `POST/PATCH /opponents`: оба поля nullable, не сказано, можно ли создать «пустого» оппонента. | Хотя бы одно поле не blank после trim → иначе `400 field=body`; `PATCH` — полная замена. |
+| OI-P2-8 | Дубликаты `(inventoryTypeId,size)` в `PUT /opponents/{id}/prices` (в БД уникальности нет). | `400 VALIDATION_ERROR`, `field=items`. |
+| OI-P2-9 | `GET /clients` без `sort` в контракте. | Фиксированный `id asc`. |
+| OI-P2-10 | Критерий `404` в `pricing-recommendation`. | Два разных `404`: (a) `spotId` не существует → `detail="Точка проката не найдена"`; (b) `base == null` (нет `Pricing`/`OpponentPrices`) → `detail="Нет данных для рекомендации цены"`; несуществующий `typeId` попадает в (b), т.к. FK не позволит иметь для него цены. Тесты различают по `detail` (P2-15). |
+| OI-P2-11 | `P2ScopeIT` → `UnknownRoutesIT`: перечень «реально неизвестных» путей. | §21.2; владелец — `test-designer`, в цикле M14. |
+
+---
+
+## 23. P2 Change log (audit cycle 1)
+
+| ID | Что изменено в PLAYBOOK |
+|---|---|
+| P2-01 | §19.6.1/§19.7/M16: владелец истории — `AnalyticsRepository.demandHistory(from,to)` → `List<DemandHistoryRow>`; `DemandHistoryRow` — interface-projection с quoted aliases; `AnalyticsRepository.java [M]` добавлен в target-файлы M16; `ForecastRefreshService` вызывает его явно, отдельный `DemandHistoryRepository` не создаётся. |
+| P2-02 | §19.6.2 п.6: `inventoryReport(spotId,typeId)` не имеет `size`; сервис фильтрует `InventoryReportRow` **по значению** (`Objects.equals(getSize(), size)` / `Float.compare(...) == 0`, P2-11) и суммирует `total/rented`. |
+| P2-03 | §19.7: `ClientHistoryRow`, `DemandHistoryRow`, `PriceStatsRow` — все interface-projections с quoted aliases (как `NotificationRow`/`InventoryReportRow`); record-проекции не используются. |
+| P2-04 | §19.4: `PUT .../prices` — `@Valid @RequestBody List<@Valid OpponentPriceRequest>` + сервисная проверка `null`-элементов → `400 field=items[i]`. |
+| P2-05 | §21.4: `scope.*` обязателен только для M14 (миграция `P2ScopeIT`); M15/M16 принимаются своим пакетом; `scope.*` входит в финальный `clean build`. |
+| P2-06 | §20/M14 и §21.3: точные значения `ClientHistoryIT` (`client 3` — `overdue=1, damages=0, totalSpent=0.00, score=85`; `client 1` — `score=100`; `client 2` — `lastRentAt=null, score=100`). |
+| P2-07 | §21.1: точный SQL — 4 `rent` для `inventoryid=2` (`clientid=1, employeeid=1, spotid=1`, `startat=(CURRENT_DATE+1)-28 days`, `duration='1 hour'`) → `amount=1` после refresh. |
+| P2-08 | §19.6.1 п.4: явно зафиксировано, что `rents` — суммарный count за 28 дней, `/4` — намеренное приближение (D-P2-04, OI-P2-2), а не точный прогноз. |
+| P2-09 | §19.6.2 п.4, §21.1, §21.3: `404` на `spot3/type3` — это `base == null`, а не «точка не найдена»; отдельный кейс — `spotId=999999`. |
+| P2-10 | §19.6.2 п.1/п.5, §19.7, M16, §21.3: recommendation использует `RentalSpotRepository.existsById` + `sumForecastCurrent` (БД-время), без `DbClock`; порог ≤6 = JwtFilter + 5 сервисных; замер — полный HTTP (warm-up + дельта одного запроса, логин не входит). **Уточнено в P2-12.** |
+
+---
+
+## 24. P2 Change log (audit cycle 2)
+
+| ID | Что изменено в PLAYBOOK |
+|---|---|
+| P2-11 | §19.6.2 п.6 и §23/P2-02: сравнение `size` — по значению (`Objects.equals(row.getSize(), size)` или `Float.compare(...) == 0` после unbox); `==` по ссылке запрещён. |
+| P2-12 | §20/M16 п.5 и §21.3: методика query-count явно зафиксирована как **полный HTTP** (вариант B): warm-up + дельта одного запроса, логин не входит, JwtFilter входит; recommendation ≤6 (= JwtFilter + 5 сервисных), service-only бюджет = 5; refresh = JwtFilter+DbClock+delete+history+N. |
+| P2-13 | §19.6.2 вход: `size` — `@RequestParam(required=false) @Positive Float` в `AnalyticsController`; `size<=0` → `400 VALIDATION_ERROR`, `field="size"`; дублирующая проверка в сервисе. |
+| P2-14 | §19.6.1 п.1/п.3: один снимок `now = DbClock.now()`; `today=now.toLocalDate()`, `from=now-28d`, `to=now`; SQL `demandHistory` использует `:from/:to` (без `CURRENT_TIMESTAMP`). §21.1: тест берёт даты из БД (`CURRENT_DATE`/`LOCALTIMESTAMP`), не из JVM. |
+| P2-15 | §19.6.2 п.1/п.4, §21.3, OI-P2-10: два `404` различаются `detail` — `"Точка проката не найдена"` vs `"Нет данных для рекомендации цены"`; тест проверяет `detail`. |
+| P2-16 | §21.1: зафиксированы причины стабильности `ClientHistoryIT` (`booking 1/2` в будущем → `totalSpent=0.00`; `rent 2` → `overdue=1`; `repairrequest 1` вне аренд client 1/3) и запрет менять эти фикстуры. |
+| P2-17 | §21.3 `OpponentPricesIT`: кейсы `[null]` и `{"inventoryTypeId":null}` → `400`, `field=items[i]`. |
+| P2-18 | §19.7: quoted aliases обязательны — `PriceStatsRow` (`"avgPrice"`,`"minPrice"`,`"maxPrice"`) и `DemandHistoryRow` (`"typeId"`,`"size"`,`"spotId"`,`"isoDow"`,`"rents"`); только interface-projections, record-проекции запрещены. |
