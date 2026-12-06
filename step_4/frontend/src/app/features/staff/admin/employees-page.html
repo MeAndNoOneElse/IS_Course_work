@@ -1,0 +1,222 @@
+<section class="gp-page gp-employees">
+  <gp-page-header title="Сотрудники" subtitle="Аккаунты сотрудников точек проката (U005–U008).">
+    <button type="button" class="gp-button gp-button--primary" (click)="createOpen.set(true)">
+      Добавить сотрудника
+    </button>
+  </gp-page-header>
+
+  <div class="gp-employees__filters">
+    <div class="gp-employees__filter">
+      <label class="gp-field--inline" for="employees-position">Должность</label>
+      <select
+        id="employees-position"
+        class="gp-select"
+        [ngModel]="position()"
+        (ngModelChange)="onFilterPosition($event)"
+      >
+        @for (option of positionOptions; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </div>
+    <div class="gp-employees__filter">
+      <label class="gp-field--inline" for="employees-spot">Точка</label>
+      <select
+        id="employees-spot"
+        class="gp-select"
+        [ngModel]="store.query().spotId ?? null"
+        (ngModelChange)="onFilterSpot($event)"
+      >
+        <option [ngValue]="null">Все точки</option>
+        @for (spot of spots(); track spot.id) {
+          <option [ngValue]="spot.id">{{ spot.address }}</option>
+        }
+      </select>
+    </div>
+    <div class="gp-employees__filter">
+      <gp-search-input
+        placeholder="Поиск по имени или email"
+        [value]="store.query().search ?? ''"
+        (searchChange)="onSearch($event)"
+      />
+    </div>
+  </div>
+
+  @if (store.error(); as problem) {
+    <gp-error-panel [problem]="problem" (retry)="retry()" />
+  } @else if (!store.loading() && store.items().length === 0) {
+    <div class="gp-panel">
+      <gp-empty-state icon="pi-users" [title]="ru.empty.noEmployees" />
+    </div>
+  } @else {
+    <gp-data-table
+      [value]="store.items()"
+      [loading]="store.loading()"
+      [totalRecords]="store.total()"
+      [rows]="store.query().size"
+      [first]="first()"
+      emptyMessage="Сотрудники не найдены"
+      (pageChange)="onPageChange($event)"
+    >
+      <ng-template pTemplate="header">
+        <tr>
+          <th scope="col">Имя</th>
+          <th scope="col">Email</th>
+          <th scope="col">Должность</th>
+          <th scope="col">Точка</th>
+          <th scope="col">Действия</th>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="body" let-row>
+        <tr>
+          <td>{{ row.name ?? '—' }}</td>
+          <td>{{ row.email ?? '—' }}</td>
+          <td>{{ row.position === null ? '—' : positionLabels[row.position] }}</td>
+          <td>{{ row.spotAddress ?? '—' }}</td>
+          <td class="gp-employees__row-actions">
+            <button
+              type="button"
+              class="gp-button gp-button--secondary"
+              (click)="editing.set(row)"
+            >
+              Изменить
+            </button>
+            <button
+              type="button"
+              class="gp-button gp-button--secondary"
+              (click)="resettingPassword.set(row)"
+            >
+              Сбросить пароль
+            </button>
+            <button
+              type="button"
+              class="gp-button gp-button--danger"
+              [disabled]="busy()"
+              (click)="onDelete(row)"
+            >
+              Удалить
+            </button>
+          </td>
+        </tr>
+      </ng-template>
+    </gp-data-table>
+  }
+
+  <!-- === Создание сотрудника === -->
+  @if (createOpen()) {
+    <gp-dialog-shell header="Добавить сотрудника" [visible]="true" width="520px" (visibleChange)="createOpen.set(false)">
+      <form #createForm="ngForm" (ngSubmit)="submitCreate(createForm)" class="gp-employee-form" novalidate>
+        <p class="gp-employee-form__note">
+          Сотрудник создаётся сразу активным; приглашение не отправляется (U007, поддержанная часть).
+        </p>
+        <div class="gp-field">
+          <label class="gp-field__label" for="employee-create-name">Имя *</label>
+          <input id="employee-create-name" class="gp-input" name="name" [ngModel]="''" required maxlength="150" />
+        </div>
+        <div class="gp-field">
+          <label class="gp-field__label" for="employee-create-email">Email *</label>
+          <input id="employee-create-email" class="gp-input" type="email" name="email" [ngModel]="''" required email />
+        </div>
+        <div class="gp-field">
+          <label class="gp-field__label" for="employee-create-password">Пароль *</label>
+          <input
+            id="employee-create-password"
+            class="gp-input"
+            type="password"
+            name="password"
+            [ngModel]="''"
+            required
+            minlength="8"
+          />
+        </div>
+        <div class="gp-field">
+          <label class="gp-field__label" for="employee-create-position">Должность *</label>
+          <select id="employee-create-position" class="gp-select" name="position" [ngModel]="'CASHIER'" required>
+            <option [ngValue]="'MANAGER'">{{ positionLabels['MANAGER'] }}</option>
+            <option [ngValue]="'CASHIER'">{{ positionLabels['CASHIER'] }}</option>
+            <option [ngValue]="'TECHNICIAN'">{{ positionLabels['TECHNICIAN'] }}</option>
+          </select>
+        </div>
+        <div class="gp-field">
+          <label class="gp-field__label" for="employee-create-spot">Точка *</label>
+          <select id="employee-create-spot" class="gp-select" name="spotId" [ngModel]="null" required>
+            <option [ngValue]="null">Выберите точку</option>
+            @for (spot of spots(); track spot.id) {
+              <option [ngValue]="spot.id">{{ spot.address }}</option>
+            }
+          </select>
+        </div>
+      </form>
+      <div gpDialogFooter class="gp-actions">
+        <button type="button" class="gp-button gp-button--secondary" (click)="createOpen.set(false)">
+          {{ ru.common.cancel }}
+        </button>
+        <button type="button" class="gp-button gp-button--primary" (click)="submitCreate(createForm)">
+          Создать
+        </button>
+      </div>
+    </gp-dialog-shell>
+  }
+
+  <!-- === Изменение сотрудника === -->
+  @if (editing(); as employee) {
+    <gp-dialog-shell header="Изменить сотрудника" [visible]="true" width="520px" (visibleChange)="editing.set(null)">
+      <form #editForm="ngForm" (ngSubmit)="submitEdit(editForm, employee)" class="gp-employee-form" novalidate>
+        <div class="gp-field">
+          <label class="gp-field__label" for="employee-edit-name">Имя</label>
+          <input id="employee-edit-name" class="gp-input" name="name" [ngModel]="employee.name" maxlength="150" />
+        </div>
+        <div class="gp-field">
+          <label class="gp-field__label" for="employee-edit-email">Email</label>
+          <input id="employee-edit-email" class="gp-input" type="email" name="email" [ngModel]="employee.email" email />
+        </div>
+        <div class="gp-field">
+          <label class="gp-field__label" for="employee-edit-position">Должность</label>
+          <select id="employee-edit-position" class="gp-select" name="position" [ngModel]="employee.position">
+            <option [ngValue]="'MANAGER'">{{ positionLabels['MANAGER'] }}</option>
+            <option [ngValue]="'CASHIER'">{{ positionLabels['CASHIER'] }}</option>
+            <option [ngValue]="'TECHNICIAN'">{{ positionLabels['TECHNICIAN'] }}</option>
+          </select>
+        </div>
+        <div class="gp-field">
+          <label class="gp-field__label" for="employee-edit-spot">Точка</label>
+          <select id="employee-edit-spot" class="gp-select" name="spotId" [ngModel]="employee.spotId">
+            <option [ngValue]="null">Без точки (операции с точкой будут недоступны)</option>
+            @for (spot of spots(); track spot.id) {
+              <option [ngValue]="spot.id">{{ spot.address }}</option>
+            }
+          </select>
+        </div>
+      </form>
+      <div gpDialogFooter class="gp-actions">
+        <button type="button" class="gp-button gp-button--secondary" (click)="editing.set(null)">
+          {{ ru.common.cancel }}
+        </button>
+        <button type="button" class="gp-button gp-button--primary" (click)="submitEdit(editForm, employee)">
+          {{ ru.common.save }}
+        </button>
+      </div>
+    </gp-dialog-shell>
+  }
+
+  <!-- === Сброс пароля === -->
+  @if (resettingPassword(); as employee) {
+    <gp-dialog-shell header="Сбросить пароль" [visible]="true" width="460px" (visibleChange)="resettingPassword.set(null)">
+      <form #resetForm="ngForm" (ngSubmit)="submitReset(resetForm, employee)" class="gp-employee-form" novalidate>
+        <p class="gp-employee-form__note">Текущая сессия сотрудника будет завершена.</p>
+        <div class="gp-field">
+          <label class="gp-field__label" for="employee-reset">Новый пароль *</label>
+          <input id="employee-reset" class="gp-input" type="password" name="newPassword" [ngModel]="''" required minlength="8" />
+        </div>
+      </form>
+      <div gpDialogFooter class="gp-actions">
+        <button type="button" class="gp-button gp-button--secondary" (click)="resettingPassword.set(null)">
+          {{ ru.common.cancel }}
+        </button>
+        <button type="button" class="gp-button gp-button--primary" (click)="submitReset(resetForm, employee)">
+          Сменить пароль
+        </button>
+      </div>
+    </gp-dialog-shell>
+  }
+</section>
