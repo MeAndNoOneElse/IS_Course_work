@@ -12,6 +12,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -22,30 +23,43 @@ import ru.itmo.is.common.security.CurrentUser;
 import ru.itmo.is.common.web.PageResponse;
 import ru.itmo.is.common.web.PaginationSupport;
 import ru.itmo.is.common.web.SortWhitelist;
+import ru.itmo.is.inventory.service.InventoryHistoryService;
+import ru.itmo.is.inventory.service.InventoryInsightsService;
 import ru.itmo.is.inventory.service.InventoryService;
 import ru.itmo.is.inventory.service.PurchaseService;
+import ru.itmo.is.inventory.web.dto.AttentionItemResponse;
 import ru.itmo.is.inventory.web.dto.DamageRequest;
+import ru.itmo.is.inventory.web.dto.HistoryEntryResponse;
 import ru.itmo.is.inventory.web.dto.InventoryItemResponse;
 import ru.itmo.is.inventory.web.dto.InventorySearchCriteria;
+import ru.itmo.is.inventory.web.dto.PricingRequest;
 import ru.itmo.is.inventory.web.dto.PurchaseRequest;
 import ru.itmo.is.inventory.web.dto.PurchaseResponse;
+import ru.itmo.is.inventory.web.dto.RepairRecommendationResponse;
 import ru.itmo.is.inventory.web.dto.WriteOffRequest;
 import ru.itmo.is.repair.web.dto.RepairRequestResponse;
 
 import java.util.Arrays;
 import java.util.List;
 
-/** FR-INV-1…FR-INV-5 (P0). */
+/** FR-INV-1 ... FR-INV-9 (P0 read/write + P1 extras, PLAYBOOK §9/M4 and §14.5/M10). */
 @RestController
 @Validated
 public class InventoryController {
 
     private final InventoryService inventoryService;
     private final PurchaseService purchaseService;
+    private final InventoryHistoryService inventoryHistoryService;
+    private final InventoryInsightsService inventoryInsightsService;
 
-    public InventoryController(InventoryService inventoryService, PurchaseService purchaseService) {
+    public InventoryController(InventoryService inventoryService,
+                               PurchaseService purchaseService,
+                               InventoryHistoryService inventoryHistoryService,
+                               InventoryInsightsService inventoryInsightsService) {
         this.inventoryService = inventoryService;
         this.purchaseService = purchaseService;
+        this.inventoryHistoryService = inventoryHistoryService;
+        this.inventoryInsightsService = inventoryInsightsService;
     }
 
     @GetMapping("/inventory")
@@ -68,11 +82,40 @@ public class InventoryController {
         return inventoryService.list(criteria, pageable, principal);
     }
 
+    /** Literal mapping must be declared before {@code /inventory/{id}} (D-P1-02). */
+    @GetMapping("/inventory/attention")
+    @PreAuthorize("hasRole('MANAGER')")
+    public List<AttentionItemResponse> attention(
+            @RequestParam(name = "spotId", required = false) Long spotId) {
+        return inventoryInsightsService.attention(spotId);
+    }
+
     @GetMapping("/inventory/{id}")
     @PreAuthorize("hasRole('EMPLOYEE')")
     public InventoryItemResponse get(@PathVariable("id") long id,
                                      @CurrentUser AppPrincipal principal) {
         return inventoryService.get(id, principal);
+    }
+
+    @GetMapping("/inventory/{id}/history")
+    @PreAuthorize("hasRole('EMPLOYEE')")
+    public List<HistoryEntryResponse> history(@PathVariable("id") long id,
+                                              @CurrentUser AppPrincipal principal) {
+        return inventoryHistoryService.history(id, principal);
+    }
+
+    @PutMapping("/inventory/{id}/pricing")
+    @PreAuthorize("hasRole('MANAGER')")
+    public ResponseEntity<Void> setPricing(@PathVariable("id") long id,
+                                           @Valid @RequestBody PricingRequest request) {
+        inventoryService.setPricing(id, request);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/inventory/{id}/repair-recommendation")
+    @PreAuthorize("hasRole('MANAGER')")
+    public RepairRecommendationResponse repairRecommendation(@PathVariable("id") long id) {
+        return inventoryInsightsService.repairRecommendation(id);
     }
 
     @PostMapping("/inventory/purchases")
@@ -110,4 +153,5 @@ public class InventoryController {
             return null;
         }
         return Arrays.asList(values);
-    }}
+    }
+}

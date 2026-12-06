@@ -27,6 +27,14 @@ public interface InventoryRepository extends JpaRepository<Inventory, Long>,
             """)
     List<Float> findDistinctSizes(@Param("spotId") long spotId, @Param("typeId") long typeId);
 
+    @Query("""
+            select new ru.itmo.is.inventory.repository.PlacementHeaderRow(s.id.spotId, rs.address)
+            from InStock s, RentalSpot rs
+            where s.id.spotId = rs.id and s.id.inventoryId = :id
+            order by s.id.spotId asc
+            """)
+    List<PlacementHeaderRow> findPlacementHeader(@Param("id") long id);
+
     /**
      * Санкционированное исключение из REQ S-6: единственный bulk-UPDATE состояния инвентаря
      * (компенсация №2, REQ §6.3). Бизнес-время — CURRENT_TIMESTAMP БД (M-18).

@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import ru.itmo.is.rent.domain.Rent;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface RentRepository extends JpaRepository<Rent, Long> {
@@ -14,6 +15,8 @@ public interface RentRepository extends JpaRepository<Rent, Long> {
     Optional<Rent> findById(long id);
 
     boolean existsBySpotId(long spotId);
+
+    List<Rent> findAllByInventoryId(long inventoryId);
 
     @Query(value = """
             SELECT r.* FROM rent r

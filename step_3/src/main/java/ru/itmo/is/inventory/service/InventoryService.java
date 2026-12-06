@@ -11,6 +11,7 @@ import ru.itmo.is.catalog.domain.InventoryType;
 import ru.itmo.is.catalog.domain.RepairCenter;
 import ru.itmo.is.catalog.repository.InventoryTypeRepository;
 import ru.itmo.is.catalog.repository.RepairCenterRepository;
+import ru.itmo.is.catalog.repository.RentalSpotRepository;
 import ru.itmo.is.common.db.EnumBridge;
 import ru.itmo.is.common.db.InventoryConditionDb;
 import ru.itmo.is.common.db.InventoryStateDb;
@@ -23,16 +24,20 @@ import ru.itmo.is.common.security.AccessGuard;
 import ru.itmo.is.common.security.AppPrincipal;
 import ru.itmo.is.common.web.PageResponse;
 import ru.itmo.is.inventory.domain.Inventory;
+import ru.itmo.is.inventory.domain.Pricing;
+import ru.itmo.is.inventory.domain.PricingId;
 import ru.itmo.is.inventory.domain.WriteOff;
 import ru.itmo.is.inventory.mapper.InventoryMapper;
 import ru.itmo.is.inventory.repository.InventoryBatchLoader;
 import ru.itmo.is.inventory.repository.InventoryRepository;
 import ru.itmo.is.inventory.repository.InventorySpecifications;
+import ru.itmo.is.inventory.repository.PricingRepository;
 import ru.itmo.is.inventory.repository.PlacementRow;
 import ru.itmo.is.inventory.repository.WriteOffRepository;
 import ru.itmo.is.inventory.web.dto.DamageRequest;
 import ru.itmo.is.inventory.web.dto.InventoryItemResponse;
 import ru.itmo.is.inventory.web.dto.InventorySearchCriteria;
+import ru.itmo.is.inventory.web.dto.PricingRequest;
 import ru.itmo.is.inventory.web.dto.WriteOffRequest;
 import ru.itmo.is.repair.domain.RepairRequest;
 import ru.itmo.is.repair.mapper.RepairMapper;
@@ -68,6 +73,8 @@ public class InventoryService {
     private final RepairCenterRepository repairCenterRepository;
     private final RepairMapper repairMapper;
     private final AccessGuard accessGuard;
+    private final PricingRepository pricingRepository;
+    private final RentalSpotRepository rentalSpotRepository;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -80,7 +87,9 @@ public class InventoryService {
                             RepairRequestRepository repairRequestRepository,
                             RepairCenterRepository repairCenterRepository,
                             RepairMapper repairMapper,
-                            AccessGuard accessGuard) {
+                            AccessGuard accessGuard,
+                            PricingRepository pricingRepository,
+                            RentalSpotRepository rentalSpotRepository) {
         this.inventoryRepository = inventoryRepository;
         this.inventoryTypeRepository = inventoryTypeRepository;
         this.inventoryBatchLoader = inventoryBatchLoader;
@@ -90,6 +99,8 @@ public class InventoryService {
         this.repairCenterRepository = repairCenterRepository;
         this.repairMapper = repairMapper;
         this.accessGuard = accessGuard;
+        this.pricingRepository = pricingRepository;
+        this.rentalSpotRepository = rentalSpotRepository;
     }
 
     /** FR-INV-1. */
@@ -210,6 +221,23 @@ public class InventoryService {
                 placement == null ? null : placement.spotId(), repairCenterAddress);
     }
 
+    /** FR-INV-7: upsert of the rental price for a spot (PLAYBOOK §14.5). */
+    @Transactional
+    public void setPricing(long inventoryId, PricingRequest request) {
+        findInventory(inventoryId);
+        if (!rentalSpotRepository.existsById(request.spotId())) {
+            throw new ApiException(ErrorCode.NOT_FOUND, "Точка проката не найдена");
+        }
+
+        PricingId pricingId = new PricingId(inventoryId, request.spotId());
+        Pricing pricing = pricingRepository.findById(pricingId).orElseGet(() -> {
+            Pricing created = new Pricing();
+            created.setId(pricingId);
+            return created;
+        });
+        pricing.setPrice(request.price());
+        pricingRepository.saveAndFlush(pricing);
+    }
     private Inventory findInventory(long id) {
         return inventoryRepository.findById(id)
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, "Инвентарь не найден"));
