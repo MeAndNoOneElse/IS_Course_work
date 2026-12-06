@@ -1,0 +1,88 @@
+<section class="gp-page gp-transfer-advice">
+  <gp-page-header
+    title="Рекомендации по перевозкам"
+    subtitle="Ожидаемый дефицит и выгода перемещения инвентаря между точками (U001)."
+  />
+
+  <div class="gp-transfer-advice__filters gp-panel">
+    <div class="gp-transfer-advice__filter">
+      <label class="gp-field--inline" for="advice-horizon">Горизонт, дней (1–30)</label>
+      <input
+        id="advice-horizon"
+        class="gp-input"
+        type="number"
+        min="1"
+        max="30"
+        [ngModel]="horizonDays()"
+        (ngModelChange)="horizonDays.set($event)"
+      />
+    </div>
+    <button type="button" class="gp-button gp-button--secondary" (click)="onApplyHorizon()">
+      Обновить
+    </button>
+  </div>
+
+  @if (store.error(); as problem) {
+    <gp-error-panel [problem]="problem" (retry)="onApplyHorizon()" />
+  } @else if (store.loading()) {
+    <gp-loading-skeleton [rows]="4" />
+  } @else if (store.items().length === 0) {
+    <div class="gp-panel">
+      <gp-empty-state icon="pi-share-alt" [title]="ru.empty.noAdvice" />
+    </div>
+  } @else {
+    <div class="gp-panel gp-transfer-advice__panel">
+      <table class="gp-transfer-advice__table">
+        <thead>
+          <tr>
+            <th scope="col">Откуда</th>
+            <th scope="col">Куда</th>
+            <th scope="col">Тип инвентаря</th>
+            <th scope="col">Размер</th>
+            <th scope="col" class="gp-transfer-advice__number">Количество</th>
+            <th scope="col" class="gp-transfer-advice__number">Стоимость перевозки</th>
+            <th scope="col" class="gp-transfer-advice__number">Ожидаемый доход</th>
+            <th scope="col">Оценка</th>
+            <th scope="col">Действие</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of store.items(); track $index) {
+            <tr>
+              <td>#{{ item.senderSpotId }}</td>
+              <td>#{{ item.recipientSpotId }}</td>
+              <td>{{ item.typeName ?? `#${item.typeId}` }}</td>
+              <td>{{ item.size }}</td>
+              <td class="gp-transfer-advice__number">{{ item.amount }}</td>
+              <td class="gp-transfer-advice__number">{{ item.estimatedTransferCost | money }}</td>
+              <td class="gp-transfer-advice__number">{{ item.expectedRevenue | money }}</td>
+              <td>
+                @if (item.profitable) {
+                  <span class="gp-transfer-advice__badge gp-transfer-advice__badge--good">Выгодно</span>
+                } @else {
+                  <span class="gp-transfer-advice__badge">Невыгодно</span>
+                }
+              </td>
+              <td>
+                @if (item.profitable) {
+                  <button
+                    type="button"
+                    class="gp-button gp-button--secondary"
+                    (click)="openTransfer(item)"
+                  >
+                    {{ ru.actions.createTransfer }}
+                  </button>
+                } @else {
+                  <span>—</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <p class="gp-transfer-advice__note">
+        Автоматическое уведомление о перевозке не создаётся (U001, поддержанная часть).
+      </p>
+    </div>
+  }
+</section>
