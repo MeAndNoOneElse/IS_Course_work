@@ -165,4 +165,25 @@ public interface AnalyticsRepository extends Repository<Inventory, Long> {
             GROUP BY i.type, i.size, s.spotid
             """, nativeQuery = true)
     List<AvailableStockRow> availableStock();
+
+    @Query(value = """
+            SELECT i.type AS "typeId", i.size AS "size", r.spotid AS "spotId",
+                   EXTRACT(ISODOW FROM r.startat)::int AS "isoDow", COUNT(*) AS "rents"
+            FROM rent r JOIN inventory i ON i.id = r.inventoryid
+            WHERE r.startat >= :from AND r.startat < :to
+            GROUP BY i.type, i.size, r.spotid, EXTRACT(ISODOW FROM r.startat)
+            """, nativeQuery = true)
+    List<DemandHistoryRow> demandHistory(@Param("from") LocalDateTime from,
+                                         @Param("to") LocalDateTime to);
+
+    @Query(value = """
+            SELECT d.inventorytype AS "typeId", d.size AS "size", d.spotid AS "spotId",
+                   COALESCE(SUM(d.amount), 0) AS "amount"
+            FROM demandforecast d
+            WHERE d.forecastdate >= CURRENT_DATE AND d.forecastdate <= CURRENT_DATE + 3
+              AND (:spotId IS NULL OR d.spotid = :spotId)
+            GROUP BY d.inventorytype, d.size, d.spotid
+            ORDER BY d.inventorytype, d.size, d.spotid
+            """, nativeQuery = true)
+    List<ForecastAggregateRow> sumForecastCurrent(@Param("spotId") Long spotId);
 }

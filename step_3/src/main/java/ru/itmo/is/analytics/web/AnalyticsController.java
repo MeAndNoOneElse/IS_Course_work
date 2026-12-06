@@ -2,6 +2,7 @@ package ru.itmo.is.analytics.web;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Positive;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -9,17 +10,21 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import ru.itmo.is.analytics.export.ReportFile;
 import ru.itmo.is.analytics.service.AnalyticsService;
 import ru.itmo.is.analytics.service.ForecastService;
+import ru.itmo.is.analytics.service.ForecastRefreshService;
 import ru.itmo.is.analytics.service.ReportService;
+import ru.itmo.is.analytics.service.PricingRecommendationService;
 import ru.itmo.is.analytics.service.TransferAdviceService;
 import ru.itmo.is.analytics.web.dto.DashboardResponse;
 import ru.itmo.is.analytics.web.dto.FinancialReportResponse;
 import ru.itmo.is.analytics.web.dto.ForecastItemResponse;
 import ru.itmo.is.analytics.web.dto.InventoryReportResponse;
+import ru.itmo.is.analytics.web.dto.PricingRecommendationResponse;
 import ru.itmo.is.analytics.web.dto.ReportResponse;
 import ru.itmo.is.analytics.web.dto.TransferAdviceResponse;
 import ru.itmo.is.common.api.ExportFormatApi;
@@ -37,15 +42,21 @@ public class AnalyticsController {
     private final ReportService reportService;
     private final ForecastService forecastService;
     private final TransferAdviceService transferAdviceService;
+    private final ForecastRefreshService forecastRefreshService;
+    private final PricingRecommendationService pricingRecommendationService;
 
     public AnalyticsController(AnalyticsService analyticsService,
                                ReportService reportService,
                                ForecastService forecastService,
-                               TransferAdviceService transferAdviceService) {
+                               TransferAdviceService transferAdviceService,
+                               ForecastRefreshService forecastRefreshService,
+                               PricingRecommendationService pricingRecommendationService) {
         this.analyticsService = analyticsService;
         this.reportService = reportService;
         this.forecastService = forecastService;
         this.transferAdviceService = transferAdviceService;
+        this.forecastRefreshService = forecastRefreshService;
+        this.pricingRecommendationService = pricingRecommendationService;
     }
 
     @GetMapping("/analytics/dashboard")
@@ -130,5 +141,21 @@ public class AnalyticsController {
             @RequestParam(name = "horizonDays", defaultValue = "3")
             @Min(1) @Max(30) int horizonDays) {
         return transferAdviceService.transferAdvice(horizonDays);
+    }
+
+    @PostMapping("/analytics/forecast/refresh")
+    @PreAuthorize("hasRole('MANAGER')")
+    public ResponseEntity<Void> refreshForecast() {
+        forecastRefreshService.refresh();
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/analytics/pricing-recommendation")
+    @PreAuthorize("hasRole('MANAGER')")
+    public PricingRecommendationResponse pricingRecommendation(
+            @RequestParam(name = "spotId") long spotId,
+            @RequestParam(name = "typeId") long typeId,
+            @RequestParam(name = "size", required = false) @Positive Float size) {
+        return pricingRecommendationService.recommend(spotId, typeId, size);
     }
 }
