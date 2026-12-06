@@ -36,6 +36,7 @@
     "@angular/build": "21.2.32",
     "@angular/cli": "21.2.32",
     "@angular/compiler-cli": "21.2.27",
+    "@vitest/coverage-v8": "4.1.12",
     "angular-eslint": "21.4.0",
     "eslint": "9.39.1",
     "jsdom": "28.0.0",
