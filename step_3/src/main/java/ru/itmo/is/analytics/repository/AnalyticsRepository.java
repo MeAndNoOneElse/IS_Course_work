@@ -8,6 +8,7 @@ import ru.itmo.is.inventory.domain.Inventory;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /** Агрегаты dashboard (PLAYBOOK §5.5.1, D-ANL). */
 public interface AnalyticsRepository extends Repository<Inventory, Long> {
@@ -124,4 +125,21 @@ public interface AnalyticsRepository extends Repository<Inventory, Long> {
                    WHERE s.inventoryid = i.id AND s.spotid = :spotId))
             """, nativeQuery = true)
     BigDecimal utilizationPercent(@Param("spotId") Long spotId);
+
+    @Query(value = """
+            SELECT i.type AS "typeId", it.name AS "typeName", i.size AS "size",
+                   COUNT(*) AS "total",
+                   COUNT(*) FILTER (WHERE i.state = 'rented')                      AS "rented",
+                   COUNT(*) FILTER (WHERE i.state = 'available')                   AS "available",
+                   COUNT(*) FILTER (WHERE i.state IN ('needs_repair','in_repair')) AS "needsRepair",
+                   COUNT(*) FILTER (WHERE i.state = 'written_off')                 AS "writtenOff"
+            FROM inventory i JOIN inventorytype it ON it.id = i.type
+            WHERE (:spotId IS NULL OR EXISTS (SELECT 1 FROM instock s
+                    WHERE s.inventoryid = i.id AND s.spotid = :spotId))
+              AND (:typeId IS NULL OR i.type = :typeId)
+            GROUP BY i.type, it.name, i.size
+            ORDER BY it.name ASC, i.size ASC
+            """, nativeQuery = true)
+    List<InventoryReportRow> inventoryReport(@Param("spotId") Long spotId,
+                                             @Param("typeId") Long typeId);
 }
