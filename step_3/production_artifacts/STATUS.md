@@ -5,10 +5,13 @@
 Тесты: `step_3/src/test/java`
 Артефакты конвейера: `step_3/production_artifacts/`
 
-PROJECT_STATUS: DONE (P0 iteration; P1/P2 deferred)
-PIPELINE_PHASE: 5. P0 complete — closed by user decision
-P0_TEST_TOTAL: 371 (final clean build, 0 failed)
-FINAL_COMMIT: e875ac2
+PROJECT_STATUS: IN_PROGRESS (P1 iteration)
+PIPELINE_PHASE: 4. Implementation loop (P1) — M9 COMPLETED; ожидается подтверждение на M10
+P1_AUDIT: APPROVED (cycle 2; P1-01/P1-02 closed, 8 minor accepted)
+P0_STATUS: DONE (42 endpoints, 371/371 tests)
+P0_FINAL_COMMIT: e875ac2 (STATUS: 2d68f97)
+P1_SCOPE: только P1 (P2 не реализуем)
+P1_AREAS: Employees admin; Catalog CRUD (spots/types/repair-centers GET); Inventory extras; Transfers remove/cancel; Notifications read-all/create; Analytics financial/inventory/reports/export/forecast/transfer-advice
 ARCH_AUDIT: APPROVED (cycle 3 targeted, user-approved). Лично проверены C-01R (inventory 1 = rented), C-10 (overlapsDates), C-11 (spring-boot-starter-test), springdoc 3.0.0, oauth2-jose.
 TEST_SCOPE: per-module (сначала shared infra + M1), чтобы сборка оставалась зелёной; тесты следующих модулей добавляются перед их реализацией.
 RETRY_COUNTER: 0
@@ -144,3 +147,32 @@ COMMIT: pending
 - **Проверка:** `.\gradlew.bat clean build` (Testcontainers PostgreSQL 16); по модулям — `.\gradlew.bat test --tests "ru.itmo.is.mN.*"` (+ `ru.itmo.is.unit.*`).
 - **Осталось (P1/P2):** employees admin (list/get/patch/delete/reset), clients, catalog CRUD (spots/types/repair-centers/opponents), inventory history/pricing/attention/recommendation, transfer remove/cancel, analytics financial/inventory/reports/export/forecast/transfer-advice/pricing, notifications read-all/create.
 - **Допущения:** D-ANL-формулы dashboard (OQ-3), `ddl-auto=none`, 365-дневный `DurationIntervalUserType`, `transfersCount` без даты, `TransferService.create` → 409 при повторной упаковке, OI-11 (lowercase enum → 400). Гигиена перед сдачей: откатить комментарий в `step_2/dml.sql`, убрать `step_2/.$ER.drawio.bkp`.
+
+---
+
+## P1 iteration (в работе)
+
+- Пользователь запустил P1. Роли: `architect` (append P1 modules) → `arch-auditor` → `test-designer` → `engineer` (только main) → `tester`.
+- **P1 scope:** Employees admin; Catalog CRUD (spots/types/repair-centers GET); Inventory extras; Transfers remove/cancel; Notifications read-all/create; Analytics financial/inventory/reports/export/forecast/transfer-advice.
+- **P2 исключён:** clients, opponents, repair-centers CRUD, forecast/refresh, pricing-recommendation.
+
+### P1 modules (из PLAYBOOK §15; аудит в процессе)
+
+| Модуль | FR | Статус |
+|---|---|---|
+| M9 Employees admin + Catalog CRUD | FR-EMP-2…6, FR-CAT-3/4/5/7/8/9/10 | **COMPLETED** (427/427; commit pending) |
+| M10 Inventory extras | FR-INV-6…9 | **NEXT (ожидает go)** |
+| M11 Transfers remove/cancel + Notifications read-all/create | FR-TRF-7/8, FR-NTF-4/5 | PENDING |
+| M12 Analytics financial/inventory/reports/export | FR-ANL-2/3/4/5 | PENDING |
+| M13 Analytics forecast/transfer-advice + `DemandForecast` | FR-ANL-6/7 | PENDING |
+
+- P1-архитектор добавил: §13.1 чек-лист, §14 контракты, §15 модули, §16 тест-план, §17 Open Issues (OI-P1-1…14).
+- 2026-12-06: `arch-auditor` P1 → REJECTED (2 critical, 10 minor). Critical: P0 scope-тесты фиксируют отсутствие P1 (`CatalogIT`, `InventoryScopeIT`, `NotificationScopeIT`); `ErrorMappingTest.hasSize(15)` vs новый `ENTITY_IN_USE`. Правки плана отправлены architect; тестовую миграцию выполнит test-designer.
+- 2026-12-06: architect внёс P1-01…P1-12: §16.4–§16.6 (P0 test migration, `P2ScopeIT`, `ErrorMappingTest` → 16), M10 query-count (history ≤6, attention ≤5), `@Validated`/`@Valid`, no-arg `Pricing`/`InStock`, фикстуры, `DemandForecast` mapping, POI plan B, `condition=null→GOOD`, `EntityManager.refresh` для notifications. Запущен повторный аудит.
+- 2026-12-06: `arch-auditor` P1 повторно → **APPROVED** (P1-01/P1-02 closed; 8 minor P1-13…P1-20 — уточнения тест-фикстур). Запущен `test-designer` на M9: тесты Employees/Catalog + миграция P0 scope-тестов (`CatalogIT`/`InventoryScopeIT`/`NotificationScopeIT`) + `P2ScopeIT` + `ErrorMappingTest`→16. Владелец тестов — test-designer; engineer main не трогает.
+- 2026-12-06: `engineer` M9 IMPLEMENTED: Employees admin, Catalog CRUD, `GET /repair-centers`, `ENTITY_IN_USE(409)`, presence-aware `EmployeeUpdateRequest`, `SortParameters`; `compileJava`/`bootJar` OK; тесты не запускались. Запущен `tester` на M9 + `scope.*` + регресс P0.
+- 2026-12-06: `tester` M9: TEST_STATUS=PASSED (427/427: m9=59, scope=2, M8=17, M7=53, M6=82, M5=45, M4=50, M3=22, M2=38, M1=43, unit=16), REVIEW_STATUS=DEFECTS (D-01/D-02: английские пользовательские сообщения в EmployeeService/CatalogService и P1-валидациях, нарушение §0.4). Дефекты отправлены engineer (попытка 1/3); тесты не менялись.
+- 2026-12-06: `engineer` D-01/D-02 FIXED: P0-сообщения восстановлены, P1-сообщения и validation `message` переведены на русский; логика/коды/статусы/`field` не менялись; `compileJava`/`bootJar` OK. Запущен `tester` на retest M9 + `scope.*` + регресс.
+- 2026-12-06: `tester` M9 retest: REVIEW_STATUS=PASSED, TEST_STATUS=PASSED (427/427; m9=59, scope=2, M8=17, M7=53, M6=82, M5=45, M4=50, M3=22, M2=38, M1=43, unit=16). D-01/D-02 закрыты. M9 → COMPLETED. Запрошен коммит M9. Заметки M10+: сохранять `P2ScopeIT`/не добавлять P2; тестовые пробелы M9 (Pricing-блокировка spot, Purchase.TypeID, sort=position) — по желанию; OI-11/`principal.email()`/`FilterRegistrationBean`/`@Min/@Max` — сохранять.
+- 2026-12-06: `test-designer` M9 READY: 61 тест (`EmployeeList/Get/Update/Delete/ResetPassword`, `SpotCrud`, `InventoryTypeCrud`, `RepairCenterList`, `EmployeeQueryCount`) + `P2ScopeIT`; миграция P0 scope-тестов выполнена; `reset.sql` дополнен forecast-строками. `compileTestJava` падает только на `ErrorCode.ENTITY_IN_USE` (ожидаемо, TDD). Запущен `engineer` на M9 (только main).
+- P2 исключён; заглушек нет.

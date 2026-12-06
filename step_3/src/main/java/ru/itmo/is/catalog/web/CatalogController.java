@@ -1,15 +1,26 @@
 package ru.itmo.is.catalog.web;
 
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import ru.itmo.is.catalog.service.CatalogService;
+import ru.itmo.is.catalog.web.dto.InventoryTypeRequest;
 import ru.itmo.is.catalog.web.dto.InventoryTypeResponse;
+import ru.itmo.is.catalog.web.dto.RepairCenterResponse;
+import ru.itmo.is.catalog.web.dto.SpotRequest;
 import ru.itmo.is.catalog.web.dto.SpotResponse;
 
 import java.util.List;
 
-/** FR-CAT-1/2/6: публичное чтение справочников (P0). */
+/** FR-CAT-1 ... FR-CAT-10 (P0 read + P1 CRUD, PLAYBOOK §14.4). */
 @RestController
 public class CatalogController {
 
@@ -32,5 +43,54 @@ public class CatalogController {
     @GetMapping("/inventory-types")
     public List<InventoryTypeResponse> inventoryTypes() {
         return catalogService.listInventoryTypes();
+    }
+
+    @PostMapping("/spots")
+    @PreAuthorize("hasRole('MANAGER')")
+    public ResponseEntity<SpotResponse> createSpot(@Valid @RequestBody SpotRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(catalogService.createSpot(request));
+    }
+
+    @PatchMapping("/spots/{id}")
+    @PreAuthorize("hasRole('MANAGER')")
+    public SpotResponse updateSpot(@PathVariable("id") long id,
+                                   @Valid @RequestBody SpotRequest request) {
+        return catalogService.updateSpot(id, request);
+    }
+
+    @DeleteMapping("/spots/{id}")
+    @PreAuthorize("hasRole('MANAGER')")
+    public ResponseEntity<Void> deleteSpot(@PathVariable("id") long id) {
+        catalogService.deleteSpot(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/inventory-types")
+    @PreAuthorize("hasRole('MANAGER')")
+    public ResponseEntity<InventoryTypeResponse> createInventoryType(
+            @Valid @RequestBody InventoryTypeRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(catalogService.createInventoryType(request));
+    }
+
+    @PatchMapping("/inventory-types/{id}")
+    @PreAuthorize("hasRole('MANAGER')")
+    public InventoryTypeResponse updateInventoryType(
+            @PathVariable("id") long id,
+            @Valid @RequestBody InventoryTypeRequest request) {
+        return catalogService.updateInventoryType(id, request);
+    }
+
+    @DeleteMapping("/inventory-types/{id}")
+    @PreAuthorize("hasRole('MANAGER')")
+    public ResponseEntity<Void> deleteInventoryType(@PathVariable("id") long id) {
+        catalogService.deleteInventoryType(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/repair-centers")
+    @PreAuthorize("hasRole('EMPLOYEE')")
+    public List<RepairCenterResponse> repairCenters() {
+        return catalogService.listRepairCenters();
     }
 }

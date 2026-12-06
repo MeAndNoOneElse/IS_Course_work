@@ -105,22 +105,17 @@ class CatalogIT extends AbstractIntegrationTest {
     }
 
     /**
-     * Covers REQ §5.4 / PLAYBOOK M1 §1.3: P1/P2-операции справочников не реализуются в P0 —
-     * маршрутов нет вовсе (404 от контейнера) либо метод не поддерживается (405). Заглушек быть
-     * не должно, поэтому 2xx/403 здесь считаются нарушением.
+     * Covers P1-01 / PLAYBOOK §16.5: после введения P1 (M9) P1-пути справочников реализованы,
+     * поэтому здесь проверяется только P2 ({@code /opponents}). Полный P2-scope — единый
+     * {@code ru.itmo.is.scope.P2ScopeIT}; P1-пути как отсутствующие не проверяются.
      */
     @Test
-    void absentCatalogOperationsAreNotImplemented() {
+    void p2CatalogOperationsAreNotImplemented() {
         String managerToken = api().login(TestTokens.MANAGER_EMAIL, TestTokens.PASSWORD);
 
-        assertAbsent(managerToken, HttpMethod.POST, "/spots", Map.of("address", "ул. Новая, 1"));
-        assertAbsent(managerToken, HttpMethod.PATCH, "/spots/1", Map.of("address", "ул. Новая, 1"));
-        assertAbsent(managerToken, HttpMethod.DELETE, "/spots/1", null);
-        assertAbsent(managerToken, HttpMethod.POST, "/inventory-types", Map.of("name", "Палки"));
-        assertAbsent(managerToken, HttpMethod.PATCH, "/inventory-types/1", Map.of("name", "Палки"));
-        assertAbsent(managerToken, HttpMethod.DELETE, "/inventory-types/1", null);
-        assertAbsent(managerToken, HttpMethod.GET, "/repair-centers", null);   // P1
-        assertAbsent(managerToken, HttpMethod.GET, "/opponents", null);        // P2
+        assertAbsent(managerToken, HttpMethod.GET, "/opponents", null);
+        assertAbsent(managerToken, HttpMethod.POST, "/opponents",
+                Map.of("orgName", "Конкурент", "address", "ул. Новая, 1"));
     }
 
     private void assertAbsent(String accessToken, HttpMethod method, String path, Object body) {

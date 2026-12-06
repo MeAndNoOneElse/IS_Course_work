@@ -23,6 +23,14 @@ public record SortWhitelist(Map<String, String> propertyByParam, Sort defaultSor
                     "wearPercent", "bookingPercent"),
             Sort.by("id").ascending());
 
+    public static final SortWhitelist EMPLOYEE = new SortWhitelist(
+            Map.of(
+                    "id", "id",
+                    "name", "name",
+                    "email", "email",
+                    "position", "position"),
+            Sort.by("id").ascending());
+
     public Sort resolve(List<String> sortParams) {
         if (sortParams == null || sortParams.isEmpty()) {
             return defaultSort;

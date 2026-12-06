@@ -13,4 +13,6 @@ public interface PricingRepository extends JpaRepository<Pricing, PricingId> {
     List<Pricing> findAllByIdInventoryIdIn(Collection<Long> ids);
 
     Optional<Pricing> findByIdInventoryIdAndIdSpotId(long inventoryId, long spotId);
+
+    boolean existsByIdSpotId(long spotId);
 }

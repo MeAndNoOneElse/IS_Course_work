@@ -37,7 +37,8 @@ class ErrorMappingTest {
         assertMapping(ErrorCode.BOOKING_CONFLICT, 409);
         assertMapping(ErrorCode.INVENTORY_NOT_AVAILABLE, 409);
         assertMapping(ErrorCode.INVENTORY_NOT_ON_SPOT, 409);
-        assertThat(ErrorCode.values()).hasSize(15);
+        assertMapping(ErrorCode.ENTITY_IN_USE, 409);   // P1: расширение контракта (OI-P1-1)
+        assertThat(ErrorCode.values()).hasSize(16);
     }
 
     // Covers §7.1: ApiException переносит код, detail и errors.

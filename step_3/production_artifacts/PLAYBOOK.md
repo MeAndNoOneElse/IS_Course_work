@@ -62,8 +62,9 @@
 - Frontend (Angular), миграции Flyway/Liquibase, изменение `step_2/*` и `db/*`, клиентские
   уведомления, invite-flow, версионирование API, rate limiting, аудит.
 
-Сущности, нужные только для P1/P2 (`Opponents`, `OpponentPrices`, `DemandForecast`),
-**не создаются** (REQ §5.4).
+Сущности, ненужные P0 (`Opponents`, `OpponentPrices`, `DemandForecast`), **не создаются**
+(REQ §5.4). `DemandForecast` создаётся в P1-модуле M13 (§14.10); `Opponents`/`OpponentPrices`
+не создаются и в P1.
 
 ### 1.4. Допущения (REQ §12.1, приняты без изменений)
 
@@ -2922,4 +2923,1174 @@ OI-12 (C-04).
 | M8 | FR-ANL-1 + AC-CROSS-1…7 | TODO | `.\gradlew.bat clean build` | `feat(m8): dashboard and cross-cutting` |
 
 Трассировка «FR → endpoint → модуль» полная: 42 операции распределены по M1–M8, ни одна
-P0-операция не осталась без модуля; P1/P2 не реализуются.
+P0-операция не осталась без модуля. P1 — §13.1/§14–§16; P2 не реализуется.
+
+### 13.1. P1-модули (append; детали — §14–§16)
+
+> P0-строки выше не меняются. Статус P1 — `PENDING` до приёмки `tester`.
+> Приёмочная команда — только новый пакет + полный регресс (`clean build`).
+
+| Модуль | FR | Статус | Приёмочный тест | Коммит |
+|---|---|---|---|---|
+| M9 Employees admin + Catalog CRUD | FR-EMP-2…6, FR-CAT-3/4/5/7/8/9/10 | PENDING | `.\gradlew.bat test --tests "ru.itmo.is.m9.*"` | `feat(m9): employees admin and catalog crud` |
+| M10 Inventory extras | FR-INV-6…9 | PENDING | `.\gradlew.bat test --tests "ru.itmo.is.m10.*"` | `feat(m10): inventory history, pricing, attention, recommendation` |
+| M11 Transfers remove/cancel + Notifications read-all/create | FR-TRF-7/8, FR-NTF-4/5 | PENDING | `.\gradlew.bat test --tests "ru.itmo.is.m11.*"` | `feat(m11): transfer compensation and notification admin` |
+| M12 Analytics financial/inventory/reports/export | FR-ANL-2/3/4/5 | PENDING | `.\gradlew.bat test --tests "ru.itmo.is.m12.*"` | `feat(m12): financial, inventory, reports, export` |
+| M13 Analytics forecast/transfer-advice | FR-ANL-6/7 (+ `DemandForecast`) | PENDING | `.\gradlew.bat test --tests "ru.itmo.is.m13.*"` | `feat(m13): demand forecast and transfer advice` |
+
+Контрольная строка для `STATUS.md`:
+
+```
+P1: M9 PENDING, M10 PENDING, M11 PENDING, M12 PENDING, M13 PENDING
+```
+
+Приёмка каждого P1-модуля дополнительно включает `.\gradlew.bat test --tests "ru.itmo.is.scope.*"`
+(`P2ScopeIT`, §16.5) — проверка, что P2-маршруты отсутствуют.
+
+**P2 не реализуется:** `GET /clients*`, `POST/PATCH/DELETE /repair-centers*`, `/opponents*`,
+`POST /analytics/forecast/refresh`, `GET /analytics/pricing-recommendation`. Маршруты
+отсутствуют (404 от контейнера), заглушек и DTO нет.
+
+---
+
+## 14. P1 — контракты (append к P0)
+
+Раздел только **дополняет** §3–§12. P0-контракты, DTO, коды ошибок и модули M1–M8 не
+переписываются. Все P1-эндпоинты используют уже принятую инфраструктуру: `ApiException` /
+`ErrorCode` / `ProblemDetailsFactory`, `@PreAuthorize`, `AccessGuard`, `DbClock`, `EnumBridge`,
+`PageResponse`, `PaginationSupport`, `SortWhitelist`, `TestRestTemplate` + `ApiTestClient`.
+
+**Реальные отклонения P0, которые P1 обязан учитывать:**
+
+- `DurationIntervalUserType` — 365 дней/год: `INTERVAL '2 years' → 730` дней, `'3 years' → 1095`,
+  `'5 years' → 1825`; `InventoryTypeResponse.durabilityDays` считается через `toDays()`.
+- `NotificationResponse.isRead` размечен `@JsonProperty("isRead")` — не переименовывать.
+- `PlpgsqlGateway` работает через `Session.doReturningWork`; P1 **не добавляет** вызовов pl/pgsql
+  (только JPA/native SQL), поэтому gateway не меняется.
+- `JwtFilter` зарегистрирован вручную с `FilterRegistrationBean` (disabled) — P1 новых фильтров
+  не добавляет; при добавлении следовать этому паттерну.
+- Jackson 3, Testcontainers 2.0.5, `TestRestTemplate` в `org.springframework.boot.resttestclient`
+  — P1-тесты переиспользуют `AbstractIntegrationTest`/`ApiTestClient` без новых зависимостей
+  (кроме POI, §14.11).
+
+### 14.1. Состав P1 (26 операций)
+
+| Область | FR | Endpoint |
+|---|---|---|
+| Employees | FR-EMP-2 | `GET /employees` |
+| | FR-EMP-3 | `GET /employees/{id}` |
+| | FR-EMP-4 | `PATCH /employees/{id}` |
+| | FR-EMP-5 | `DELETE /employees/{id}` |
+| | FR-EMP-6 | `POST /employees/{id}/reset-password` |
+| Catalog | FR-CAT-3 | `POST /spots` |
+| | FR-CAT-4 | `PATCH /spots/{id}` |
+| | FR-CAT-5 | `DELETE /spots/{id}` |
+| | FR-CAT-7 | `POST /inventory-types` |
+| | FR-CAT-8 | `PATCH /inventory-types/{id}` |
+| | FR-CAT-9 | `DELETE /inventory-types/{id}` |
+| | FR-CAT-10 | `GET /repair-centers` |
+| Inventory | FR-INV-6 | `GET /inventory/{id}/history` |
+| | FR-INV-7 | `PUT /inventory/{id}/pricing` |
+| | FR-INV-8 | `GET /inventory/attention` |
+| | FR-INV-9 | `GET /inventory/{id}/repair-recommendation` |
+| Transfers | FR-TRF-7 | `DELETE /transfers/{id}/inventory/{inventoryId}` |
+| | FR-TRF-8 | `POST /transfers/{id}/cancel` |
+| Notifications | FR-NTF-4 | `POST /notifications/read-all` |
+| | FR-NTF-5 | `POST /notifications` |
+| Analytics | FR-ANL-2 | `GET /analytics/financial` |
+| | FR-ANL-3 | `GET /analytics/inventory` |
+| | FR-ANL-4 | `GET /analytics/reports` |
+| | FR-ANL-5 | `GET /analytics/reports/export` |
+| | FR-ANL-6 | `GET /analytics/forecast` |
+| | FR-ANL-7 | `GET /analytics/transfer-advice` |
+
+> P2 **не реализуется**: `GET /clients*`; `POST/PATCH/DELETE /repair-centers*`; `/opponents*`;
+> `POST /analytics/forecast/refresh`; `GET /analytics/pricing-recommendation`. Маршрутов нет,
+> заглушек/DTO нет.
+
+### 14.2. Общие правила и решения P1
+
+| ID | Решение |
+|---|---|
+| D-P1-01 | Переиспользуются P0-компоненты без изменения их контрактов; новые P1-сервисы добавляются в существующие пакеты. `InventoryController`/`CatalogController`/`EmployeeController`/`TransferController`/`NotificationController`/`AnalyticsController` **дополняются** методами (P0-методы не меняются). |
+| D-P1-02 | `GET /inventory/attention` — литеральный маппинг; Spring выбирает его вместо `/inventory/{id}`. Порядок объявления методов в контроллере не важен. |
+| D-P1-03 | Для `409` при удалении справочников вводится новый код **`ErrorCode.ENTITY_IN_USE(409)`** (в §3.2 REQ кода нет — расширение, см. `OI-P1-1`). HTTP-статус 409, `title="Conflict"`. |
+| D-P1-04 | `EmployeeUpdateRequest` — presence-aware класс (как `RepairUpdateRequest`): absent ≠ `null`. Явный `null` допустим только для `spotId` (снять точку); для `name`/`email`/`position` — `400 VALIDATION_ERROR`. |
+| D-P1-05 | Списки P1 — без пагинации (массивы), кроме `GET /employees` (пагинация + `sort`). |
+| D-P1-06 | `sort` для `GET /employees`: `@RequestParam` **не использовать**; читать `HttpServletRequest#getParameterValues("sort")` тем же способом, что `InventoryController.rawSortParameters` (P0-метод **не менять**), через новый `common/web/SortParameters.read(request, "sort")`. Белый список — новый `SortWhitelist.EMPLOYEE`: `id→id, name→name, email→email, position→position`, default `Sort.by("id").ascending()`. |
+| D-P1-07 | Все P1-деньги — `BigDecimal` scale 2 `HALF_UP` (как P0). Размеры (`size`) — `Float`. |
+| D-P1-08 | Все enum в JSON — UPPERCASE. Для P1 добавляются API-only enum'ы без `*Db`-пары: `RepairActionApi`, `ReportTypeApi`, `ExportFormatApi`, `DemandLevelApi` (в БД их нет). |
+| D-P1-09 | Бизнес-время — только БД (`CURRENT_TIMESTAMP` / `DbClock` для отображения), как D-25. |
+| D-P1-10 | P1 не меняет `step_2/*`, `db/01_migration.sql`; новые таблицы не создаются (используется существующая `demandforecast`). |
+
+**Новый код ошибки** (`common/error/ErrorCode.java`, расширение §7.1):
+
+```java
+ENTITY_IN_USE(409)   // удаление справочника, на который ссылаются данные
+```
+
+**Новый общий helper** (`common/web/SortParameters.java`):
+
+```java
+public final class SortParameters {
+    /** null — параметр отсутствует; иначе сырые значения (в т.ч. [""] для ?sort=). */
+    public static List<String> read(HttpServletRequest request, String name);
+}
+```
+
+Реализация повторяет подход `InventoryController.rawSortParameters` (не менять P0-контроллер).
+
+**Аннотации контроллеров P1 (P1-04):**
+
+- `EmployeeController` и `AnalyticsController` — `@Validated` (валидация `@RequestParam`
+  `@Min/@Max`: `page/size`, `horizonDays`).
+- `@Valid` на новых `@RequestBody`: `ResetPasswordRequest`, `SpotRequest`, `InventoryTypeRequest`,
+  `PricingRequest`, `NotificationCreateRequest`.
+- `EmployeeUpdateRequest` — presence-aware; `@Valid` не навешивать, валидация в сервисе.
+- `InventoryController`/`NotificationController`/`TransferController` уже `@Validated` в P0 —
+  сохранить.
+
+### 14.3. Employees admin (FR-EMP-2…6)
+
+| Метод, путь | Роль | Query / Body | Ответ | Коды |
+|---|---|---|---|---|
+| `GET /employees` | MANAGER | `page`(0,`@Min(0)`), `size`(20,`@Min(1)@Max(100)`), `sort?`, `position?`, `spotId?`, `search?` | `200 PageResponse<EmployeeResponse>` | 400, 401, 403 |
+| `GET /employees/{id}` | MANAGER | — | `200 EmployeeResponse` | 401, 403, 404 |
+| `PATCH /employees/{id}` | MANAGER | `EmployeeUpdateRequest` | `200 EmployeeResponse` | 400, 401, 403, 404, 409 |
+| `DELETE /employees/{id}` | MANAGER | — | `204` | 401, 403, 404 |
+| `POST /employees/{id}/reset-password` | MANAGER | `ResetPasswordRequest` | `204` | 400, 401, 403, 404 |
+
+`EmployeeResponse` — существующий P0-DTO (`id, name, email, position, spotId, spotAddress`).
+
+```java
+// employee/web/dto/ResetPasswordRequest.java
+public record ResetPasswordRequest(@NotBlank String newPassword) {}
+
+// employee/web/dto/EmployeeUpdateRequest.java — КЛАСС, presence-aware (D-P1-04)
+public class EmployeeUpdateRequest {
+    private String name;                       private boolean namePresent;
+    private String email;                      private boolean emailPresent;
+    private EmployeePositionApi position;      private boolean positionPresent;
+    private Long spotId;                       private boolean spotIdPresent;
+    // getters, isXxxPresent(), @JsonSetter(...) setters, boolean isEmpty()
+}
+```
+
+Правила:
+
+- `GET /employees`: фильтр `position` → `EmployeePositionDb`; `spotId` — точное равенство;
+  `search` — `ILIKE` по `Name`/`Email` (`lower(...) like lower(concat('%',:q,'%'))`), пустая
+  строка/`blank` = без фильтра. Сортировка — по белому списку (D-P1-06); `spotAddress`
+  подгружается **одним** пакетным запросом `RentalSpotRepository.findAllByIdIn(spotIds)`.
+  Запросы на страницу: content + count + spots = **3**, независимо от `size`.
+- `GET /employees/{id}`: `404 NOT_FOUND`, если нет.
+- `PATCH`: порядок — (1) `request.isEmpty()` → `400 VALIDATION_ERROR` (`field=body`);
+  (2) `name` present: not blank, ≤150, явный `null` → 400; (3) `email` present: формат,
+  ≤150, явный `null` → 400, уникальность по `Employee` (кроме себя: `existsByEmailIgnoreCaseAndIdNot`)
+  **и** `Client` (`existsByEmailIgnoreCase`) → `409 EMAIL_TAKEN`; (4) `position` present:
+  явный `null` → 400; (5) `spotId` present: `null` — снять точку, иначе точка должна
+  существовать → `400` (`field=spotId`). Ответ — `EmployeeResponse` (адрес точки — из
+  `RentalSpot`; при `spotId=null` — `null`).
+- `DELETE`: физическое удаление; `Rent.EmployeeID` становится `NULL` (`ON DELETE SET NULL`)
+  силами БД; `204`. Самого себя удалять разрешено (OQ-19).
+- `POST .../reset-password`: `newPassword` 8…72 **байта** UTF-8 (как пароль при создании;
+  проверка в сервисе, `field=newPassword`); BCrypt; **обнулить** `RefreshTokenHash` и
+  `RefreshTokenExpiresAt`; `204`.
+- Транзакции: `list/get` — `readOnly`; `update/delete/resetPassword` — `@Transactional`.
+
+Сигнатуры (`employee/service/EmployeeService.java`, дополнение):
+
+```java
+@Transactional(readOnly = true)
+public PageResponse<EmployeeResponse> list(EmployeePositionApi position, Long spotId,
+                                           String search, Pageable pageable);
+@Transactional(readOnly = true) public EmployeeResponse get(long id);
+@Transactional public EmployeeResponse update(long id, EmployeeUpdateRequest request);
+@Transactional public void delete(long id);
+@Transactional public void resetPassword(long id, ResetPasswordRequest request);
+```
+
+Репозитории:
+
+```java
+public interface EmployeeRepository extends JpaRepository<Employee, Long>,
+                                            JpaSpecificationExecutor<Employee> {
+    boolean existsByEmailIgnoreCaseAndIdNot(String email, long id);
+    // остальные методы P0 сохраняются
+}
+```
+
+### 14.4. Catalog CRUD (FR-CAT-3/4/5/7/8/9/10)
+
+| Метод, путь | Роль | Body | Ответ | Коды |
+|---|---|---|---|---|
+| `POST /spots` | MANAGER | `SpotRequest` | `201 SpotResponse` | 400, 401, 403 |
+| `PATCH /spots/{id}` | MANAGER | `SpotRequest` | `200 SpotResponse` | 400, 401, 403, 404 |
+| `DELETE /spots/{id}` | MANAGER | — | `204` | 401, 403, 404, 409 |
+| `POST /inventory-types` | MANAGER | `InventoryTypeRequest` | `201 InventoryTypeResponse` | 400, 401, 403 |
+| `PATCH /inventory-types/{id}` | MANAGER | `InventoryTypeRequest` | `200 InventoryTypeResponse` | 400, 401, 403, 404 |
+| `DELETE /inventory-types/{id}` | MANAGER | — | `204` | 401, 403, 404, 409 |
+| `GET /repair-centers` | EMPLOYEE | — | `200 RepairCenterResponse[]` | 401, 403 |
+
+```java
+public record SpotRequest(@NotBlank @Size(max = 255) String address) {}
+
+public record InventoryTypeRequest(
+        @NotBlank @Size(max = 50) String name,
+        @Min(0) @Max(36500) Integer durabilityDays) {}   // 36500 дн. = 100 лет, защита от переполнения
+
+public record RepairCenterResponse(Long id, String address) {}
+```
+
+Правила:
+
+- `address`/`name` тримятся; пустое после trim → `400 VALIDATION_ERROR`.
+- `durabilityDays`: `null` → `Durability = NULL`; `0..36500` → `Duration.ofDays(n)`
+  (маппинг `DurationIntervalUserType`, 365 дней/год — как в P0). `PATCH` — полная замена
+  полей запроса: `durabilityDays=null` **очищает** `Durability` (OI-P1-11).
+- `DELETE /spots/{id}`: сначала `404`; затем `409 ENTITY_IN_USE`, если хотя бы одно:
+  `InStock` на точке, `Rent.SpotID`, `Transfer.SenderSpotID/RecipientSpotID`, `Pricing.SpotID`
+  (OQ-9). `Employee.RentalSpot` и `DemandForecast.SpotID` — `SET NULL`/`CASCADE`, **не** блокируют.
+- `DELETE /inventory-types/{id}`: `404`; затем `409 ENTITY_IN_USE`, если есть `Inventory.Type`
+  или `Purchase.TypeID` (`ON DELETE RESTRICT`). `DemandForecast`/`OpponentPrices` — `CASCADE`.
+- `GET /repair-centers`: сортировка по `id asc`, без пагинации; `EMPLOYEE` (MANAGER тоже
+  проходит — у него есть `ROLE_EMPLOYEE`).
+- Проверки `409` — предпроверки в сервисе; при гонке возможен `DataIntegrityViolationException`
+  → текущий глобальный обработчик отдаст `500` (принято, см. `OI-P1-2`); P0-код не меняется.
+
+Сигнатуры (`catalog/service/CatalogService.java`, дополнение):
+
+```java
+@Transactional public SpotResponse createSpot(SpotRequest request);
+@Transactional public SpotResponse updateSpot(long id, SpotRequest request);
+@Transactional public void deleteSpot(long id);
+@Transactional public InventoryTypeResponse createInventoryType(InventoryTypeRequest request);
+@Transactional public InventoryTypeResponse updateInventoryType(long id, InventoryTypeRequest request);
+@Transactional public void deleteInventoryType(long id);
+@Transactional(readOnly = true) public List<RepairCenterResponse> listRepairCenters();
+```
+
+Новые методы репозиториев:
+
+```java
+InStockRepository:      boolean existsByIdSpotId(long spotId);
+RentRepository:         boolean existsBySpotId(long spotId);
+TransferRepository:     boolean existsBySenderSpotIdOrRecipientSpotId(long senderSpotId, long recipientSpotId);
+PricingRepository:      boolean existsByIdSpotId(long spotId);
+InventoryRepository:    boolean existsByTypeId(long typeId);
+PurchaseRepository:     boolean existsByTypeId(long typeId);
+RepairCenterRepository: List<RepairCenter> findAllByOrderByIdAsc();
+```
+
+### 14.5. Inventory extras (FR-INV-6…9)
+
+| Метод, путь | Роль | Query / Body | Ответ | Коды |
+|---|---|---|---|---|
+| `GET /inventory/{id}/history` | EMPLOYEE | — | `200 HistoryEntryResponse[]` | 401, 403, 404 |
+| `PUT /inventory/{id}/pricing` | MANAGER | `PricingRequest` | `204` | 400, 401, 403, 404 |
+| `GET /inventory/attention` | MANAGER | `spotId?` | `200 AttentionItemResponse[]` | 401, 403 |
+| `GET /inventory/{id}/repair-recommendation` | MANAGER | — | `200 RepairRecommendationResponse` | 401, 403, 404 |
+
+```java
+public record HistoryEntryResponse(String type, LocalDateTime date, String description,
+                                   BigDecimal amount, Long referenceId) {}
+
+public record PricingRequest(@NotNull Long spotId,
+                             @NotNull @DecimalMin("0.0") Float price) {}
+
+public record AttentionItemResponse(Long inventoryId, String typeName, Float size,
+                                    Long spotId, String spotAddress,
+                                    InventoryStateApi state, InventoryConditionApi condition,
+                                    Float wearPercent, String reason) {}
+
+public record RepairRecommendationResponse(Long inventoryId,
+                                           RepairActionApi recommendedAction,
+                                           BigDecimal repairCost,
+                                           BigDecimal newItemPrice,
+                                           Integer remainingDurabilityDays,
+                                           List<String> reasons) {}
+```
+
+**History (FR-INV-6).** Объединение четырёх источников по `inventoryId`:
+
+| `type` | Источник | `date` | `description` | `amount` | `referenceId` |
+|---|---|---|---|---|---|
+| `PURCHASE` | `Purchase` | `date.atStartOfDay()` | `source` | `price` | `purchase.id` |
+| `RENT` | `Rent` | `startat` | `"Аренда #" + id` | `null` (цены аренды нет) | `rent.id` |
+| `REPAIR` | `RepairRequest` | `createdat` | `description`, если `null` → `"Заявка на ремонт #" + id` | `price` (`0` = «не оценено») | `repair.id` |
+| `WRITE_OFF` | `WriteOff` | `date.atStartOfDay()` | `reason` в UPPERCASE (API) | `null` | `writeoff.id` |
+
+- Сортировка: `date desc`, затем `type asc`, затем `referenceId desc`.
+- `404`, если предмета нет. Не-MANAGER: `403`, если текущее размещение отсутствует или
+  `spotId != principal.spotId()` (fail-closed, как OI-7).
+- Пустой список допустим (`[]`) — если записей нет.
+- Запросы (бюджет ≤6, P1-03): `inventory` (404-check) + `placement header` (1 join-запрос
+  `InventoryRepository.findPlacementHeader(id)`) + 4 выборки по `inventoryId` = **6**.
+  `InventoryBatchLoader` (3 запроса) здесь **не использовать** — выходит за бюджет.
+  `PlacementHeaderRow(long spotId, String spotAddress)` — новый record в
+  `inventory/repository`; JPQL:
+  `select new ru.itmo.is.inventory.repository.PlacementHeaderRow(s.id.spotId, rs.address)
+   from InStock s, RentalSpot rs where s.id.spotId = rs.id and s.id.inventoryId = :id
+   order by s.id.spotId asc` (берётся первая строка, OQ-20).
+  Репозитории: `List<...> findAllByInventoryId(long inventoryId)` (добавить в
+  `PurchaseRepository`, `RentRepository`, `RepairRequestRepository`, `WriteOffRepository`).
+
+**Pricing (FR-INV-7).**
+
+- `price >= 0`; `404`, если предмета нет; `404`, если точки нет
+  (`RentalSpotRepository.existsById`).
+- Upsert: `PricingRepository.findById(new PricingId(inventoryId, spotId))` → обновить `price`,
+  иначе создать **через no-arg конструктор + setId/setPrice** (`new Pricing()` — all-args
+  конструктора в P0-сущности нет). `204`. Транзакция `@Transactional`.
+
+**Attention (FR-INV-8).**
+
+- Критерии (OR): `condition = 'damaged'`; `state IN ('needs_repair','in_repair')`;
+  `bookingpercent >= 70` (порог — OI-P1-4).
+- `condition IS NULL` трактуется как `GOOD` (OQ-15): в критерий `DAMAGED` не попадает, в ответе
+  `condition` никогда не `null` (`GOOD`). Для damage-проверок используется
+  `condition IS NOT NULL AND condition <> 'damaged'` либо `coalesce(condition,'good') <> 'damaged'`.
+- `reason` — совпавшие причины через запятую в фиксированном порядке:
+  `DAMAGED`, `NEEDS_REPAIR`, `IN_REPAIR`, `HIGH_WEAR` (например `DAMAGED,HIGH_WEAR`).
+- `spotId` (MANAGER) — фильтр через `InStock`; без `spotId` — вся сеть. Предмет без `InStock`
+  включается (поля `spotId`/`spotAddress` = `null`).
+- Сортировка `inventoryId asc`; пагинации нет. `typeName` и адреса — пакетно (≤3 запроса).
+
+**Repair recommendation (FR-INV-9).**
+
+- `404`, если предмета нет.
+- `newItemPrice` — `price` последней покупки (`date desc, id desc`; `PurchaseRepository
+  .findTopByInventoryIdOrderByDateDescIdDesc`), иначе `null`.
+- `durabilityDays` = `InventoryType.durability.toDays()`; `usedDays` = `today - min(purchase.date)`
+  (≥0); `remainingDurabilityDays = max(0, durabilityDays - usedDays)`, иначе `null`.
+- `repairCost` — последняя заявка с `price > 0` (`findTopByInventoryIdAndPriceGreaterThanOrderByIdDesc(id, 0f)`),
+  иначе `null`.
+- Действие по первому совпавшему правилу:
+  1. `state = written_off` → `WRITE_OFF`;
+  2. `repairCost != null && newItemPrice != null && repairCost > 0.6 * newItemPrice` → `WRITE_OFF`;
+  3. `remainingDurabilityDays != null && remainingDurabilityDays == 0` → `WRITE_OFF`;
+  4. `condition = damaged` (при `condition IS NULL` считается `GOOD`) или
+     `state IN (needs_repair, in_repair)` → `REPAIR`;
+  5. иначе `DEFER`.
+- `reasons[]` — русские строки-обоснования (минимум одна): состояние, статус, износ
+  (`wearPercent`), остаток ресурса, сравнение стоимости ремонта с ценой нового, отсутствие
+  данных о покупке. Эвристика — OI-P1-5.
+
+Сигнатуры:
+
+```java
+// inventory/service/InventoryHistoryService.java
+@Transactional(readOnly = true)
+public List<HistoryEntryResponse> history(long inventoryId, AppPrincipal principal);
+
+// inventory/service/InventoryInsightsService.java
+@Transactional(readOnly = true) public List<AttentionItemResponse> attention(Long spotId);
+@Transactional(readOnly = true) public RepairRecommendationResponse repairRecommendation(long inventoryId);
+
+// inventory/service/InventoryService.java (дополнение)
+@Transactional public void setPricing(long inventoryId, PricingRequest request);
+```
+
+### 14.6. Transfers: remove item / cancel (FR-TRF-7/8)
+
+| Метод, путь | Роль | Ответ | Коды |
+|---|---|---|---|
+| `DELETE /transfers/{id}/inventory/{inventoryId}` | EMPLOYEE | `200 TransferResponse` | 401, 403, 404, 409 |
+| `POST /transfers/{id}/cancel` | MANAGER | `200 TransferResponse` | 401, 403, 404, 409 |
+
+**Remove item (FR-TRF-7).** Порядок проверок:
+
+1. transfer не найден → `404 NOT_FOUND`;
+2. не-MANAGER и `principal.spotId != SenderSpotID` → `403 FORBIDDEN`;
+3. `status != created` → `409 TRANSFER_INVALID_STATE`;
+4. строки `Package(transferId, inventoryId)` нет → `404 NOT_FOUND`;
+5. удалить строку `Package` (`findByTransferIdAndInventoryId` → `delete`);
+6. компенсация (§6.3 п.3): если `InStock(sender, inventory)` нет — создать **через no-arg
+   конструктор + `setId(new InStockId(senderSpotId, inventoryId))`** (all-args конструктора
+   в P0-сущности `InStock` нет); `Inventory.state = 'available'`
+   (BookingPercent/Condition не менять);
+7. вернуть обновлённый `TransferResponse`.
+
+**Cancel (FR-TRF-8).** MANAGER, `404`; `status ∉ (created, in_transit)` → `409`;
+`status = cancelled`; для **каждого** предмета посылки — та же компенсация (п.6);
+строки `Package` **сохраняются** как история (OQ-8). Ответ — `TransferResponse`.
+
+Сигнатуры (`transfer/service/TransferService.java`, дополнение):
+
+```java
+@Transactional
+public TransferResponse removeItem(long transferId, long inventoryId, AppPrincipal principal);
+@Transactional
+public TransferResponse cancel(long transferId);
+```
+
+Репозиторий:
+
+```java
+PackageItemRepository: Optional<PackageItem> findByTransferIdAndInventoryId(long transferId,
+                                                                          long inventoryId);
+```
+
+Замечание: `trg_package_add_item` срабатывает только на `INSERT`, поэтому возврат предмета —
+явная компенсация в сервисе (P0-подход сохранён). Порядок в транзакции: изменить/удалить
+`Package` → `flush()` → компенсация `InStock`/`Inventory` → `flush()` → собрать
+`TransferResponse` (иначе ответ покажет устаревший состав).
+
+### 14.7. Notifications: read-all / create (FR-NTF-4/5)
+
+| Метод, путь | Роль | Body | Ответ | Коды |
+|---|---|---|---|---|
+| `POST /notifications/read-all` | EMPLOYEE | — | `204` | 401, 403 |
+| `POST /notifications` | MANAGER | `NotificationCreateRequest` | `201 NotificationResponse` | 400, 401, 403, 404 |
+
+```java
+public record NotificationCreateRequest(
+        @NotEmpty List<@NotNull Long> employeeIds,
+        @NotBlank String message) {}
+```
+
+- `read-all`: одним `UPDATE` все `AddressTo` текущего сотрудника с `isRead=false` →
+  `isRead=true`, `readAt=DbClock.now()`. Идемпотентно; `204` даже при 0 строк.
+  Репозиторий:
+
+```java
+@Modifying(clearAutomatically = true, flushAutomatically = true)
+@Query("update AddressTo a set a.isRead = true, a.readAt = :readAt " +
+       "where a.employeeId = :employeeId and a.isRead = false")
+int markAllRead(@Param("employeeId") long employeeId, @Param("readAt") LocalDateTime readAt);
+```
+
+  (`AddressTo` — field-access, имя атрибута `isRead`.)
+- `create`: `employeeIds` пустой → `400` (`field=employeeIds`); `null`-элемент → `400`;
+  дубликаты → `400` (`field=employeeIds`, OI-P1-6); все сотрудники должны существовать →
+  `404 NOT_FOUND` (detail содержит отсутствующие id); `message` not blank.
+  Создать `Notification`, `saveAndFlush`, `EntityManager.refresh` (получить `createdat`),
+  затем `AddressTo` по каждому получателю (`isRead=false`, `readAt=null`).
+  Ответ: `NotificationResponse(id, message, createdAt, isRead=false, readAt=null)` —
+  семантика «ещё никем не прочитано», `OI-P1-6`.
+- `AddressTo.EmployeeID/NotificationID` — NOT NULL; дубликаты `(employeeId, notificationId)`
+  исключены проверкой дубликатов входа.
+
+Сигнатуры (`notification/service/NotificationService.java`, дополнение):
+
+```java
+@Transactional public void markAllRead(AppPrincipal principal);
+@Transactional public NotificationResponse create(NotificationCreateRequest request);
+```
+
+### 14.8. Analytics: financial / inventory / reports / export (FR-ANL-2…5)
+
+| Метод, путь | Роль | Query | Ответ | Коды |
+|---|---|---|---|---|
+| `GET /analytics/financial` | MANAGER | `from?`, `to?`, `spotId?` | `200 FinancialReportResponse` | 400, 401, 403 |
+| `GET /analytics/inventory` | MANAGER | `from?`, `to?`, `spotId?`, `typeId?` | `200 InventoryReportResponse` | 400, 401, 403 |
+| `GET /analytics/reports` | MANAGER | `type`(обяз.), `from?`, `to?`, `spotId?`, `typeId?` | `200 ReportResponse` | 400, 401, 403 |
+| `GET /analytics/reports/export` | MANAGER | `type`(обяз.), `format`(обяз.), `from?`, `to?`, `spotId?` | файл (`text/csv` / `...spreadsheetml.sheet`) | 400, 401, 403 |
+
+```java
+public record FinancialRowResponse(String category, BigDecimal amount) {}
+public record FinancialReportResponse(LocalDate from, LocalDate to, Long spotId,
+                                      List<FinancialRowResponse> rows,
+                                      BigDecimal income, BigDecimal expenses, BigDecimal profit) {}
+
+public record InventoryReportRowResponse(Long typeId, String typeName, Float size,
+                                         long total, long rented, long available,
+                                         long needsRepair, long writtenOff,
+                                         BigDecimal utilizationPercent) {}
+public record InventoryReportResponse(LocalDate from, LocalDate to, Long spotId,
+                                      List<InventoryReportRowResponse> rows) {}
+
+public record ReportResponse(ReportTypeApi type, LocalDate from, LocalDate to, Long spotId,
+                             LocalDateTime generatedAt, List<String> columns,
+                             List<Map<String, Object>> rows, Map<String, Object> totals) {}
+
+public record ReportFile(String filename, String contentType, byte[] content) {}
+```
+
+`ReportTypeApi { FINANCIAL, INVENTORY }`, `ExportFormatApi { CSV, XLSX }` — API-only enum'ы.
+
+**Период и валидация (общие с dashboard).** `from` default = первый день текущего месяца,
+`to` default = сегодня (`DbClock.now().toLocalDate()`), `from > to` → `400 VALIDATION_ERROR`
+(`field=from`). Период: `[from 00:00, to+1d 00:00)`.
+
+**Financial (FR-ANL-2).** Использует существующие методы `AnalyticsRepository`
+(`sumBookingRevenue`, `sumPurchases`, `sumCompletedRepairs`; формулы — D-ANL):
+
+| `rows[].category` | Сумма |
+|---|---|
+| `rent_income` | `SUM(booking.bookingprice)`, `bookingstart ∈ период` (+`spotId`) |
+| `purchases` | `SUM(purchase.price)`, `date ∈ [from, to]` (+`spotId` через `InStock`) |
+| `repairs` | `SUM(repairrequest.price)`, `status='completed'`, `completedat ∈ период` (+`spotId`) |
+
+`income = rent_income`; `expenses = purchases + repairs`; `profit = income - expenses`.
+Ровно 3 строки в указанном порядке; все суммы — `BigDecimal` scale 2.
+
+**Inventory report (FR-ANL-3).** Текущее состояние парка (не историческое — OI-P1-3):
+
+```sql
+SELECT i.type AS "typeId", it.name AS "typeName", i.size AS "size",
+       COUNT(*) AS "total",
+       COUNT(*) FILTER (WHERE i.state = 'rented')                       AS "rented",
+       COUNT(*) FILTER (WHERE i.state = 'available')                    AS "available",
+       COUNT(*) FILTER (WHERE i.state IN ('needs_repair','in_repair'))  AS "needsRepair",
+       COUNT(*) FILTER (WHERE i.state = 'written_off')                  AS "writtenOff"
+FROM inventory i JOIN inventorytype it ON it.id = i.type
+WHERE (:spotId IS NULL OR EXISTS (SELECT 1 FROM instock s
+        WHERE s.inventoryid = i.id AND s.spotid = :spotId))
+  AND (:typeId IS NULL OR i.type = :typeId)
+GROUP BY i.type, it.name, i.size
+ORDER BY it.name ASC, i.size ASC
+```
+
+`utilizationPercent = 100 * rented / total` (0.00 при `total=0`), scale 2.
+`booked`/`in_transfer`/`in_repair` входят в `total`, но не в отдельные счётчики (только
+`needsRepair` включает `in_repair`). `from`/`to` **только валидируются и возвращаются в ответе**;
+счётчики всегда отражают **текущее** состояние `Inventory` и не фильтруются периодом
+(P1-10, OI-P1-3).
+
+**Generic report (FR-ANL-4).**
+
+- `FINANCIAL`: `columns = ["category","amount"]`; `rows` — 3 финансовые строки;
+  `totals = {"income":…, "expenses":…, "profit":…}`.
+- `INVENTORY`: `columns = ["typeId","typeName","size","total","rented","available",
+  "needsRepair","writtenOff","utilizationPercent"]`; `rows` — строки inventory-отчёта;
+  `totals = {"total":…, "rented":…, "available":…, "needsRepair":…, "writtenOff":…,
+  "utilizationPercent":…}` (суммы счётчиков, utilization пересчитан).
+- `generatedAt = DbClock.now()`; ключи `rows`/`totals` — `LinkedHashMap` (порядок = `columns`).
+- `type` отсутствует → `400` (`MissingServletRequestParameterException`); неизвестное значение →
+  `400 VALIDATION_ERROR`.
+
+**Export (FR-ANL-5).** `format ∈ {CSV, XLSX}`; файл строится из того же отчёта, что
+`GET /analytics/reports` (для `INVENTORY` — без `typeId`, его нет в контракте экспорта).
+Заголовки ответа:
+
+- `Content-Type: text/csv;charset=UTF-8` либо
+  `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`;
+- `Content-Disposition: attachment; filename="report-<TYPE>-<from>-<to>.<csv|xlsx>"`;
+- тело — `byte[]` (`Content-Length` выставляет Spring).
+
+Контроллер возвращает `ResponseEntity<byte[]>` с этими заголовками; `ReportFile` — внутренний
+тип сервисного слоя.
+
+CSV: UTF-8 без BOM, разделитель `,`, перевод строки `\r\n`; первая строка — `columns`;
+затем строки; затем пустая строка и блок итогов: `TOTAL,<key>,<value>`.
+Экранирование: поле с `,`, `"`, `\r`, `\n` → в кавычках, внутренние `"` удваиваются.
+Числа: `BigDecimal.toPlainString()`; `size` — `Float.toString`; даты — ISO.
+XLSX: `XSSFWorkbook`, лист `Report`, строка 0 — заголовки, далее данные, затем пустая строка
+и блок `TOTAL` (3 колонки). Закрывать workbook в `try-with-resources`; никаких temp-файлов.
+`400` при неизвестном `format`/`type`.
+
+Сигнатуры:
+
+```java
+// analytics/service/AnalyticsService.java (дополнение)
+@Transactional(readOnly = true)
+public FinancialReportResponse financial(LocalDate from, LocalDate to, Long spotId);
+@Transactional(readOnly = true)
+public InventoryReportResponse inventoryReport(LocalDate from, LocalDate to,
+                                               Long spotId, Long typeId);
+
+// analytics/service/ReportService.java (новый)
+@Transactional(readOnly = true)
+public ReportResponse report(ReportTypeApi type, LocalDate from, LocalDate to,
+                             Long spotId, Long typeId);
+@Transactional(readOnly = true)
+public ReportFile export(ReportTypeApi type, ExportFormatApi format,
+                         LocalDate from, LocalDate to, Long spotId);
+```
+
+`ReportService` переиспользует `AnalyticsService.financial/inventoryReport` (не дублирует SQL).
+
+Писатели файлов (контракт):
+
+```java
+// analytics/export/CsvReportWriter.java
+public byte[] write(ReportResponse report);
+
+// analytics/export/XlsxReportWriter.java
+public byte[] write(ReportResponse report);
+```
+
+`ReportService.export(...)` вызывает `report(type, from, to, spotId, null)`, затем соответствующий
+writer, и возвращает `ReportFile(filename, contentType, bytes)`.
+
+### 14.9. Analytics: forecast / transfer-advice (FR-ANL-6/7)
+
+| Метод, путь | Роль | Query | Ответ | Коды |
+|---|---|---|---|---|
+| `GET /analytics/forecast` | MANAGER | `from?`, `to?`, `spotId?` | `200 ForecastItemResponse[]` | 400, 401, 403 |
+| `GET /analytics/transfer-advice` | MANAGER | `horizonDays?` (1..30, default 3) | `200 TransferAdviceResponse[]` | 400, 401, 403 |
+
+```java
+public record ForecastItemResponse(LocalDate forecastDate, Long spotId, Long typeId,
+                                   String typeName, Float size, long amount,
+                                   DemandLevelApi demandLevel) {}
+
+public record TransferAdviceResponse(Long senderSpotId, Long recipientSpotId, Long typeId,
+                                     String typeName, Float size, long amount,
+                                     BigDecimal estimatedTransferCost,
+                                     BigDecimal expectedRevenue,
+                                     boolean profitable, String reason) {}
+
+public enum DemandLevelApi { LOW, MEDIUM, HIGH, PEAK }
+```
+
+**Forecast (FR-ANL-6).**
+
+- `from` default = сегодня, `to` default = сегодня + 3 дня; `from > to` → `400` (`field=from`).
+- Источник — таблица `demandforecast` (P1-сущность `DemandForecast`, §14.10). Фильтр
+  `forecastdate BETWEEN :from AND :to`, `spotId` опционален.
+- Сортировка: `forecastDate asc, spotId asc, typeId asc, size asc`.
+- `amount` — `amount` строки (может быть 0).
+- `demandLevel` — относительно **максимума `amount` в возвращаемом наборе** (OI-P1-14):
+  `PEAK` при `amount >= 0.8*max`, `HIGH` при `>= 0.6*max`, `MEDIUM` при `>= 0.3*max`,
+  иначе `LOW`. При `max == 0` или пустом наборе — все `LOW`/пустой массив.
+- `typeName` — пакетная подгрузка `InventoryType`.
+
+**Transfer advice (FR-ANL-7).**
+
+- `horizonDays` default 3, `1..30`; вне диапазона → `400 VALIDATION_ERROR`
+  (`field=horizonDays`).
+- Период: `[today, today + horizonDays]` (включительно).
+- `demand(type, size, spot)` = `SUM(demandforecast.amount)` за период.
+- `available(type, size, spot)` = `COUNT(inventory)` где `state='available'`,
+  `condition IS NULL OR condition <> 'damaged'`, по `InStock`.
+- Для каждой пары `(type, size)`:
+  1. для точки `r` вычислить `deficit = demand - available`; если `deficit <= 0` — пропустить;
+  2. среди точек `s != r` с `surplus = available - demand > 0` выбрать `s` с максимальным
+     `surplus` (tie-break: меньший `spotId`);
+  3. `amount = min(deficit, surplus)`; если `amount <= 0` — пропустить;
+  4. вычесть `amount` из `surplus[s]` и из `deficit[r]` (жадное распределение);
+  5. добавить строку.
+- Сортировка результата: `typeId asc, size asc, recipientSpotId asc, senderSpotId asc`.
+- `estimatedTransferCost = null`, `expectedRevenue = null` (в схеме нет тарифов по паре
+  type/size/точка); `profitable = amount > 0` (все выданные строки — `true`);
+  `reason` — русская строка вида `"Дефицит на точке 2: спрос 12, доступно 3; излишек на точке 1: 5"`.
+  Экономика не определена контрактом — `OI-P1-7`.
+
+### 14.10. Storage: `DemandForecast` и добавления в репозитории
+
+**Сущность** `analytics/domain/DemandForecast.java` (создаётся в M13; P2-сущности
+`Opponents`/`OpponentPrices` **не создаются**):
+
+| Поле | Колонка | Java | Прим. |
+|---|---|---|---|
+| `id` | — | `@EmbeddedId DemandForecastId` | составной PK |
+| `id.inventoryTypeId` | `inventorytype` | `Long` | NOT NULL (FK CASCADE) |
+| `id.spotId` | `spotid` | `Long` | NOT NULL (FK CASCADE) |
+| `id.size` | `size` | `Float` | входит в PK после `01_migration.sql` |
+| `id.forecastDate` | `forecastdate` | `LocalDate` | NOT NULL, DEFAULT `CURRENT_DATE` |
+| `amount` | `amount` | `Integer` | `CHECK (>=0)`, nullable в DDL |
+
+`DemandForecastId` — `@Embeddable`, `Serializable`, **no-arg + all-args** конструкторы,
+`equals/hashCode`; `@Column(name=…)` на каждом поле.
+
+```java
+@Entity
+@Table(name = "demandforecast")                          // P1-07: явно
+public class DemandForecast {
+    @EmbeddedId private DemandForecastId id;
+    @Column(name = "amount") private Integer amount;
+    // getters/setters
+}
+
+@Embeddable
+public class DemandForecastId implements Serializable {
+    @Column(name = "inventorytype") private Long inventoryTypeId;   // P1-07: явно
+    @Column(name = "spotid")        private Long spotId;
+    @Column(name = "size")          private Float size;
+    @Column(name = "forecastdate")  private LocalDate forecastDate;
+    // no-arg + all-args, equals/hashCode
+}
+```
+
+`amount` в DDL nullable: при чтении `null` трактуется как `0` (в сервисе/маппере), в API
+`amount` — всегда число.
+
+```java
+public interface DemandForecastRepository extends JpaRepository<DemandForecast, DemandForecastId> {
+    @Query("""
+        select f from DemandForecast f
+        where f.id.forecastDate between :from and :to
+          and (:spotId is null or f.id.spotId = :spotId)
+        order by f.id.forecastDate asc, f.id.spotId asc,
+                 f.id.inventoryTypeId asc, f.id.size asc
+        """)
+    List<DemandForecast> findForecast(@Param("from") LocalDate from,
+                                      @Param("to") LocalDate to,
+                                      @Param("spotId") Long spotId);
+}
+```
+
+**Добавления в `AnalyticsRepository`** (M12/M13, native, проекции — интерфейсы с
+кавычками в алиасах, как `NotificationRow`):
+
+```java
+public interface InventoryReportRow {
+    Long getTypeId(); String getTypeName(); Float getSize();
+    long getTotal(); long getRented(); long getAvailable();
+    long getNeedsRepair(); long getWrittenOff();
+}
+
+public interface ForecastAggregateRow {
+    Long getTypeId(); Float getSize(); Long getSpotId(); Long getAmount();
+}
+
+public interface AvailableStockRow {
+    Long getTypeId(); Float getSize(); Long getSpotId(); long getAvailable();
+}
+```
+
+- `List<InventoryReportRow> inventoryReport(Long spotId, Long typeId)` — SQL из §14.8.
+- `List<ForecastAggregateRow> sumForecast(LocalDate fromDate, LocalDate toDate, Long spotId)`:
+
+```sql
+SELECT d.inventorytype AS "typeId", d.size AS "size", d.spotid AS "spotId",
+       COALESCE(SUM(d.amount), 0) AS "amount"
+FROM demandforecast d
+WHERE d.forecastdate >= :fromDate AND d.forecastdate <= :toDate
+  AND (:spotId IS NULL OR d.spotid = :spotId)
+GROUP BY d.inventorytype, d.size, d.spotid
+ORDER BY d.inventorytype, d.size, d.spotid
+```
+
+- `List<AvailableStockRow> availableStock()`:
+
+```sql
+SELECT i.type AS "typeId", i.size AS "size", s.spotid AS "spotId", COUNT(*) AS "available"
+FROM inventory i JOIN instock s ON s.inventoryid = i.id
+WHERE i.state = 'available'
+  AND (i.condition IS NULL OR i.condition <> 'damaged')
+GROUP BY i.type, i.size, s.spotid
+```
+
+**История** (M10) — методы `findAllByInventoryId(long)` в `PurchaseRepository`,
+`RentRepository`, `RepairRequestRepository`, `WriteOffRepository`.
+
+### 14.11. Build: экспорт XLSX
+
+`build.gradle` (M12, дополнение к §4.1):
+
+```groovy
+implementation 'org.apache.poi:poi-ooxml:5.4.1'
+```
+
+- CSV — вручную, без библиотек.
+- Версия фиксирована. Если `poi-ooxml:5.4.1` не резолвится — **блокер**: engineer сообщает
+  координатору, версию молча не меняет (`OI-P1-8`).
+- POI тянет транзитивные зависимости; `bootJar` вырастет. Ограничение по времени сборки не
+  меняется. Никаких `poi-scratchpad`/`poi-examples`.
+
+**Precheck до начала M12 (P1-09):**
+
+```
+.\gradlew.bat dependencies --configuration runtimeClasspath | Select-String "poi-ooxml"
+```
+
+Если координата не найдена — **не начинать M12**. План B (только с согласования координатора):
+XLSX собирается вручную через `java.util.zip.ZipOutputStream` и минимальный OOXML
+(`[Content_Types].xml`, `_rels/.rels`, `xl/workbook.xml`, `xl/_rels/workbook.xml.rels`,
+`xl/worksheets/sheet1.xml` с inline-строками; без стилей), данные — те же, что CSV. В этом
+режиме тест XLSX читает ZIP/XML напрямую (без POI). Без плана B модуль блокируется.
+
+---
+
+## 15. P1-модули (M9…M13)
+
+> Правила те же, что §9: модуль компилируется и тестируется отдельно, зависимости — только
+> назад. P0-файлы правятся **только** добавлением методов/полей, перечисленных ниже.
+
+### M9 — Employees admin + Catalog CRUD
+
+**Target files:**
+
+- `employee/web/EmployeeController.java` [M] (`@Validated`, 5 P1-эндпоинтов), `employee/service/EmployeeService.java` [M],
+  `employee/mapper/EmployeeMapper.java` [M], `employee/repository/EmployeeRepository.java` [M],
+  `employee/repository/EmployeeSpecifications.java` [+],
+  `employee/web/dto/EmployeeUpdateRequest.java` [+], `employee/web/dto/ResetPasswordRequest.java` [+]
+- `catalog/web/CatalogController.java` [M], `catalog/service/CatalogService.java` [M],
+  `catalog/mapper/CatalogMapper.java` [M],
+  `catalog/web/dto/SpotRequest.java` [+], `catalog/web/dto/InventoryTypeRequest.java` [+],
+  `catalog/web/dto/RepairCenterResponse.java` [+]
+- `common/error/ErrorCode.java` [M] (`ENTITY_IN_USE`), `common/web/SortParameters.java` [+],
+  `common/web/SortWhitelist.java` [M] (`SortWhitelist.EMPLOYEE`)
+- репозитории: `InStockRepository`, `RentRepository`, `TransferRepository`, `PricingRepository`,
+  `InventoryRepository`, `PurchaseRepository`, `RepairCenterRepository` [M] — методы из §14.4
+- тесты: `src/test/java/ru/itmo/is/m9/**` (owner — `test-designer`)
+
+**Dependencies:** P0 M1–M3 (сущности, security, errors), M2 (employees).
+
+**Responsibilities:** FR-EMP-2…6, FR-CAT-3/4/5/7/8/9/10 — по §14.3/§14.4.
+
+**Verification criteria:**
+
+1. `.\gradlew.bat test --tests "ru.itmo.is.m9.*"` — зелёный.
+2. `GET /api/employees` MANAGER: пагинация/фильтры/`search`/`sort`; CLIENT/EMPLOYEE → `403`;
+   без токена → `401`.
+3. `PATCH /employees/{id}`: absent vs `null` (в т.ч. снятие точки), `EMAIL_TAKEN` (409),
+   `404`, пустое тело → `400 field=body`.
+4. `DELETE /employees/{id}`: `204`; `Rent.EmployeeID` стал `NULL` (проверка SQL).
+5. `reset-password`: вход с новым паролем работает, старый refresh отозван (`401 REFRESH_TOKEN_INVALID`).
+6. `POST/PATCH /spots`, `/inventory-types`: `201/200`, `400` на пустые/длинные значения,
+   `durabilityDays` round-trip (730), `PATCH` с `null` очищает `Durability`.
+7. `DELETE /spots/{id}`: `409 ENTITY_IN_USE` при `InStock`/`Rent`/`Transfer`/`Pricing`;
+   `DELETE /inventory-types/{id}`: `409` при `Inventory`/`Purchase`.
+8. `GET /api/repair-centers` EMPLOYEE → `200`, отсортировано по `id`; CLIENT → `403`.
+9. `EmployeeListIT` — число SQL не зависит от `size` (3).
+10. Регресс P0 (`clean build`) не сломан.
+
+**Risks:** pre-check + гонка FK (см. `OI-P1-2`); `sort` через raw-параметры тем же способом, что
+`InventoryController.rawSortParameters`;
+`email` уникальность в двух таблицах (гонка с регистрацией клиента — OQ-1).
+
+---
+
+### M10 — Inventory extras
+
+**Target files:**
+
+- `inventory/web/InventoryController.java` [M] (4 эндпоинта),
+  `inventory/service/InventoryService.java` [M] (`setPricing`),
+  `inventory/service/InventoryHistoryService.java` [+],
+  `inventory/service/InventoryInsightsService.java` [+],
+  `inventory/mapper/InventoryExtrasMapper.java` [+],
+  `inventory/web/dto/HistoryEntryResponse.java` [+],
+  `inventory/web/dto/PricingRequest.java` [+],
+  `inventory/web/dto/AttentionItemResponse.java` [+],
+  `inventory/web/dto/RepairRecommendationResponse.java` [+],
+  `common/api/RepairActionApi.java` [+]
+- репозитории: `PurchaseRepository`, `RentRepository`, `RepairRequestRepository`,
+  `WriteOffRepository` [M] (`findAllByInventoryId`, `findTopBy...`);
+  `InventoryRepository` [M] (`findPlacementHeader`), `inventory/repository/PlacementHeaderRow.java` [+]
+- тесты: `src/test/java/ru/itmo/is/m10/**`
+
+**Dependencies:** P0 M1, M4, M6 (entities/repos, `InventoryBatchLoader`, `AccessGuard`).
+
+**Responsibilities:** FR-INV-6/7/8/9 — по §14.5.
+
+**Verification criteria:**
+
+1. `.\gradlew.bat test --tests "ru.itmo.is.m10.*"`.
+2. History: 4 типа записей, сортировка `date desc,type asc,ref desc`; `404`; `403`
+   для чужой точки; пустой массив при отсутствии записей.
+3. Pricing upsert: вставка и обновление существующей `(inventoryId, spotId)`; `404`
+   на предмет/точку; `400` на `price<0`.
+4. Attention: попадают `damaged`, `needs_repair`, `in_repair`, `bookingpercent>=70`;
+   `reason` в фиксированном порядке; `spotId`-фильтр; MANAGER-only.
+5. Recommendation: все 5 правил (включая `WRITE_OFF` по цене/ресурсу и `DEFER`),
+   `reasons[]` непуст; `404`.
+6. Число SQL: history ≤6, attention ≤5, recommendation ≤6 (P1-03).
+7. Регресс P0 зелёный.
+
+**Risks:** route `/inventory/attention` vs `/inventory/{id}` (D-P1-02 — проверить тестом);
+`Purchase.date`/`WriteOff.date` — `LocalDate`, время 00:00; `0` в `RepairRequest.price` —
+не «бесплатно», а «не оценено».
+
+---
+
+### M11 — Transfers remove/cancel + Notifications read-all/create
+
+**Target files:**
+
+- `transfer/web/TransferController.java` [M], `transfer/service/TransferService.java` [M],
+  `transfer/repository/PackageItemRepository.java` [M]
+- `notification/web/NotificationController.java` [M],
+  `notification/service/NotificationService.java` [M] (+ `EntityManager` для
+  `refresh(notification)` после `saveAndFlush`: `createdAt` — `insertable=false`),
+  `notification/mapper/NotificationMapper.java` [M],
+  `notification/web/dto/NotificationCreateRequest.java` [+],
+  `notification/repository/AddressToRepository.java` [M]
+- тесты: `src/test/java/ru/itmo/is/m11/**`
+
+**Dependencies:** P0 M7 (transfers/notifications) + `EmployeeRepository` из M1 (проверка
+существования получателей). M9 **не требуется** (модуль не зависит от employees admin).
+
+**Responsibilities:** FR-TRF-7/8, FR-NTF-4/5 — по §14.6/§14.7.
+
+**Verification criteria:**
+
+1. `.\gradlew.bat test --tests "ru.itmo.is.m11.*"`.
+2. removeItem: `200`; `Package` удалён; `InStock(sender, inv)` восстановлен;
+   `Inventory.state='available'`; `404` (transfer/строка), `403`, `409` вне `created`.
+3. cancel: `200` из `created` и `in_transit`; `409` из `delivered/cancelled`;
+   все предметы возвращены на точку-отправителя; строки `Package` сохранены.
+4. read-all: `204`, все `isRead=true`, `readAt` заполнен; повтор идемпотентен.
+5. create: `201`, `AddressTo` для каждого получателя, `createdAt` заполнен, `isRead=false`;
+   `404` при несуществующем сотруднике; `400` при пустом/дублирующемся `employeeIds`.
+6. Компенсации атомарны: сбой на середине списка не оставляет частичных изменений.
+7. Регресс P0 зелёный.
+
+**Risks:** `trg_package_add_item` не срабатывает на DELETE — только явная компенсация;
+`InStock` может уже существовать (проверять перед вставкой); `Transfer.status` менять
+через JPA-сущность + `saveAndFlush`.
+
+---
+
+### M12 — Analytics financial/inventory/reports/export
+
+**Target files:**
+
+- `analytics/web/AnalyticsController.java` [M] (`@Validated`; 4 P1-эндпоинта),
+  `analytics/service/AnalyticsService.java` [M],
+  `analytics/service/ReportService.java` [+],
+  `analytics/export/CsvReportWriter.java` [+],
+  `analytics/export/XlsxReportWriter.java` [+],
+  `analytics/repository/AnalyticsRepository.java` [M],
+  `analytics/repository/InventoryReportRow.java` [+],
+  `analytics/web/dto/FinancialRowResponse.java` [+],
+  `analytics/web/dto/FinancialReportResponse.java` [+],
+  `analytics/web/dto/InventoryReportRowResponse.java` [+],
+  `analytics/web/dto/InventoryReportResponse.java` [+],
+  `analytics/web/dto/ReportResponse.java` [+],
+  `analytics/export/ReportFile.java` [+]
+- `common/api/ReportTypeApi.java` [+], `common/api/ExportFormatApi.java` [+]
+- `build.gradle` [M] (POI)
+- тесты: `src/test/java/ru/itmo/is/m12/**`
+
+**Dependencies:** P0 M8 (`AnalyticsRepository`, `AnalyticsService`, `DbClock`).
+
+**Responsibilities:** FR-ANL-2/3/4/5 — по §14.8.
+
+**Verification criteria:**
+
+1. `.\gradlew.bat test --tests "ru.itmo.is.m12.*"`.
+2. Financial: 3 строки в порядке, `profit = income - expenses`, `from>to` → `400`,
+   EMPLOYEE/CLIENT → `403`.
+3. Inventory: строки по (type,size), корректные счётчики на seed; `typeId`/`spotId`
+   фильтры; `utilizationPercent` scale 2; пустой результат допустим.
+4. Reports: `FINANCIAL`/`INVENTORY` — точные `columns`, `rows`, `totals`; `generatedAt`
+   заполнен; отсутствие `type` → `400`.
+5. Export CSV: `Content-Type text/csv`, `Content-Disposition` с именем, парсинг строк,
+   экранирование `,`/`"`/перевода строки; XLSX читается POI (заголовки + данные + итоги).
+6. Неизвестный `format`/`type` → `400`; `403` для не-MANAGER.
+7. Число SQL на отчёт фиксировано (без роста от числа строк).
+8. Регресс P0 зелёный.
+
+**Risks:** POI-версия (`OI-P1-8`); `byte[]` в памяти (объём данных мал); `Content-Disposition`
+не экспонируется CORS (клиент может игнорировать имя файла) — `OI-P1-9`.
+
+---
+
+### M13 — Analytics forecast / transfer-advice (+ `DemandForecast`)
+
+**Target files:**
+
+- `analytics/domain/DemandForecast.java` [+], `analytics/domain/DemandForecastId.java` [+]
+- `analytics/repository/DemandForecastRepository.java` [+],
+  `analytics/repository/ForecastAggregateRow.java` [+],
+  `analytics/repository/AvailableStockRow.java` [+],
+  `analytics/repository/AnalyticsRepository.java` [M]
+- `analytics/service/ForecastService.java` [+],
+  `analytics/service/TransferAdviceService.java` [+],
+  `analytics/web/AnalyticsController.java` [M],
+  `analytics/web/dto/ForecastItemResponse.java` [+],
+  `analytics/web/dto/TransferAdviceResponse.java` [+],
+  `common/api/DemandLevelApi.java` [+]
+- тесты: `src/test/java/ru/itmo/is/m13/**`
+
+**Dependencies:** M12 (аналитика, `AnalyticsRepository`), P0 M1 (маппинг, ошибки).
+
+**Responsibilities:** FR-ANL-6/7 — по §14.9/§14.10.
+
+**Verification criteria:**
+
+1. `.\gradlew.bat test --tests "ru.itmo.is.m13.*"`.
+2. `DemandForecast` читается/пишется (composite key), `forecastDate` — `LocalDate`.
+3. Forecast: фильтры `from/to/spotId`, сортировка, `demandLevel` по правилам OI-P1-14;
+   `from>to` → `400`; пустой набор → `[]`.
+4. Transfer advice: `horizonDays` 1..30, `400` вне диапазона; жадное распределение
+   (детерминированный порядок, `amount = min(deficit, surplus)`), `profitable=true`,
+   `estimatedTransferCost/expectedRevenue = null`.
+5. `reset.sql` содержит forecast-строки (см. §16.2), иначе тесты создают данные через API/SQL.
+6. Регресс P0 + M9–M12 зелёный.
+
+**Risks:** эвристика `demandLevel`/advice не определена контрактом (`OI-P1-5`, `OI-P1-7`);
+`Size` в PK — `Float`, сравнение точное; `DemandForecast` seed есть только в `db/02_seed.sql`.
+
+---
+
+## 16. P1 test plan
+
+### 16.1. Инфраструктура
+
+- Переиспользуются `AbstractIntegrationTest`, `PostgresSupport`, `ApiTestClient`,
+  `TestTokens`, `ProblemAssertions`; HTTP — `TestRestTemplate` на `/api/...` (без MockMvc).
+- Пакеты тестов: `ru.itmo.is.m9.*` … `ru.itmo.is.m13.*` (по модулю).
+- `@Min/@Max` на `page/size` и enum UPPERCASE — как в P0.
+- Ошибки проверяются как `application/problem+json` с `code`/`instance`/`errors[]`.
+
+### 16.2. Изменение `src/test/resources/db/reset.sql` (owner — `test-designer`)
+
+Добавить **после** `setval`-блока (не меняя P0-строки):
+
+```sql
+INSERT INTO demandforecast (inventorytype, spotid, size, amount, forecastdate) VALUES
+ (1,1,155,5,CURRENT_DATE + 1), (1,1,160,4,CURRENT_DATE + 1),
+ (2,1,170,3,CURRENT_DATE + 1), (1,2,155,2,CURRENT_DATE + 1), (2,2,170,6,CURRENT_DATE + 1),
+ (1,1,155,7,CURRENT_DATE + 2), (1,1,160,6,CURRENT_DATE + 2),
+ (2,1,170,4,CURRENT_DATE + 2), (1,2,155,3,CURRENT_DATE + 2), (2,2,170,5,CURRENT_DATE + 2),
+ (1,1,155,4,CURRENT_DATE + 3), (1,1,160,3,CURRENT_DATE + 3),
+ (2,1,170,2,CURRENT_DATE + 3), (1,2,155,2,CURRENT_DATE + 3), (2,2,170,4,CURRENT_DATE + 3)
+ON CONFLICT (inventorytype, spotid, size, forecastdate) DO UPDATE SET amount = EXCLUDED.amount;
+```
+
+Значения идентичны `db/02_seed.sql` (15 строк). `TRUNCATE` уже очищает `demandforecast`.
+
+**P1-06: фикстуры для M10/M12/M13 (owner — `test-designer`).** Базовый `reset.sql` **не
+расширяется** бизнес-строками (кроме forecast выше), чтобы не менять ожидания P0; данные
+создаются внутри теста и изолируются следующим `reset.sql`.
+
+| Тест | Как создать данные (точные шаги) |
+|---|---|
+| `InventoryAttentionIT` (bp ≥ 70) | `POST /inventory/purchases` под MANAGER: `{items:[{typeId:1,size:160,bookingPercent:85,purchasePrice:20000,source:"TestShop",spotId:1,rentalPrice:1500}]}` → новый `inventoryId`; при необходимости `POST /inventory/{id}/damage` (для `DAMAGED`) |
+| `InventoryRecommendationIT` (`newItemPrice`, `repairCost`) | тот же purchase (`purchasePrice` = 20000); затем `POST /inventory/{id}/damage` + `PATCH /repair-requests/{rid}` `{price: 15000, status:"IN_PROGRESS"}` (15000 > 0.6·20000) → ожидать `WRITE_OFF`; для `REPAIR` — `price: 1000` |
+| `AnalyticsFinancialIT` (purchase) | purchase из строки выше в периоде `[from,to]` (`Purchase.Date = CURRENT_DATE`) |
+| `AnalyticsFinancialIT`/`AnalyticsReportsIT` (completed repair) | `POST /inventory/{id}/damage` → `PATCH /repair-requests/{rid}` `{price: 3000, status:"IN_PROGRESS"}` → `POST /repair-requests/{rid}/complete`; заявка попадает в `repairs`/`expenses` |
+| `TransferAdviceIT` (surplus) | 12× `POST /inventory/purchases` `{typeId:2,size:170,bookingPercent:10,purchasePrice:20000,source:"TestShop",spotId:1,rentalPrice:2000}` (surplus на точке 1; demand `(2,170)` из forecast: spot1=9, spot2=15) → ожидать совет `1→2`, `amount=3` |
+
+Все созданные `Inventory/Purchase/RepairRequest` остаются в БД до конца теста; следующий
+`@BeforeEach reset.sql` их удаляет. P0-инварианты (`inventory 1 = rented`,
+`inventory 5 = available`, три точки) не затрагиваются.
+
+### 16.3. Новые тест-классы
+
+| Модуль | Классы | Покрытие |
+|---|---|---|
+| M9 | `EmployeeListIT` (6) | пагинация, фильтры `position/spotId/search`, `sort`, 403 |
+| | `EmployeeGetIT` (3) | 200/404/403 |
+| | `EmployeeUpdateIT` (8) | presence-aware, `null`-семантика, `EMAIL_TAKEN`, 404 |
+| | `EmployeeDeleteIT` (3) | 204, 404, `Rent.EmployeeID=NULL` |
+| | `EmployeeResetPasswordIT` (4) | новый пароль, отзыв refresh, 400/404 |
+| | `CatalogSpotCrudIT` (8) | create/patch/delete, 400, 404, 409 (`InStock`/`Rent`/`Transfer`/`Pricing`) |
+| | `CatalogTypeCrudIT` (7) | create/patch (`durabilityDays` null/730), delete 409 |
+| | `RepairCenterListIT` (3) | 200/403, сортировка |
+| | `EmployeeQueryCountIT` (1) | SQL не растёт от `size` (3) |
+| M10 | `InventoryHistoryIT` (6) | 4 типа, сортировка, пустой список, 404 |
+| | `InventoryHistoryAccessIT` (3) | 403 чужая точка / нет `InStock` |
+| | `InventoryPricingIT` (5) | upsert, 400, 404 (предмет/точка) |
+| | `InventoryAttentionIT` (6) | критерии, `reason`, `spotId`, 403 |
+| | `InventoryRecommendationIT` (6) | 5 правил + `404` |
+| | `InventoryExtrasQueryCountIT` (2) | history ≤6, attention ≤5, recommendation ≤6 |
+| M11 | `TransferRemoveItemIT` (6) | 200/404/403/409, компенсация |
+| | `TransferCancelIT` (6) | оба статуса, 409, возврат всех предметов, `Package` сохранён |
+| | `NotificationReadAllIT` (4) | 204, `isRead`/`readAt`, идемпотентность |
+| | `NotificationCreateIT` (7) | 201, несколько `AddressTo`, 400 (пусто/дубликаты), 404, 403 |
+| M12 | `AnalyticsFinancialIT` (5) | 3 строки, totals, 400, 403 |
+| | `AnalyticsInventoryIT` (6) | счётчики, фильтры, utilization |
+| | `AnalyticsReportsIT` (6) | columns/rows/totals, `type` отсутствует → 400 |
+| | `AnalyticsExportCsvIT` (4) | Content-Type/Disposition, парсинг, экранирование |
+| | `AnalyticsExportXlsxIT` (4) | POI-чтение, заголовки/данные/итоги |
+| | `AnalyticsExportValidationIT` (3) | неизвестный `format`/`type` → 400, 403 |
+| M13 | `DemandForecastMappingIT` (2) | composite key, `forecastDate` |
+| | `ForecastIT` (6) | фильтры, сортировка, `demandLevel`, 400 |
+| | `TransferAdviceIT` (6) | `horizonDays` 1..30, распределение, порядок, `400` |
+| | `AnalyticsQueryCountIT` (2) | forecast ≤3, advice ≤4 |
+
+### 16.4. Регрессия и приёмка
+
+```
+docker info
+.\gradlew.bat clean compileJava
+.\gradlew.bat test --tests "ru.itmo.is.m9.*"
+.\gradlew.bat test --tests "ru.itmo.is.m10.*"
+.\gradlew.bat test --tests "ru.itmo.is.m11.*"
+.\gradlew.bat test --tests "ru.itmo.is.m12.*"
+.\gradlew.bat test --tests "ru.itmo.is.m13.*"
+.\gradlew.bat test --tests "ru.itmo.is.scope.*"     # P2ScopeIT (P1-01)
+.\gradlew.bat clean build          # P1 + полный регресс P0 (371+)
+```
+
+Приёмка модуля = новый пакет (`mN.*`) + `ru.itmo.is.scope.*` + `clean build`.
+
+**Правила миграции P0-тестов (P1-01):**
+
+- **P0 business/contract-тесты не меняются** (auth, catalog read, availability, inventory P0,
+  bookings, rents, repairs, transfers P0, notifications P0, dashboard, AC-CROSS).
+- P0 **scope-тесты**, проверявшие отсутствие **P1-путей**, переводятся в P1: ассерты удаляются
+  из P0-классов; соответствующие позитивные проверки появляются в P1-тестах.
+- **P2-ассерты сохраняются** и переносятся в единый `P2ScopeIT`.
+- Владелец миграции — **`test-designer`** (единственный владелец `src/test/**`); `engineer`
+  тесты не правит.
+- При конфликте фикстур — правка только `reset.sql` с сохранением P0-инвариантов
+  (`inventory 1 = rented`, `inventory 5 = available`, три точки).
+
+### 16.5. Миграция P0 scope-тестов (P1-01, owner — `test-designer`)
+
+| Файл (P0) | Что делать |
+|---|---|
+| `src/test/java/ru/itmo/is/m3/CatalogIT.java` | Удалить метод `absentCatalogOperationsAreNotImplemented` (или все ассерты P1-путей в нём): `POST/PATCH/DELETE /spots`, `POST/PATCH/DELETE /inventory-types`, `GET /repair-centers`. P0-проверки `spotsArePublicAndSortedById`, `spotByIdIsReturned`, `unknownSpotIsNotFound`, `inventoryTypesArePublicAndSortedByName`, `invalidAuthorizationOnPublicCatalogEndpointsIsIgnored` **не менять**. |
+| `src/test/java/ru/itmo/is/m4/InventoryScopeIT.java` | Удалить класс целиком (все его ассерты — P1: `history`, `pricing`, `attention`, `repair-recommendation`). Замена — позитивные тесты `m10/*`. |
+| `src/test/java/ru/itmo/is/m7/NotificationScopeIT.java` | Удалить `p1NotificationOperationsAreAbsent`. Метод `p1OperationsDoNotChangeNotificationState` перенести в `m11/NotificationReadAllIT` и **инвертировать** (после `POST /notifications/read-all` `isRead=true`, `readAt` заполнен, счётчик уменьшился). |
+| `src/test/java/ru/itmo/is/scope/P2ScopeIT.java` (новый) | Единый P2-scope: `/clients*`, `/opponents*`, repair-centers CRUD, `forecast/refresh`, `pricing-recommendation` → `404/405`. P1-пути здесь **не** проверяются как отсутствующие. |
+
+`P2ScopeIT` (MANAGER-токен, `TestRestTemplate`, пакет `ru.itmo.is.scope`):
+
+```text
+GET    /clients                          -> 404/405
+GET    /clients/1                        -> 404/405
+GET    /clients/1/history                -> 404/405
+GET    /opponents                        -> 404/405
+POST   /opponents                        -> 404/405
+PATCH  /opponents/1                      -> 404/405
+DELETE /opponents/1                      -> 404/405
+GET    /opponents/1/prices               -> 404/405
+PUT    /opponents/1/prices               -> 404/405
+POST   /repair-centers                   -> 404/405
+PATCH  /repair-centers/1                 -> 404/405
+DELETE /repair-centers/1                 -> 404/405
+POST   /analytics/forecast/refresh       -> 404/405
+GET    /analytics/pricing-recommendation -> 404/405
+```
+
+Контроль: `GET /repair-centers` (P1) должен вернуть `200` в `m9/RepairCenterListIT`, а не `404`.
+
+### 16.6. Миграция P0 unit-теста (P1-02, owner — `test-designer`)
+
+`src/test/java/ru/itmo/is/unit/ErrorMappingTest.java`, метод
+`errorCodeTableMatchesContract`:
+
+- добавить `assertMapping(ErrorCode.ENTITY_IN_USE, 409);`
+- заменить `assertThat(ErrorCode.values()).hasSize(15)` на `hasSize(16)`.
+
+Это **расширение контракта** (OI-P1-1), а не ослабление: количество кодов растёт на один,
+все прежние маппинги сохраняются. Другие P0-unit-тесты не меняются.
+
+---
+
+## 17. P1 Open Issues
+
+| ID | Вопрос | Временное правило (в документе) |
+|---|---|---|
+| OI-P1-1 | Контракт не задаёт `code` для `409` при удалении справочников (REQ FR-CAT-5/9, OQ-9). | Введён `ErrorCode.ENTITY_IN_USE(409)`. Требует подтверждения. |
+| OI-P1-2 | Гонка между предпроверкой и `DELETE` (FK `RESTRICT`) даёт `DataIntegrityViolationException` → `500`. | Принято: предпроверки в сервисе; `500` при гонке. Альтернатива — расширить `DbConstraintTranslator` (меняет P0). |
+| OI-P1-3 | `GET /analytics/inventory`: `from/to` не влияют на счётчики (нет истории состояний). | Считается текущее состояние; `from/to` валидируются и возвращаются. |
+| OI-P1-4 | `GET /inventory/attention`: критерии/порог не определены. | `damaged` ИЛИ `needs_repair`/`in_repair` ИЛИ `bookingpercent >= 70`; `reason` — фиксированный список. |
+| OI-P1-5 | `GET /inventory/{id}/repair-recommendation`: эвристика не определена. | Правила §14.5 (0.6 от цены нового, остаток ресурса, состояние). |
+| OI-P1-6 | `POST /notifications`: `isRead/readAt` в ответе для созданного уведомления. | `isRead=false`, `readAt=null` («никем не прочитано»); дубликаты `employeeIds` → `400`. |
+| OI-P1-7 | `transfer-advice`: экономика (`estimatedTransferCost`, `expectedRevenue`, `profitable`) не определена. | `null`/`null`, `profitable = amount > 0`, жадное распределение deficit/surplus. |
+| OI-P1-8 | `poi-ooxml:5.4.1` может не резолвиться в среде. | Блокер: engineer сообщает координатору; версия молча не меняется. |
+| OI-P1-9 | `Content-Disposition` не входит в `Access-Control-Expose-Headers` P0-CORS. | Клиент может не увидеть имя файла; менять P0-CORS не требуется. Подтвердить при необходимости. |
+| OI-P1-10 | `GET /inventory/{id}/history`: доступ для предмета без `InStock` (в перевозке) и строковые значения `type`/`description`/`amount`. | `403` для не-MANAGER (fail-closed); `type ∈ {PURCHASE,RENT,REPAIR,WRITE_OFF}`; `description/amount` — по таблице §14.5. |
+| OI-P1-11 | `PATCH /inventory-types/{id}` с `durabilityDays=null` — очистка или «не менять»? | Полная замена: `null` очищает `Durability` (схема `InventoryTypeRequest` не имеет presence-флагов). |
+| OI-P1-12 | `GET /employees` `sort`-поля не перечислены в контракте. | Белый список `id,name,email,position`, default `id,asc`. |
+| OI-P1-13 | `POST /spots`/`PATCH`: тримминг адреса/названия. | Тримминг; пустое после trim → `400`. |
+| OI-P1-14 | `GET /analytics/forecast`: пороги `demandLevel` не определены. | Относительно максимума набора: `PEAK ≥0.8·max`, `HIGH ≥0.6·max`, `MEDIUM ≥0.3·max`, иначе `LOW`. |
+
+---
+
+## 18. P1 Change log (audit cycle 1)
+
+| ID | Что изменено в PLAYBOOK |
+|---|---|
+| P1-01 | §16.4 переписан: P0 business/contract-тесты не меняются; P0 scope-тесты для P1-путей мигрируют в P1; P2-ассерты сохраняются. Добавлен §16.5 с точными файлами/методами (`m3/CatalogIT.absentCatalogOperationsAreNotImplemented`, `m4/InventoryScopeIT` — удалить, `m7/NotificationScopeIT` — удалить/перенести, новый `scope/P2ScopeIT`) и перечнем P2-маршрутов. Владелец — `test-designer`. |
+| P1-02 | Добавлен §16.6: `ErrorMappingTest.errorCodeTableMatchesContract` → `hasSize(16)` + `assertMapping(ErrorCode.ENTITY_IN_USE, 409)`; это расширение контракта (OI-P1-1), не ослабление. Владелец — `test-designer`. |
+| P1-03 | §14.5: history — 1 запрос заголовка (`InventoryRepository.findPlacementHeader`, JPQL `PlacementHeaderRow`) + 4 источника = 6 (бюджет ≤6); attention — ≤5; §M10 и §16.3 обновлены. `InventoryBatchLoader` в history не используется. |
+| P1-04 | §14.2: `@Validated` на `EmployeeController`/`AnalyticsController`; `@Valid` на `ResetPasswordRequest`, `SpotRequest`, `InventoryTypeRequest`, `PricingRequest`, `NotificationCreateRequest`. Отражено в target-файлах M9/M12. |
+| P1-05 | §14.5/§14.6: убраны несуществующие all-args конструкторы; `Pricing`/`InStock` создаются через no-arg + `setId`/`setPrice` (подтверждено кодом P0). |
+| P1-06 | §16.2: точные рецепты фикстур для M10/M12/M13 (bp≥70, purchase+repair с `price>0`, completed repair, surplus 12×purchase) через API внутри теста; глобальный `reset.sql` расширяется только forecast-строками (без изменения P0-ожиданий). Owner — `test-designer`. |
+| P1-07 | §14.10: явные `@Table(name="demandforecast")` и `@Column` для `DemandForecast`/`DemandForecastId` (`inventorytype`, `spotid`, `size`, `forecastdate`, `amount`). |
+| P1-08 | §14.2 D-P1-06 и §M9 Risks: ссылка на подход `InventoryController.rawSortParameters` вместо «D-01». |
+| P1-09 | §14.11: precheck `gradlew dependencies` + `Select-String poi-ooxml` до начала M12; план B (XLSX через `ZipOutputStream` + минимальный OOXML, тест читает ZIP/XML) только по согласованию; иначе блокер. |
+| P1-10 | §14.8: `GET /analytics/inventory` — `from/to` только валидируются и эхо-возвращаются; счётчики всегда текущие (P1-10, OI-P1-3). |
+| P1-11 | §M11 target files: `NotificationService` + `EntityManager.refresh(notification)` после `saveAndFlush` (`createdAt` — `insertable=false`). |
+| P1-12 | §14.5: `condition IS NULL → GOOD`; в attention `DAMAGED` не срабатывает на `null`; в recommendation правило 4 учитывает `null` как `GOOD`. |

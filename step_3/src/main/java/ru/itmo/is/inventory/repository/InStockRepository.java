@@ -16,4 +16,6 @@ public interface InStockRepository extends JpaRepository<InStock, InStockId> {
     long countByIdInventoryId(long inventoryId);
 
     void deleteByIdSpotIdAndIdInventoryId(long spotId, long inventoryId);
+
+    boolean existsByIdSpotId(long spotId);
 }

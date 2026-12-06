@@ -9,4 +9,6 @@ import java.util.List;
 public interface RepairCenterRepository extends JpaRepository<RepairCenter, Long> {
 
     List<RepairCenter> findAllByIdIn(Collection<Long> ids);
+
+    List<RepairCenter> findAllByOrderByIdAsc();
 }

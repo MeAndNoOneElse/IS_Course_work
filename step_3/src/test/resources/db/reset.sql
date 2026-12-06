@@ -85,3 +85,15 @@ SELECT setval(pg_get_serial_sequence('purchase', 'id'), 1, false);
 SELECT setval(pg_get_serial_sequence('writeoff', 'id'), 1, false);
 SELECT setval(pg_get_serial_sequence('transfer', 'id'), 1, false);
 SELECT setval(pg_get_serial_sequence('package', 'id'), 1, false);
+-- ----------------------------------------------------------------------------
+-- P1-06 / §16.2: demand forecast (значения идентичны db/02_seed.sql). TRUNCATE выше
+-- очищает demandforecast; строки добавлены для M12/M13 и не влияют на P0-ожидания.
+-- ----------------------------------------------------------------------------
+INSERT INTO demandforecast (inventorytype, spotid, size, amount, forecastdate) VALUES
+    (1, 1, 155, 5, CURRENT_DATE + 1), (1, 1, 160, 4, CURRENT_DATE + 1),
+    (2, 1, 170, 3, CURRENT_DATE + 1), (1, 2, 155, 2, CURRENT_DATE + 1), (2, 2, 170, 6, CURRENT_DATE + 1),
+    (1, 1, 155, 7, CURRENT_DATE + 2), (1, 1, 160, 6, CURRENT_DATE + 2),
+    (2, 1, 170, 4, CURRENT_DATE + 2), (1, 2, 155, 3, CURRENT_DATE + 2), (2, 2, 170, 5, CURRENT_DATE + 2),
+    (1, 1, 155, 4, CURRENT_DATE + 3), (1, 1, 160, 3, CURRENT_DATE + 3),
+    (2, 1, 170, 2, CURRENT_DATE + 3), (1, 2, 155, 2, CURRENT_DATE + 3), (2, 2, 170, 4, CURRENT_DATE + 3)
+ON CONFLICT (inventorytype, spotid, size, forecastdate) DO UPDATE SET amount = EXCLUDED.amount;

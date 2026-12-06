@@ -11,4 +11,6 @@ public interface TransferRepository extends JpaRepository<Transfer, Long>,
         JpaSpecificationExecutor<Transfer> {
 
     List<Transfer> findAllByIdIn(Collection<Long> ids);
+
+    boolean existsBySenderSpotIdOrRecipientSpotId(long senderSpotId, long recipientSpotId);
 }

@@ -13,6 +13,8 @@ public interface RentRepository extends JpaRepository<Rent, Long> {
 
     Optional<Rent> findById(long id);
 
+    boolean existsBySpotId(long spotId);
+
     @Query(value = """
             SELECT r.* FROM rent r
             WHERE (:spotId IS NULL OR r.spotid = :spotId)

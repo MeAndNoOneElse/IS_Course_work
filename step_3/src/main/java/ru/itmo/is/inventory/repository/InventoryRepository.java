@@ -16,6 +16,8 @@ public interface InventoryRepository extends JpaRepository<Inventory, Long>,
 
     List<Inventory> findAllByIdIn(Collection<Long> ids);
 
+    boolean existsByTypeId(long typeId);
+
     long countByState(InventoryStateDb state);
 
     @Query("""
