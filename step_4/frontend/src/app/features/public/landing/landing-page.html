@@ -1,0 +1,120 @@
+<section class="gp-landing">
+  <section class="gp-landing__hero">
+    <div class="gp-landing__hero-copy">
+      <h1 class="gp-landing__title">Горный прокат</h1>
+      <p class="gp-landing__lede">
+        Лыжи, сноуборды и снаряжение напрокат — проверьте доступность и забронируйте
+        инвентарь на нужные даты.
+      </p>
+      <div class="gp-actions">
+        <button type="button" class="gp-button gp-button--primary" (click)="goSearch()">
+          Найти инвентарь
+        </button>
+        @if (session.isStaff()) {
+          <button type="button" class="gp-button gp-button--secondary" (click)="goStaff()">
+            В служебную часть
+          </button>
+        }
+      </div>
+    </div>
+
+    <svg
+      class="gp-landing__illustration"
+      viewBox="0 0 320 220"
+      role="img"
+      aria-label="Горный пейзаж"
+    >
+      <rect width="320" height="220" fill="var(--gp-blue-50)" />
+      <path d="M0 200L86 84l44 60 30-38 88 94H0z" fill="var(--gp-blue-300)" opacity="0.55" />
+      <path d="M32 220L138 52l42 64 28-30 80 134H32z" fill="var(--gp-blue-600)" />
+      <path d="M138 52l16 25 12-14 14 21-28 20-18 12-14-18 18-46z" fill="#FFFFFF" opacity="0.8" />
+      <circle cx="252" cy="48" r="20" fill="var(--gp-blue-300)" opacity="0.8" />
+    </svg>
+  </section>
+
+  <section class="gp-landing__block gp-panel" aria-labelledby="landing-stock-title">
+    <h2 id="landing-stock-title" class="gp-landing__block-title">Остатки по сети</h2>
+
+    @if (catalog.errorStock(); as problem) {
+      <gp-error-panel [problem]="problem" (retry)="retryStock()" />
+    } @else if (catalog.loadingStock()) {
+      <gp-loading-skeleton variant="text" [rows]="3" />
+    } @else if (stockRows().length === 0) {
+      <gp-empty-state icon="pi-box" title="Пока нет данных" />
+    } @else {
+      <gp-data-table
+        [value]="stockRows()"
+        [totalRecords]="stockRows().length"
+        [lazy]="false"
+        emptyMessage="Нет доступного инвентаря"
+      >
+        <ng-template pTemplate="header">
+          <tr>
+            <th scope="col">Точка</th>
+            <th scope="col">Тип</th>
+            <th scope="col">Размер</th>
+            <th scope="col" class="gp-landing__number">Доступно</th>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="body" let-row>
+          <tr>
+            <td>{{ row.spotAddress }}</td>
+            <td>{{ row.typeName }}</td>
+            <td>{{ row.size }}</td>
+            <td class="gp-landing__number">{{ row.availableCount }}</td>
+          </tr>
+        </ng-template>
+      </gp-data-table>
+    }
+
+    <p class="gp-landing__note">Доступно сейчас, без учёта броней на будущие даты</p>
+  </section>
+
+  <section class="gp-landing__block gp-panel" aria-labelledby="landing-spots-title">
+    <div class="gp-landing__block-head">
+      <h2 id="landing-spots-title" class="gp-landing__block-title">Точки проката</h2>
+      <a class="gp-link" routerLink="/spots">Все точки</a>
+    </div>
+
+    @if (catalog.errorSpots(); as problem) {
+      <gp-error-panel [problem]="problem" (retry)="retrySpots()" />
+    } @else if (catalog.loadingSpots()) {
+      <gp-loading-skeleton variant="cards" [rows]="3" />
+    } @else if (catalog.spots().length === 0) {
+      <gp-empty-state icon="pi-map-marker" title="Пока нет данных" />
+    } @else {
+      <div class="gp-grid">
+        @for (spot of catalog.spots(); track spot.id) {
+          <a class="gp-card gp-landing__card" [routerLink]="['/spots', spot.id]">
+            <span class="gp-landing__card-title">{{ spot.address }}</span>
+            <span class="gp-text-secondary">Точка №{{ spot.id }}</span>
+          </a>
+        }
+      </div>
+    }
+  </section>
+
+  <section class="gp-landing__block gp-panel" aria-labelledby="landing-types-title">
+    <div class="gp-landing__block-head">
+      <h2 id="landing-types-title" class="gp-landing__block-title">Типы инвентаря</h2>
+      <a class="gp-link" routerLink="/types">Все типы</a>
+    </div>
+
+    @if (catalog.errorTypes(); as problem) {
+      <gp-error-panel [problem]="problem" (retry)="retryTypes()" />
+    } @else if (catalog.loadingTypes()) {
+      <gp-loading-skeleton variant="cards" [rows]="4" />
+    } @else if (typeCards().length === 0) {
+      <gp-empty-state icon="pi-tags" title="Пока нет данных" />
+    } @else {
+      <div class="gp-grid">
+        @for (type of typeCards(); track type.id) {
+          <a class="gp-card gp-landing__card" [routerLink]="['/types']">
+            <span class="gp-landing__card-title">{{ type.name }}</span>
+            <span class="gp-text-secondary">Срок эксплуатации: {{ type.durabilityDays ?? '—' }}</span>
+          </a>
+        }
+      </div>
+    }
+  </section>
+</section>

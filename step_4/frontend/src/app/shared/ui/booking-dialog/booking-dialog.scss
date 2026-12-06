@@ -10,10 +10,29 @@
   color: var(--gp-text-secondary);
 }
 
+.gp-booking-form__question {
+  margin: 0;
+  font-size: var(--gp-font-sm);
+  color: var(--gp-text);
+}
+
 .gp-booking-form__error {
   margin: 0;
   font-size: var(--gp-font-sm);
   color: var(--gp-danger);
+}
+
+.gp-booking-form__detail {
+  margin: 0;
+  font-size: var(--gp-font-sm);
+  color: var(--gp-text-secondary);
+}
+
+.gp-booking-form__fields {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--gp-danger);
+  font-size: var(--gp-font-sm);
 }
 
 .gp-booking-form__actions {
@@ -43,4 +62,8 @@
   color: var(--gp-text);
   font-family: var(--gp-font-family);
   font-size: var(--gp-font-sm);
+}
+
+.gp-field__control[aria-invalid='true'] {
+  border-color: var(--gp-danger);
 }

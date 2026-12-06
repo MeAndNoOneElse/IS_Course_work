@@ -1,0 +1,58 @@
+<section class="gp-page gp-search-page">
+  <gp-page-header
+    title="Поиск инвентаря"
+    subtitle="Укажите точку, тип, размер и интервал — покажем свободные предметы."
+  />
+
+  <div class="gp-panel gp-search-page__form" id="search-form">
+    @if (dictionariesError(); as problem) {
+      <div class="gp-search-page__dictionaries-error">
+        <p class="gp-search-page__dictionaries-title">Не удалось загрузить справочники</p>
+        <gp-error-panel [problem]="problem" (retry)="retryDictionaries()" />
+      </div>
+    }
+
+    <gp-search-form
+      [spots]="catalog.spots()"
+      [types]="catalog.types()"
+      [sizes]="searchStore.sizes()"
+      [loadingDictionaries]="dictionariesError() !== null"
+      [loadingSizes]="searchStore.loadingSizes()"
+      [query]="searchStore.query()"
+      (search)="onSearch($event)"
+      (reset)="onReset()"
+      (spotChange)="onSpotChange($event)"
+      (typeChange)="onTypeChange($event)"
+    />
+
+    @if (searchStore.sizesError(); as sizesProblem) {
+      <p class="gp-search-page__sizes-error" role="alert">
+        {{ sizesProblem.status === 404 ? 'Точка не найдена' : 'Не удалось загрузить размеры' }}
+      </p>
+    }
+  </div>
+
+  <div class="gp-search-page__results">
+    <gp-search-results
+      [items]="searchStore.results()"
+      [loading]="searchStore.loading()"
+      [error]="searchStore.error()"
+      [canBook]="canBook()"
+      (book)="onBook($event)"
+      (retry)="onRetrySearch()"
+      (changeParams)="onChangeParams()"
+    />
+  </div>
+
+  @if (bookingItem(); as item) {
+    <gp-booking-dialog
+      [inventoryId]="item.inventoryId"
+      [start]="searchStore.query().start"
+      [end]="searchStore.query().end"
+      [visible]="dialogVisible()"
+      (visibleChange)="onDialogVisible($event)"
+      (created)="onBookingCreated($event)"
+      (stale)="onAvailabilityStale()"
+    />
+  }
+</section>

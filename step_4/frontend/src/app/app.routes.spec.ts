@@ -3,7 +3,7 @@ import type { Route } from '@angular/router';
 import { routes } from './app.routes';
 import { PublicShell } from './layout/public-shell/public-shell';
 import { StaffShell } from './layout/staff-shell/staff-shell';
-import { HomePlaceholder } from './features/shell/home-placeholder/home-placeholder';
+import { LandingPage } from './features/public/landing/landing-page';
 import { OverviewPlaceholder } from './features/shell/overview-placeholder/overview-placeholder';
 import { NotFoundPage } from './shared/pages/not-found-page/not-found-page';
 import { ForbiddenPage } from './shared/pages/forbidden-page/forbidden-page';
@@ -43,9 +43,9 @@ describe('app.routes (M1 skeleton)', () => {
     expect(publicRoute?.children?.some((route) => route.path === '**')).toBe(false);
   });
 
-  it('resolves "/" to HomePlaceholder', async () => {
+  it('resolves "/" to LandingPage', async () => {
     const home = childRoute(topRoute('') as Route, '');
-    expect(await resolveLoadComponent(home)).toBe(HomePlaceholder);
+    expect(await resolveLoadComponent(home)).toBe(LandingPage);
   });
 
   it('resolves "/forbidden" to ForbiddenPage', async () => {

@@ -1,0 +1,71 @@
+@if (error(); as problem) {
+  <div class="gp-search-results__error">
+    <gp-error-panel [problem]="problem" (retry)="retry.emit()" />
+    @if (problem.errors.length > 0) {
+      <ul class="gp-search-results__field-errors">
+        @for (fieldError of problem.errors; track fieldError.field + fieldError.message) {
+          <li>{{ fieldError.message }}</li>
+        }
+      </ul>
+    }
+  </div>
+} @else if (!loading() && items().length === 0) {
+  <gp-empty-state
+    icon="pi-search"
+    title="На выбранной точке нет подходящего инвентаря на эти даты"
+    description="Измените параметры поиска или выберите другой интервал."
+    actionLabel="Изменить параметры"
+    (action)="changeParams.emit()"
+  />
+} @else {
+  <gp-data-table
+    [value]="items()"
+    [loading]="loading()"
+    [totalRecords]="items().length"
+    [lazy]="false"
+    emptyMessage="На выбранной точке нет подходящего инвентаря на эти даты"
+  >
+    <ng-template pTemplate="header">
+      <tr>
+        <th scope="col">Предмет</th>
+        <th scope="col">Состояние</th>
+        <th scope="col">Износ</th>
+        <th scope="col">Тариф</th>
+        <th scope="col"></th>
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="body" let-item>
+      <tr>
+        <td>#{{ item.inventoryId }}</td>
+        <td>
+          <gp-status-badge [value]="item.condition" group="inventoryCondition" />
+        </td>
+        <td>{{ wearLabel(item) }}</td>
+        <td>{{ item.price | money }}</td>
+        <td class="gp-search-results__action">
+          @if (!hasPrice(item)) {
+            <span class="gp-sr-only" [id]="'no-price-' + item.inventoryId">
+              {{ noPriceTooltip }}
+            </span>
+          }
+          <button
+            type="button"
+            class="gp-button gp-button--primary"
+            [disabled]="!hasPrice(item)"
+            [pTooltip]="hasPrice(item) ? '' : noPriceTooltip"
+            tooltipPosition="top"
+            [tooltipDisabled]="hasPrice(item)"
+            [attr.aria-describedby]="hasPrice(item) ? null : 'no-price-' + item.inventoryId"
+            (click)="onBook(item)"
+          >
+            {{ bookLabel() }}
+          </button>
+        </td>
+      </tr>
+    </ng-template>
+  </gp-data-table>
+}
+
+<p class="gp-search-results__note">
+  Показаны предметы, свободные на выбранный интервал. Буфер 20 минут учитывается сервером.
+</p>

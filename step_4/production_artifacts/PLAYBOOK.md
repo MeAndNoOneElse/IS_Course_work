@@ -621,7 +621,7 @@ step_4/frontend/src/testing/
 ```text
 step_4/deploy/
 ├── README.md
-├── nginx.conf
+├── server.mjs
 ├── frontend/
 │   └── config.json
 └── dev/
@@ -4947,7 +4947,7 @@ Employee read-only repair-centers is covered by M6 damage-form tests, not M11 ad
 
 **Файлы:**
 
-- `step_4/deploy/README.md`, `deploy/nginx.conf`, `deploy/frontend/config.json`,
+- `step_4/deploy/README.md`, `deploy/server.mjs`, `deploy/frontend/config.json`,
   `deploy/dev/docker-compose.yml`, `deploy/dev/README.md`
 - `step_4/frontend/README.md` (финальная версия)
 - точечные правки SCSS/шаблонов по результатам проверок (без новых фич)
@@ -4990,7 +4990,7 @@ Employee read-only repair-centers is covered by M6 damage-form tests, not M11 ad
 
 - Все quality gates §11 зелёные.
 - Демо-сценарий пройден; негативные проверки (`409`, `400`, `403`, сеть) корректны.
-- `step_4/deploy` содержит рабочую инструкцию; nginx SPA-fallback; prod `config.json`.
+- `step_4/deploy` содержит рабочую инструкцию; Node static server с SPA fallback; отдельный порт; backend только `/api`; prod `config.json`.
 - NOT SUPPORTED U006/U008/U019 подтверждены; PARTIAL-ограничения зафиксированы.
 - `STATUS.md` содержит `UI-DEVIATION` (если были) и фактические отклонения.
 
@@ -5273,43 +5273,28 @@ java -jar step_3/build/libs/is-0.0.1-SNAPSHOT.jar
 Не менять backend-код. CORS для локального frontend — `http://localhost:4200`;
 для prod — добавить `http://<helios-host>:8080` в `CORS_ALLOWED_ORIGINS`.
 
-### 10.4. Production build и nginx
+### 10.4. Production build и Node static server
 
-`step_4/deploy/nginx.conf` (FreeBSD, порт-заглушка **8080**):
+Прод-статика отдаётся однофайловым Node-сервером без зависимостей.
 
-```nginx
-server {
-    listen 8080;
-    server_name _;
-    charset utf-8;
+`step_4/deploy/server.mjs` — контракт:
 
-    root /usr/local/www/gorny-prokat;
-    index index.html;
-
-    gzip on;
-    gzip_types text/plain text/css application/javascript application/json image/svg+xml;
-    gzip_min_length 1024;
-
-    location = /assets/config.json {
-        add_header Cache-Control "no-store, no-cache, must-revalidate";
-        try_files $uri =404;
-    }
-
-    location = /index.html {
-        add_header Cache-Control "no-cache";
-    }
-
-    location ~* \.(?:js|css|woff2|svg|ico|png)$ {
-        expires 30d;
-        add_header Cache-Control "public, immutable";
-        try_files $uri =404;
-    }
-
-    location / {
-        try_files $uri $uri/ /index.html;
-    }
-}
-```
+- Node built-ins only (`http`, `fs/promises`, `path`, `url`); устанавливается через `pkg install node`.
+- Запуск: `node server.mjs --port 8080 --root /usr/local/www/gorny-prokat`.
+  `--port` default **8080**; `--root` default `./browser` (рядом с `server.mjs`).
+- Отдаёт файлы из `root`; для путей без расширения, которых нет на диске, — SPA fallback
+  на `index.html`. Для отсутствующих файлов с расширением (`.js`, `.css`, `.svg`, `.json` и т.п.)
+  — `404`, без fallback.
+- `Cache-Control`:
+  - `/index.html` — `no-store`;
+  - `/assets/config.json` — `no-store, no-cache, must-revalidate`;
+  - `/assets/*` с hash в имени и корневые Angular-бандлы с hash (`main-<hash>.js`,
+    `styles-<hash>.css`, `chunk-<hash>.js`) — `public, max-age=31536000, immutable`;
+  - остальные статические файлы — разумный `no-cache`/короткий TTL.
+- `Content-Type`: `.js` → `text/javascript`, `.css` → `text/css`, `.svg` → `image/svg+xml`,
+  `.html` → `text/html; charset=utf-8`, `.json` → `application/json`, `.woff2`/`.ico`/`.png`
+  — соответствующие типы.
+- Не проксирует API: frontend использует абсолютный `apiBaseUrl` из `assets/config.json`.
 
 `step_4/deploy/frontend/config.json`:
 
@@ -5320,29 +5305,34 @@ server {
 }
 ```
 
-Заменить `helios-host` на фактический host. Frontend не использует прокси: API — абсолютный
-URL из `config.json`; CORS настраивается на backend.
+Заменить `helios-host` на фактический host. Backend `CORS_ALLOWED_ORIGINS` должен включать
+`http://<helios-host>:8080`. Frontend не использует прокси.
 
 Сборка/копирование:
 
 ```powershell
 cd step_4/frontend
 npm ci
-npm run build
+npm run build:prod
 # dist/frontend/browser/* → /usr/local/www/gorny-prokat/
 scp -r dist/frontend/browser/* user@helios:/usr/local/www/gorny-prokat/
+
+# сам сервер (один файл)
+scp step_4/deploy/server.mjs user@helios:/usr/local/www/server.mjs
 ```
 
-После копирования:
+Запуск на helios:
 
 ```bash
 # FreeBSD
-service nginx configtest
-service nginx reload
+pkg install node
+cd /usr/local/www
+node server.mjs --port 8080 --root /usr/local/www/gorny-prokat
 ```
 
-Проверка: `http://<helios-host>:8080/` открывает SPA; `assets/config.json` отдаётся
-с `no-store`; API-запросы идут на `:28190/api`; CORS разрешает `http://<helios-host>:8080`.
+Проверка: `http://<helios-host>:8080/` открывает SPA; `/assets/config.json` отдаётся
+с `no-store`; хэшированные бандлы — `immutable`; API-запросы идут на `:28190/api`;
+CORS разрешает `http://<helios-host>:8080`; бэкенд отдаёт только `/api`.
 
 ### 10.5. helios / SSH-туннель
 
@@ -5363,6 +5353,13 @@ npm test
 npm run test:coverage
 npm run size:report
 npm start          # dev server :4200
+```
+
+```bash
+# helios prod static server (FreeBSD; once)
+pkg install node
+cd /usr/local/www
+node server.mjs --port 8080 --root /usr/local/www/gorny-prokat
 ```
 
 ```powershell
@@ -5562,7 +5559,7 @@ Select-String -Path (Get-ChildItem src -Recurse -File -Include *.ts) `
 | NFR-UI-12 | M1: `DateUtil`, без UTC-конвертации |
 | NFR-UI-13 | M9: polling 45 с, hidden pause, visibility refresh |
 | NFR-UI-14 | M1: `RuntimeConfigService`, `provideAppInitializer` |
-| NFR-UI-15 | M12: nginx SPA-fallback, отдельный порт, CORS |
+| NFR-UI-15 | M12: Node static server с SPA fallback, отдельный порт, CORS |
 | NFR-UI-16 | M12: Vitest, HttpTestingController, coverage ≥70 % |
 | NFR-UI-17 | M1/M12: dev-only console, prod без токенов/стектрейсов |
 | NFR-UI-18 | все модули: nullable → «—», независимые блоки |
@@ -5656,7 +5653,8 @@ AC-UC-000…024 покрыты §13.3; сквозные AC-X-01…12 — quality
    backend на `:28190` и PostgreSQL 16 на `:5433`; финальная сверка helios — через
    SSH-туннель `:5432`.
 6. Документация: `step_4/frontend/README.md` (Node 22.23.5, `npm ci`, `npm start`,
-   `config.json`), `step_4/deploy/README.md`, `nginx.conf`, prod `config.json`,
+   `config.json`), `step_4/deploy/README.md`, `server.mjs` (Node static server с SPA fallback,
+   отдельный порт; backend только `/api`), prod `config.json`,
    список NOT SUPPORTED (U006, U008, U019) и PARTIAL-ограничений.
 7. Пользователь подтвердил демо и принял NOT SUPPORTED/PARTIAL; `STATUS.md` содержит
    фактические `UI-DEVIATION` (если были) и отклонения PB-D01…PB-D09, PB-D11 (accepted UI-DEVIATION).

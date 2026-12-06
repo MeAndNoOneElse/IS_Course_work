@@ -1,0 +1,35 @@
+.gp-search-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 24px 0 40px;
+}
+
+.gp-search-page__form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.gp-search-page__dictionaries-error {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gp-search-page__dictionaries-title {
+  margin: 0;
+  font-size: var(--gp-font-md);
+  font-weight: 600;
+  color: var(--gp-danger);
+}
+
+.gp-search-page__sizes-error {
+  margin: 0;
+  font-size: var(--gp-font-sm);
+  color: var(--gp-danger);
+}
+
+.gp-search-page__results {
+  min-height: 120px;
+}

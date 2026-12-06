@@ -1,0 +1,6 @@
+# Build/test artifacts (не коммитим)
+app_build/
+dist/
+coverage/
+node_modules/
+*.log

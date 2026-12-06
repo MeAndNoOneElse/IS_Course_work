@@ -1,0 +1,66 @@
+.gp-spot-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px 0 40px;
+}
+
+.gp-spot-detail__block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.gp-spot-detail__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.gp-spot-detail__title {
+  margin: 0;
+  font-size: var(--gp-font-lg);
+}
+
+.gp-spot-detail__number {
+  text-align: right;
+}
+
+.gp-spot-detail__note,
+.gp-spot-detail__hint,
+.gp-spot-detail__sizes {
+  margin: 0;
+  color: var(--gp-text-secondary);
+  font-size: var(--gp-font-sm);
+}
+
+.gp-spot-detail__note {
+  color: var(--gp-text-muted);
+  font-size: var(--gp-font-xs);
+}
+
+.gp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 360px;
+}
+
+.gp-field__label {
+  font-size: var(--gp-font-sm);
+  font-weight: 500;
+  color: var(--gp-text-secondary);
+}
+
+.gp-select {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--gp-border);
+  border-radius: var(--gp-radius-control);
+  background: var(--gp-white);
+  color: var(--gp-text);
+  font-family: var(--gp-font-family);
+  font-size: var(--gp-font-sm);
+}

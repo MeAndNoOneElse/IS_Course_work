@@ -1,0 +1,25 @@
+.gp-type-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px 0 40px;
+}
+
+.gp-type-list__action {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.gp-sort {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gp-sort:hover {
+  color: var(--gp-blue-700);
+}

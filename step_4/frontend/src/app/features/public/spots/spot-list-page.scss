@@ -1,0 +1,34 @@
+.gp-spot-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px 0 40px;
+}
+
+.gp-spot-list__toolbar {
+  max-width: 420px;
+}
+
+.gp-spot-list__number {
+  text-align: right;
+}
+
+.gp-spot-list__note {
+  margin: 0;
+  color: var(--gp-text-muted);
+  font-size: var(--gp-font-xs);
+}
+
+.gp-sort {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gp-sort:hover {
+  color: var(--gp-blue-700);
+}

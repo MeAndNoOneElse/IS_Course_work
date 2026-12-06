@@ -1,0 +1,39 @@
+<section class="gp-page gp-type-list">
+  <gp-page-header
+    title="Типы инвентаря"
+    subtitle="Справочник типов, доступных для проката."
+  />
+
+  @if (catalog.errorTypes(); as problem) {
+    <gp-error-panel [problem]="problem" (retry)="retry()" />
+  } @else {
+    <gp-data-table
+      [value]="rows()"
+      [loading]="catalog.loadingTypes()"
+      [totalRecords]="rows().length"
+      [lazy]="false"
+      emptyMessage="Типы не заданы"
+    >
+      <ng-template pTemplate="header">
+        <tr>
+          <th scope="col" (click)="toggleSort()">
+            <button type="button" class="gp-sort">Название</button>
+          </th>
+          <th scope="col">Срок эксплуатации</th>
+          <th scope="col"></th>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="body" let-type>
+        <tr>
+          <td>{{ type.name }}</td>
+          <td>{{ durability(type.durabilityDays) }}</td>
+          <td class="gp-type-list__action">
+            <button type="button" class="gp-button gp-button--secondary" (click)="find(type)">
+              Найти
+            </button>
+          </td>
+        </tr>
+      </ng-template>
+    </gp-data-table>
+  }
+</section>

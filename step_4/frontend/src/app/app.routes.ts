@@ -14,10 +14,34 @@ export const routes: Routes = [
       {
         path: '',
         loadComponent: () =>
-          import('./features/shell/home-placeholder/home-placeholder').then(
-            (module) => module.HomePlaceholder,
-          ),
+          import('./features/public/landing/landing-page').then((module) => module.LandingPage),
         title: 'Главная',
+      },
+      {
+        path: 'spots',
+        loadComponent: () =>
+          import('./features/public/spots/spot-list-page').then((module) => module.SpotListPage),
+        title: 'Точки проката',
+      },
+      {
+        path: 'spots/:id',
+        loadComponent: () =>
+          import('./features/public/spots/spot-detail-page').then(
+            (module) => module.SpotDetailPage,
+          ),
+        title: 'Точка проката',
+      },
+      {
+        path: 'types',
+        loadComponent: () =>
+          import('./features/public/types/type-list-page').then((module) => module.TypeListPage),
+        title: 'Типы инвентаря',
+      },
+      {
+        path: 'search',
+        loadComponent: () =>
+          import('./features/public/search/search-page').then((module) => module.SearchPage),
+        title: 'Поиск инвентаря',
       },
       {
         path: 'login',

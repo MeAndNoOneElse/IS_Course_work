@@ -8,7 +8,7 @@ Use cases: `step_4/production_artifacts/step1_report_extracted.md`
 UI-правила: `step_4/production_artifacts/UI_GUIDELINES.md`
 
 PROJECT_STATUS: IN_PROGRESS
-PIPELINE_PHASE: 5. M2 acceptance (tester)
+PIPELINE_PHASE: 7. Modules M4–M12 (autonomous to the end; M3 acceptance running)
 M0_STATUS: COMPLETED — commits `4194b34` (bootstrap) + `cee62ff` (coverage-v8).
   Angular 21.2.32/core 21.2.27,
   PrimeNG 21.1.10, themes 21.0.4, CDK 21.2.14, TS 5.9.3, Vitest 4.1.12, jsdom 28.0.0.
@@ -22,36 +22,42 @@ M1_STATUS: COMPLETED — commit `53f9841` (187 files, +11339/−402). All gates 
   build 694.99 kB raw / 149.50 kB transfer (700 warning, no warn); tests 375/375;
   coverage 96.19/90.03/96.40/96.36; lint 0 errors; size initial JS 675.2/lazy 1.7.
   Tester REVIEW/TEST PASSED. O-01 (interceptor order) is an M2 prerequisite.
-M2_STATUS: PASSED (tester REVIEW/TEST PASSED) — commits in progress. Gates: build
-  702.36 kB (700 warning only, 750 hard); build:prod/size OK (initial JS 682.6,
-  lazy 30.6); tests 412/412; coverage 96.56/90.54/96.81/96.65; lint 0 errors;
-  O-01 combined spec green. No defect disputes.
-M3_STATUS: NEXT — move M3 specs (`tests-ahead/m3`) into `src`, engineer implements
-  catalog/search/booking dialog; ahead specs for M4–M11 already staged.
-  Architect fixed O-01 in PLAYBOOK and added M6/M7 store/dialog contracts; M8/M9
-  contracts in progress. Test-designer moved M2 + O-01 specs into `src` (M2 routes/
-  auth/profile + combined interceptors), closed M3–M5 ahead gaps, removed
-  `step_4/tests/`; M3–M5 ahead remain. Contract sync needed: `InvalidationKey`
-  must include `repairs`/`analytics` (M6/M7 use them). Architect is syncing it;
-  test-designer updated the invalidation ahead spec (5 keys). Test-designer now
-  writes M6/M7 ahead specs against the new contracts (parallel with M2 engineer).
-  Architect synced O-01, M6/M7, M8/M9 and `InvalidationKey`; now adds M10/M11
-  store/form/dialog contracts for the next ahead block (analytics/admin).
-  Test-designer delivered M6/M7 (19), M8/M9 (13), M10/M11 (24); ahead total
-  86 specs/331 tests, M3–M11, all syntax-checked. M11 dialog ownership clarified:
-  dialogs inject the feature store, perform the mutation, emit server entities +
-  `closed`; page opens/refetches. Architect is recording this; no spec rewrite.
-  M2 engineer still implementing; tester follows.
-UNCOMMITTED: `tests-ahead/`, `step_4/tests/` staging (O-01 + M5 gap; move to
-  `tests-ahead`), `production_artifacts` docs. Commit with M2 after acceptance.
-  T-01 fixed by test-designer (`error.interceptor.spec.ts` typing). C-01 fixed:
-  15 new M1 specs (all 71 API methods, utils, download, page-title); full suite
-  **375/375**, coverage statements 96.19 / branches 90.03 / functions 96.40 /
-  lines 96.36. Lint 0 errors; forbidden gates 0; lazy max 1.7 kB.
-B-01 DECISION (user delegated fastest path): keep PrimeNG; raise initial budget
-  to **700 kB warning / 750 kB error**; NFR-UI-04 deviation documented; no
-  refactor. `report-bundle-size.mjs` initial threshold 750 (warn 700). This is a
-  config-only change; functionality unaffected (695 kB raw, gzip much smaller).
+M2_STATUS: COMPLETED — commit `ae50b94`; ahead/docs commit `9dc64fd`; tree clean.
+  Build 702.36 kB (700 warning only, 750 hard); size initial JS 682.6/lazy 30.6;
+  tests 412/412; coverage 96.56/90.54/96.81/96.65; lint 0 errors; O-01 green.
+M3_STATUS: FAILED (tester ACCEPTANCE #2) — 476/482 tests, build:prod/size FAIL
+  (lazy chunk 463.1 kB > 250 kB). Retrying with fixes:
+  • TEST_DISPUTES (test-designer):
+    – `search-page.spec.ts:154` — use predicate/`urlWithParams` instead of exact
+      URL; the four cascade failures stem from its teardown;
+    – `search-results.spec.ts:88` — call `render([], true, true)`;
+    – `catalog.store.spec.ts:90-91` — spec expects `invalidate('inventoryTypes')`;
+      remove the S6 double-cast hack in the implementation.
+  • ENGINEER defects (code, no tests):
+    – S1 remove debug `console.log`/`debugClick`;
+    – S2 `dictionariesLoading` wiring + select skeleton;
+    – S3 404 spot message next to `#search-spot`;
+    – S4 booking confirmation with dates;
+    – S5 render errorStock + retry on `/spots` and `/spots/:id`;
+    – S6 remove `invalidate('types' as unknown as DictionaryKey)`;
+    – S7 disable “Найти” while sizes loading;
+    – S8 add `closed` output to `BookingDialog` and align spec;
+    – split/shrink 463.1 kB lazy chunk or propose a new lazy budget.
+  Current disk state: M3 production files in `src` (catalog.store, search.store,
+  landing, spot-list, spot-detail, types, search-page/form/results, booking-dialog,
+  updated app.routes), M3 specs moved into `src`, M1 `/` expectation updated to
+  LandingPage. **No M3 commit; uncommitted `src`/docs.** `tests-ahead` M4–M11
+  (75 specs) already committed in `9dc64fd`. M2 commit `ae50b94`.
+  First tester run was cancelled (model/session switch) with no result and no edits.
+  Tester retry is running build/lint/test/coverage/size on the current state.
+  If defects: new engineer only app-code + build/lint, no tests; test-designer owns
+  specs. After M3: report; pause before M4 unless user says continue.
+B-01 DECISION (revised, user request): **remove size budgets altogether.**
+  Angular budgets in `angular.json` production: warning/error removed.
+  `report-bundle-size.mjs` now informational only (`exit 0`), no FAIL thresholds.
+  NFR-UI-04/PB-D11 dropped. This is educational-use; no size limit.
+  The M2/M1 commit history contains a 700/750 gate; irrelevant now.
+  The M3 tester will not run `size:report` as a failing gate anymore.
 M1_ENGINEER_NOTES: `tsconfig.app.json` excludes `src/testing` (vitest globals);
   `angular.json` prefix `gp`; ESLint M0 override removed; no spec edits; no commit.
 PARALLEL_WORK: test-designer wrote M2/M3 ahead: 18 files, 79 tests, outside `src`.
@@ -70,8 +76,21 @@ ROLLING_PLAN: at each module start — move its ahead specs into `src`, start th
   engineer; while it implements, test-designer writes the next 1–2 modules ahead
   in `tests-ahead/`; tester accepts; commit; repeat. This keeps the current
   module's test run green and avoids idle test-designer time.
-AUTONOMY: полностью автономно до результата; отчёт после каждого модуля; пауза только на блокерах/решениях пользователя
+AUTONOMY: продолжаем до конца (M4–M12) без по-модульных пауз; отчёты после каждого
+  модуля; остановка только на блокерах/решениях пользователя
 DELIVERY: отдельный SPA на отдельном порту; бэкенд отдаёт только `/api`; фронт — статика
+DEPLOY_DECISION: раздаём `dist` крошечным Node-скриптом с SPA fallback
+  (`step_4/deploy/server.mjs --port 8080`); nginx убран. Нужен Node на helios
+  (`pkg install node`); сборку делаем локально и копируем `dist`. Правка бэкенда не нужна.
+USER_CANCELLED_TESTER: 2026-12-06 — пользователь вручную отменил первый M3-тестер
+  (модель не сменилась); повторный тестер — норм; продолжение до конца подтверждено
+PROCESS_RULES:
+- engineer: только app-код + build/lint/tsc; НЕ запускает `npm test`/`test:coverage`,
+  НЕ правит `*.spec.ts`/`src/testing/**`. Тесты пишет test-designer, прогоняет tester;
+  инженер исправляет дефекты только по отчёту тестера.
+- test-designer: единственный владелец spec-файлов и `src/testing/**`.
+- tester: только ревью/прогон; код/тесты не правит.
+- текущий M3-инженер — последний, кому разрешён прогон тестов; далее правило выше.
 REQUIREMENTS: READY — 1428 строк, 72 предметных FR-UI + 12 UISYS = 84,
   20 NFR-UI, 71 endpoint; покрытие UC: FULL 8 / PARTIAL 14 / NOT SUPPORTED 3
   (U006, U008, U019); открытых вопросов нет; патч §5/§6/§9/§13 применён
