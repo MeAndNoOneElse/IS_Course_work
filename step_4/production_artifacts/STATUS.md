@@ -1,0 +1,151 @@
+# STATUS — этап 4 (frontend), Angular + PrimeNG
+
+Репозиторий: `D:\Projects\Study\IS\IS_Course_work`
+Корень фронтенда: `step_4/frontend` (будет создан)
+Артефакты конвейера: `step_4/production_artifacts/`
+Контракт API: `step_3/docs/openapi.yaml`, `step_3/docs/API_CONTRACT.md`
+Use cases: `step_4/production_artifacts/step1_report_extracted.md`
+UI-правила: `step_4/production_artifacts/UI_GUIDELINES.md`
+
+PROJECT_STATUS: IN_PROGRESS
+PIPELINE_PHASE: 3. M0 bootstrap (engineer) → test specification
+M0_STATUS: IN_PROGRESS (bootstrap workspace, no feature code/tests)
+M1_STATUS: PENDING (test-designer after M0 → engineer → tester)
+AUTONOMY: полностью автономно до результата; отчёт после каждого модуля; пауза только на блокерах/решениях пользователя
+DELIVERY: отдельный SPA на отдельном порту; бэкенд отдаёт только `/api`; фронт — статика
+REQUIREMENTS: READY — 1428 строк, 72 предметных FR-UI + 12 UISYS = 84,
+  20 NFR-UI, 71 endpoint; покрытие UC: FULL 8 / PARTIAL 14 / NOT SUPPORTED 3
+  (U006, U008, U019); открытых вопросов нет; патч §5/§6/§9/§13 применён
+PLAYBOOK: READY (v2) — 4509 строк, 13 модулей (M0 + M1…M12), 84 FR-UI, 20 NFR-UI,
+  71 endpoint, 25 UC; проверены Angular CLI 21.2.32, Vitest+jsdom, PrimeNG 21 theming
+ARCH_AUDIT: **APPROVED** (cycle 2/2). C-01…C-06 closed; M-01…M-15 verified.
+  Counts unchanged: 84/84 FR-UI, 71/71 endpoints, 25/25 UC (8 FULL/14 PARTIAL/3 NOT SUPPORTED).
+  Non-blocking notes: M2/M3 specs assert Router.navigate intent (full render M4/M12);
+  M6 recommendation buttons hide/disable until M7/M11; verify size script initial/lazy
+  classification against real Angular 21 output; PB-D10 doc residue; U016 traceability M3/M4;
+  duplicate `main`/`initial` budget harmless. Carry to M0/M1/M6/M12.
+STACK_VERIFIED: Angular 21 zoneless (без zone.js), Vitest 4.1.12/jsdom, PrimeNG 21.1.10,
+  @primeng/themes 21.0.4, @angular/cdk 21.2.14, primeicons 8.1.0, chart.js 4.6.2;
+  `@angular/animations` не требуется; CHROME_BIN не нужен
+CONFIRMED: гость может искать доступность; обзор `/app` по A-3; технические ID
+  показываются в служебных таблицах/карточках; NOT SUPPORTED U006/U008/U019 — окончательно
+TASK_SOURCE: `D:\Projects\Study\IS\task.txt` (путь исправлен; этапы 1–4 прочитаны)
+
+## Зафиксированные решения пользователя
+
+- Расположение: `step_4/frontend` + `step_4/production_artifacts` (+ `step_4/deploy`).
+- Объём: **все use cases + справочники** (сотрудники, точки, типы инвентаря, ремонтные центры).
+  P2-«экзотика» вне UI: конкуренты/цены, `pricing-recommendation`, история клиента —
+  если не понадобится для use case.
+- UI: **PrimeNG** + кастомный preset; бело-синяя гамма; острые окна, кнопки 4 px.
+- Стек: **Angular 21.2.32 + PrimeNG 21.1.10 + TypeScript 5.9.3**; Node обновить
+  с 22.11.0 до **22.23.5** (патч, `winget upgrade OpenJS.NodeJS.22`).
+- Сессия: access в памяти, refresh в `localStorage`, авто-refresh при старте.
+- Название: **Горный прокат**.
+- Деплой: фронт на отдельном порту, связь с бэком только HTTP; бэк страницы не отдаёт.
+- БД: **локальный Docker PostgreSQL 16** (`postgres:16`, seed из `step_3/db`),
+  финальная сверка — с helios по SSH-туннелю 5432.
+- Ограничения use cases: **только поддержанное API, без обходных сценариев**.
+  U005–U008 — только CRUD сотрудников (без invite/approval и самостоятельного профиля);
+  U019 — не реализуем как сценарий (нет уведомлений клиенту/автоотмены/списка броней
+  по предмету); U020–U022 — только CSV/XLSX, без PDF и сохранённых отчётов;
+  U023–U024 — прогноз только по истории, без внешних источников и автоуведомлений.
+- U017: выдача **только из карточки брони**; поиск клиентов не добавляем.
+- Язык: полностью русский.
+
+## Окружение (проверено)
+
+- Node **v22.23.5** (обновлён с 22.11.0 через `winget upgrade OpenJS.NodeJS.22`),
+  npm 10.9.1, сеть/npm registry доступны.
+- Angular CLI глобально не установлен; используем `npx @angular/cli@21.2.32`.
+  Проверены: `primeng@21.1.10`, `@primeng/themes@21.0.4`, `typescript@5.9.3`.
+- Java 21.0.7, Gradle 9.9.2, Docker Desktop запущен, образ `postgres:16` есть.
+- Бэкенд собран: `step_3/build/libs/is-0.0.1-SNAPSHOT.jar`; локально не запущен.
+- Chrome 158 и Edge 158 установлены (headless-тесты возможны через `CHROME_BIN`).
+- Порты 4200 / 28190 / 4010 свободны.
+- Git: ветка `feat/step_3`, HEAD `cbfbf11`; `step_4/` пока untracked.
+- Координатору shell запрещён; запись артефактов после move в `step_4` доступна.
+  Команды/тесты/коммиты выполняют субагенты.
+
+## Локальный backend/БД (поднято и проверено)
+
+- PostgreSQL 16: контейнер `gp-pg-dev`, host-порт **5433** (порт 5432 занят
+  SSH-туннелем пользователя к helios), БД `is_course`, user `postgres`,
+  password `gp_local_pass`, schema `public`.
+- Seed: `step_3/db/00_setup.sql` через read-only mount репозитория; строки:
+  client 3, inventory 5, employee 3, booking 2.
+- Backend: PID **22376**, `http://localhost:28190/api`, health 200,
+  `0.0.1-SNAPSHOT`, лог `C:\Users\PC\AppData\Local\Temp\opencode\gp-backend.log`.
+- Env backend: `DB_URL=jdbc:postgresql://localhost:5433/is_course`, `DB_USER=postgres`,
+  `DB_PASSWORD=gp_local_pass`, `DB_SCHEMA=public`,
+  `JWT_SECRET=local-dev-secret-please-change-32chars`,
+  `CORS_ALLOWED_ORIGINS=http://localhost:4200`, `PORT=28190`.
+- Smoke: spots 2, types 3, stock-summary 1, login client/manager 200, /auth/me,
+  inventory 5, dashboard 200, no-token inventory 401, CORS preflight 200
+  (`Access-Control-Allow-Origin: http://localhost:4200`).
+- Остановка: `Stop-Process -Id 22376 -Force`; `docker stop gp-pg-dev`
+  (данные сохраняются; `docker start gp-pg-dev`).
+
+## Ограничения и расхождения (для Requirements)
+
+- Step 1 описывает **две SPA** (клиентская и служебная) и WebSocket; бэкенд этапа 3
+  не имеет WebSocket/SSE. Принято: **одно SPA с ролевыми вариациями**, уведомления —
+  REST polling (30–60 с). Зафиксировать в Requirements как отклонение.
+- U005–U008 (invite/approval сотрудников) не поддержаны бэкендом. UI реализует
+  только поддержанный CRUD сотрудников (создание сразу с email/паролем, список,
+  карточка, правка, удаление, сброс пароля). Приглашений, статусов «на проверке»
+  и самостоятельного заполнения профиля сотрудником нет.
+- U019 (уведомление клиента + автоотмена брони) не поддержан: уведомлений клиентам
+  нет, автоотмены нет, списка броней по предмету нет. **Обходной сценарий не делаем**;
+  U019 фиксируется как нереализованный в UI.
+- U020–U022: отчёты только `CSV`/`XLSX`, PDF нет; сохранения отчёта и аудита
+  «кто/когда создал» нет. Графики строятся на клиенте из `rows` (это отображение,
+  не обход API).
+- U023–U024: прогноз строится по истории аренд (`DemandForecast`), без внешних
+  источников (погода/праздники/конкуренты); `POST /analytics/forecast/refresh`.
+  Автоуведомлений о дефиците нет.
+- U000/U001: прогноз и рекомендация перевозки есть; автоматического уведомления
+  о перевозке нет. UI показывает прогноз/рекомендацию; создание перевозки —
+  отдельный поддержанный сценарий.
+- U010–U012: attention + repair-recommendation есть; отдельного журнала решений нет.
+- U017: выдача аренды **только из карточки брони** (clientId/inventoryId/spotId есть
+  в брони). `GET /clients` доступен только MANAGER и в UI не используется.
+- U021: графики — клиентские (PrimeNG Chart/Chart.js), API отдаёт только строки.
+- U004 (альтернатива «повреждение при перевозке») не поддержан: API не фиксирует
+  недостачу/повреждение при приёмке. UI делает только `deliver`; без обхода.
+
+## Роли и навигация (черновик)
+
+| Роль | Доступ |
+|---|---|
+| Гость | лендинг, вход, регистрация клиента, точки, типы, остатки |
+| `CLIENT` | поиск/доступность, свои брони, свои аренды, профиль |
+| `EMPLOYEE` (кассир/техник) | обзор, брони, аренды (выдача/возврат), инвентарь (повреждение/история), ремонт, перевозки, уведомления; только своя точка |
+| `MANAGER` | всё выше + все точки, аналитика/отчёты, справочники, сотрудники, уведомления, закупка/списание/тарифы |
+
+## Модули (будут уточнены в PLAYBOOK)
+
+- M1 Foundation: workspace, Angular, PrimeNG preset, layout, routing, HTTP, auth-storage,
+  interceptors, error mapping, environment/runtime config, test infra.
+- M2 Auth + guards + role shell.
+- M3 Public catalog: landing, spots, types, stock summary, availability search.
+- M4 Client bookings (U015/U016).
+- M5 Client rents (U018 client side).
+- M6 Employee bookings + issue rent (U017).
+- M7 Rents + returns (U018/U019).
+- M8 Inventory (U009/U010/U011) + repairs (U012/U013) + purchases/write-offs (U014).
+- M9 Transfers (U002–U004).
+- M10 Notifications + analytics dashboard/forecast/advice (U000/U001/U024).
+- M11 Reports (U020–U022) + export.
+- M12 Admin: employees (U005–U008 simplified), spots, types, repair centers.
+- M13 Polish: responsive, a11y, empty/error/loading, deployment docs, final report.
+- M14 Final verification against real backend/DB + user acceptance.
+
+## Журнал
+
+- 2026-12-06: прочитаны task.txt, step_1 (извлечён в Markdown), step_2 README/dml,
+  step_3 API_CONTRACT/ARCHITECTURE/Requirements/PLAYBOOK/STATUS/openapi, DEMO, db README.
+- 2026-12-06: пользователь ответил на 8 вопросов (папка, объём, PrimeNG, бэкенд, деплой,
+  автономность, refresh, название). Зафиксированы решения выше.
+- 2026-12-06: создан `UI_GUIDELINES.md`; запущен probe Angular/PrimeNG версий.
+- 2026-12-06: сессия перемещена в `step_4`; запись артефактов доступна.
