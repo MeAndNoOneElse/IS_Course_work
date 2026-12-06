@@ -11,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -85,6 +86,19 @@ public class TransferController {
         return transferService.deliver(id, principal);
     }
 
+    @DeleteMapping("/transfers/{id}/inventory/{inventoryId}")
+    @PreAuthorize("hasRole('EMPLOYEE')")
+    public TransferResponse removeItem(@PathVariable("id") long id,
+                                       @PathVariable("inventoryId") long inventoryId,
+                                       @CurrentUser AppPrincipal principal) {
+        return transferService.removeItem(id, inventoryId, principal);
+    }
+
+    @PostMapping("/transfers/{id}/cancel")
+    @PreAuthorize("hasRole('MANAGER')")
+    public TransferResponse cancel(@PathVariable("id") long id) {
+        return transferService.cancel(id);
+    }
     private static Pageable pageable(int page, int size) {
         return PageRequest.of(page, size, Sort.by("id").descending());
     }

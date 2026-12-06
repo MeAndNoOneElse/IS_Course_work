@@ -14,6 +14,7 @@ import ru.itmo.is.common.api.TransferStatusApi;
 import ru.itmo.is.common.api.UserRole;
 import ru.itmo.is.common.db.EnumBridge;
 import ru.itmo.is.common.db.TransferStatusDb;
+import ru.itmo.is.common.db.InventoryStateDb;
 import ru.itmo.is.common.error.ApiException;
 import ru.itmo.is.common.error.ErrorCode;
 import ru.itmo.is.common.error.FieldErrorItem;
@@ -21,6 +22,8 @@ import ru.itmo.is.common.security.AccessGuard;
 import ru.itmo.is.common.security.AppPrincipal;
 import ru.itmo.is.common.web.PageResponse;
 import ru.itmo.is.inventory.domain.Inventory;
+import ru.itmo.is.inventory.domain.InStock;
+import ru.itmo.is.inventory.domain.InStockId;
 import ru.itmo.is.inventory.repository.InStockRepository;
 import ru.itmo.is.inventory.repository.InventoryRepository;
 import ru.itmo.is.transfer.domain.PackageItem;
@@ -244,6 +247,47 @@ public class TransferService {
         return toResponse(transfer, loadContext(List.of(transfer)));
     }
 
+    /** FR-TRF-7. */
+    @Transactional
+    public TransferResponse removeItem(long transferId, long inventoryId, AppPrincipal principal) {
+        Transfer transfer = findTransfer(transferId);
+        requireSender(transfer, principal);
+
+        if (transfer.getStatus() != TransferStatusDb.created) {
+            throw invalidState("Удалять предметы можно только из перевозки в статусе created");
+        }
+
+        PackageItem packageItem = packageItemRepository
+                .findByTransferIdAndInventoryId(transferId, inventoryId)
+                .orElseThrow(() -> notFound("Предмет отсутствует в посылке"));
+        packageItemRepository.delete(packageItem);
+        packageItemRepository.flush();
+
+        compensateItem(transfer.getSenderSpotId(), inventoryId);
+        inventoryRepository.flush();
+
+        return toResponse(transfer, loadContext(List.of(transfer)));
+    }
+
+    /** FR-TRF-8. */
+    @Transactional
+    public TransferResponse cancel(long transferId) {
+        Transfer transfer = findTransfer(transferId);
+        if (transfer.getStatus() != TransferStatusDb.created
+                && transfer.getStatus() != TransferStatusDb.in_transit) {
+            throw invalidState("Отменить можно только перевозку в статусе created или in_transit");
+        }
+
+        transfer.setStatus(TransferStatusDb.cancelled);
+        transferRepository.saveAndFlush(transfer);
+
+        for (PackageItem item : packageItemRepository.findAllByTransferId(transferId)) {
+            compensateItem(transfer.getSenderSpotId(), item.getInventoryId());
+        }
+        inventoryRepository.flush();
+
+        return toResponse(transfer, loadContext(List.of(transfer)));
+    }
     private Specification<Transfer> buildSpecification(TransferStatusApi status, Long senderSpotId,
                                                         Long recipientSpotId, AppPrincipal principal) {
         return (root, query, criteriaBuilder) -> {
@@ -332,6 +376,17 @@ public class TransferService {
                 items);
     }
 
+    private void compensateItem(long senderSpotId, long inventoryId) {
+        if (!inStockRepository.existsByIdSpotIdAndIdInventoryId(senderSpotId, inventoryId)) {
+            InStock inStock = new InStock();
+            inStock.setId(new InStockId(senderSpotId, inventoryId));
+            inStockRepository.save(inStock);
+        }
+        Inventory inventory = inventoryRepository.findById(inventoryId)
+                .orElseThrow(() -> notFound("Инвентарь не найден"));
+        inventory.setState(InventoryStateDb.available);
+        inventoryRepository.save(inventory);
+    }
     private Transfer findTransfer(long id) {
         return transferRepository.findById(id)
                 .orElseThrow(() -> notFound("Перевозка не найдена"));

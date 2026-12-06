@@ -6,7 +6,7 @@
 Артефакты конвейера: `step_3/production_artifacts/`
 
 PROJECT_STATUS: IN_PROGRESS (P1 iteration)
-PIPELINE_PHASE: 4. Implementation loop (P1) — M10 COMPLETED; ожидается подтверждение на M11
+PIPELINE_PHASE: 4. Implementation loop (P1) — M11 COMPLETED; ожидается подтверждение на M12
 P1_AUDIT: APPROVED (cycle 2; P1-01/P1-02 closed, 8 minor accepted)
 P0_STATUS: DONE (42 endpoints, 371/371 tests)
 P0_FINAL_COMMIT: e875ac2 (STATUS: 2d68f97)
@@ -162,9 +162,9 @@ COMMIT: pending
 | Модуль | FR | Статус |
 |---|---|---|
 | M9 Employees admin + Catalog CRUD | FR-EMP-2…6, FR-CAT-3/4/5/7/8/9/10 | **COMPLETED** (427/427; commit `25326ac`) |
-| M10 Inventory extras | FR-INV-6…9 | **COMPLETED** (453/453; T-01 closed; commit pending) |
-| M11 Transfers remove/cancel + Notifications read-all/create | FR-TRF-7/8, FR-NTF-4/5 | **NEXT (ожидает go)** |
-| M12 Analytics financial/inventory/reports/export | FR-ANL-2/3/4/5 | PENDING |
+| M10 Inventory extras | FR-INV-6…9 | **COMPLETED** (453/453; commit `5d5361a`) |
+| M11 Transfers remove/cancel + Notifications read-all/create | FR-TRF-7/8, FR-NTF-4/5 | **COMPLETED** (475/475; commit pending) |
+| M12 Analytics financial/inventory/reports/export | FR-ANL-2/3/4/5 | **NEXT (ожидает go)** |
 | M13 Analytics forecast/transfer-advice + `DemandForecast` | FR-ANL-6/7 | PENDING |
 
 - P1-архитектор добавил: §13.1 чек-лист, §14 контракты, §15 модули, §16 тест-план, §17 Open Issues (OI-P1-1…14).
@@ -179,7 +179,10 @@ COMMIT: pending
 - 2026-12-06: `engineer` M10 IMPLEMENTED: InventoryHistoryService/InsightsService/ExtrasMapper, history/pricing/attention/recommendation, `PlacementHeaderRow`, DTO; `compileJava`/`bootJar` OK; тесты не запускались. Замечание: возможный противоречивый ассерт в `InventoryHistoryIT` (REPAIR/RENT) — проверит tester. Запущен `tester` на M10 + `scope.*` + регресс.
 - 2026-12-06: `tester` M10: REVIEW_STATUS=PASSED (код соответствует PLAYBOOK), TEST_STATUS=TEST_DISPUTE T-01 (`InventoryHistoryIT` строки 51–54 взаимоисключающие: `types[0]=="REPAIR"` и `indexOf("RENT") < indexOf("REPAIR")`). Фактически 452/453; код history сортирует `date desc,type asc,referenceId desc` по §14.5. Тест передан `test-designer`; main не меняем.
 - 2026-12-06: `test-designer` T-01 FIXED: `InventoryHistoryIT` → `containsExactly("REPAIR","RENT","PURCHASE","WRITE_OFF")` + `date desc`/`type asc`/`refId desc` tie-breaks; остальные ассерты сохранены; `compileTestJava` OK. Запущен `tester` на retest M10 + `scope.*` + регресс.
-- 2026-12-06: `tester` M10 retest: REVIEW_STATUS=PASSED, TEST_STATUS=PASSED (453/453: m10=26, m9=59, scope=2, M8=17, M7=53, M6=82, M5=45, M4=50, M3=22, M2=38, M1=43, unit=16). T-01 закрыт. M10 → COMPLETED. Запрошен коммит M10. M11+: не добавлять подгрузок в history/attention/recommendation; сохранять `P2ScopeIT`/не добавлять P2; тестовые пробелы M9 (Pricing-блокировка spot, Purchase.TypeID, sort=position) — по желанию; OI-11/`principal.email()`/`FilterRegistrationBean`.
+- 2026-12-06: `tester` M10 retest: REVIEW_STATUS=PASSED, TEST_STATUS=PASSED (453/453: m10=26, m9=59, scope=2, M8=17, M7=53, M6=82, M5=45, M4=50, M3=22, M2=38, M1=43, unit=16). T-01 закрыт. M10 → COMPLETED. Коммит M10 `5d5361a` (22 files, +1344/−8). Запущен `test-designer` на M11.
+- 2026-12-06: `engineer` M11 IMPLEMENTED: Transfer remove/cancel (компенсации InStock/available, Package-история), Notification read-all (bulk update) и create (AddressTo, refresh createdAt); `NotificationService` + EmployeeRepository; `compileJava`/`bootJar` OK; тесты не запускались. Запущен `tester` на M11 + `scope.*` + регресс.
+- 2026-12-06: `tester` M11: REVIEW_STATUS=PASSED, TEST_STATUS=PASSED (475/475: m11=22, m10=26, m9=59, scope=2, M8=17, M7=53, M6=82, M5=45, M4=50, M3=22, M2=38, M1=43, unit=16). Remove/cancel компенсации, read-all/create, `P2ScopeIT` зелёные. M11 → COMPLETED. Запрошен коммит M11. M12+: POI precheck/план B, `from/to` financial/reports, inventory report counters current, не добавлять P2, сохранять `P2ScopeIT`/M11-компенсации.
+- 2026-12-06: `test-designer` M11 READY: 22 теста (`TransferRemoveItemIT` 6, `TransferCancelIT` 6, `NotificationReadAllIT` 5, `NotificationCreateIT` 5), `compileTestJava` OK. Запущен `engineer` на M11 (только main). M11+: не добавлять подгрузок в history/attention/recommendation; сохранять `P2ScopeIT`/не добавлять P2; тестовые пробелы M9 (Pricing-блокировка spot, Purchase.TypeID, sort=position) — по желанию; OI-11/`principal.email()`/`FilterRegistrationBean`.
 - 2026-12-06: `test-designer` M10 READY: 26 тестов (`InventoryHistoryIT` 7, `InventoryPricingIT` 6, `InventoryAttentionIT` 4, `InventoryRecommendationIT` 8, `InventoryExtrasQueryCountIT` 1), `compileTestJava` OK. Акценты: 4 источника истории, upsert Pricing, attention reason-order, 5 правил recommendation, condition=null→GOOD, query-count с +1 JwtFilter. Запущен `engineer` на M10 (только main).
 - 2026-12-06: `test-designer` M9 READY: 61 тест (`EmployeeList/Get/Update/Delete/ResetPassword`, `SpotCrud`, `InventoryTypeCrud`, `RepairCenterList`, `EmployeeQueryCount`) + `P2ScopeIT`; миграция P0 scope-тестов выполнена; `reset.sql` дополнен forecast-строками. `compileTestJava` падает только на `ErrorCode.ENTITY_IN_USE` (ожидаемо, TDD). Запущен `engineer` на M9 (только main).
 - P2 исключён; заглушек нет.

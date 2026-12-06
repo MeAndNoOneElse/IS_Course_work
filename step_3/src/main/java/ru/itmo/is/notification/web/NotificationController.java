@@ -1,25 +1,29 @@
 package ru.itmo.is.notification.web;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import ru.itmo.is.common.security.AppPrincipal;
 import ru.itmo.is.common.security.CurrentUser;
 import ru.itmo.is.common.web.PageResponse;
 import ru.itmo.is.notification.service.NotificationService;
+import ru.itmo.is.notification.web.dto.NotificationCreateRequest;
 import ru.itmo.is.notification.web.dto.NotificationResponse;
 import ru.itmo.is.notification.web.dto.UnreadCountResponse;
 
-/** FR-NTF-1…FR-NTF-3 (P0). */
+/** FR-NTF-1 ... FR-NTF-5 (P0 + P1, PLAYBOOK §9/M7 and §14.7/M11). */
 @RestController
 @Validated
 public class NotificationController {
@@ -44,6 +48,21 @@ public class NotificationController {
     @PreAuthorize("hasRole('EMPLOYEE')")
     public UnreadCountResponse unreadCount(@CurrentUser AppPrincipal principal) {
         return notificationService.unreadCount(principal);
+    }
+
+    @PostMapping("/notifications/read-all")
+    @PreAuthorize("hasRole('EMPLOYEE')")
+    public ResponseEntity<Void> readAll(@CurrentUser AppPrincipal principal) {
+        notificationService.markAllRead(principal);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/notifications")
+    @PreAuthorize("hasRole('MANAGER')")
+    public ResponseEntity<NotificationResponse> create(
+            @Valid @RequestBody NotificationCreateRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(notificationService.create(request));
     }
 
     @PostMapping("/notifications/{id}/read")

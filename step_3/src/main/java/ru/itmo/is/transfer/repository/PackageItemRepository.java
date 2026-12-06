@@ -5,6 +5,7 @@ import ru.itmo.is.transfer.domain.PackageItem;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 public interface PackageItemRepository extends JpaRepository<PackageItem, Long> {
 
@@ -19,4 +20,6 @@ public interface PackageItemRepository extends JpaRepository<PackageItem, Long> 
     boolean existsByInventoryId(long inventoryId);
 
     long countByTransferId(long transferId);
+
+    Optional<PackageItem> findByTransferIdAndInventoryId(long transferId, long inventoryId);
 }
