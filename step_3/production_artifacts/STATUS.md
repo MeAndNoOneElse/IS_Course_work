@@ -6,7 +6,8 @@
 Артефакты конвейера: `step_3/production_artifacts/`
 
 PROJECT_STATUS: IN_PROGRESS (P1 iteration)
-PIPELINE_PHASE: 4. Implementation loop (P1) — M12 COMPLETED; ожидается подтверждение на M13
+PIPELINE_PHASE: 5. P1 complete — final `clean build` in progress
+P1_STATUS: DONE (M9–M13); P1_TEST_TOTAL: 509 selected; final clean build pending
 P1_AUDIT: APPROVED (cycle 2; P1-01/P1-02 closed, 8 minor accepted)
 P0_STATUS: DONE (42 endpoints, 371/371 tests)
 P0_FINAL_COMMIT: e875ac2 (STATUS: 2d68f97)
@@ -164,8 +165,8 @@ COMMIT: pending
 | M9 Employees admin + Catalog CRUD | FR-EMP-2…6, FR-CAT-3/4/5/7/8/9/10 | **COMPLETED** (427/427; commit `25326ac`) |
 | M10 Inventory extras | FR-INV-6…9 | **COMPLETED** (453/453; commit `5d5361a`) |
 | M11 Transfers remove/cancel + Notifications read-all/create | FR-TRF-7/8, FR-NTF-4/5 | **COMPLETED** (475/475; commit `0f88d03`) |
-| M12 Analytics financial/inventory/reports/export | FR-ANL-2/3/4/5 | **COMPLETED** (497/497; commit pending) |
-| M13 Analytics forecast/transfer-advice + `DemandForecast` | FR-ANL-6/7 | **NEXT (ожидает go)** |
+| M12 Analytics financial/inventory/reports/export | FR-ANL-2/3/4/5 | **COMPLETED** (497/497; commit `a9e9417`) |
+| M13 Analytics forecast/transfer-advice + `DemandForecast` | FR-ANL-6/7 | **COMPLETED** (509/509 selected; final clean build pending) |
 
 - P1-архитектор добавил: §13.1 чек-лист, §14 контракты, §15 модули, §16 тест-план, §17 Open Issues (OI-P1-1…14).
 - 2026-12-06: `arch-auditor` P1 → REJECTED (2 critical, 10 minor). Critical: P0 scope-тесты фиксируют отсутствие P1 (`CatalogIT`, `InventoryScopeIT`, `NotificationScopeIT`); `ErrorMappingTest.hasSize(15)` vs новый `ENTITY_IN_USE`. Правки плана отправлены architect; тестовую миграцию выполнит test-designer.
@@ -183,7 +184,10 @@ COMMIT: pending
 - 2026-12-06: `engineer` M11 IMPLEMENTED: Transfer remove/cancel (компенсации InStock/available, Package-история), Notification read-all (bulk update) и create (AddressTo, refresh createdAt); `NotificationService` + EmployeeRepository; `compileJava`/`bootJar` OK; тесты не запускались. Запущен `tester` на M11 + `scope.*` + регресс.
 - 2026-12-06: `tester` M11: REVIEW_STATUS=PASSED, TEST_STATUS=PASSED (475/475: m11=22, m10=26, m9=59, scope=2, M8=17, M7=53, M6=82, M5=45, M4=50, M3=22, M2=38, M1=43, unit=16). Remove/cancel компенсации, read-all/create, `P2ScopeIT` зелёные. M11 → COMPLETED. Коммит M11 `0f88d03` (13 files, +796/−7). Запущен `test-designer` на M12 (financial/inventory/reports/export).
 - 2026-12-06: `engineer` M12 IMPLEMENTED: AnalyticsService/ReportService, financial/inventory/reports/export, CSV/XLSX writers, DTO, `ReportTypeApi`/`ExportFormatApi`; POI `5.4.1` resolved; CORS `Content-Disposition`; `compileJava`/`bootJar` OK; тесты не запускались. Запущен `tester` на M12 + `scope.*` + регресс.
-- 2026-12-06: `tester` M12: REVIEW_STATUS=PASSED, TEST_STATUS=PASSED (497/497: m12=22, m11=22, m10=26, m9=59, scope=2, M8=17, M7=53, M6=82, M5=45, M4=50, M3=22, M2=38, M1=43, unit=16). Financial/inventory/reports/export (CSV+XLSX POI), query-count, `P2ScopeIT` зелёные. M12 → COMPLETED. Запрошен коммит M12. M13: forecast/transfer-advice + `DemandForecast`, horizonDays 1..30, demandLevel, P2Scope сохранить.
+- 2026-12-06: `tester` M12: REVIEW_STATUS=PASSED, TEST_STATUS=PASSED (497/497: m12=22, m11=22, m10=26, m9=59, scope=2, M8=17, M7=53, M6=82, M5=45, M4=50, M3=22, M2=38, M1=43, unit=16). Financial/inventory/reports/export (CSV+XLSX POI), query-count, `P2ScopeIT` зелёные. M12 → COMPLETED. Коммит M12 `a9e9417` (23 files, +1353/−12). Запущен `test-designer` на M13 (forecast/transfer-advice).
+- 2026-12-06: `engineer` M13 IMPLEMENTED: DemandForecast/DemandForecastId/Repository, ForecastService/TransferAdviceService, ForecastItem/TransferAdvice DTO, `AnalyticsRepository` aggregates; `compileJava`/`bootJar` OK; тесты не запускались. Query: forecast 4, advice 5. Запущен `tester` на M13 + `scope.*` + регресс.
+- 2026-12-06: `tester` M13: REVIEW_STATUS=PASSED, TEST_STATUS=PASSED (509/509: m13=12, m12=22, m11=22, m10=26, m9=59, scope=2, M8=17, M7=53, M6=82, M5=45, M4=50, M3=22, M2=38, M1=43, unit=16). M13 → COMPLETED; **P1 (M9–M13) готов**. Запрошен коммит M13 + финальный `clean build`.
+- 2026-12-06: `test-designer` M13 READY: 12 тестов (`AnalyticsForecastIT` 5, `AnalyticsTransferAdviceIT` 6, `AnalyticsM13QueryCountIT` 1), `compileTestJava` OK. Акценты: 15 forecast-строк, demandLevel относительно max, horizonDays 1..30, surplus/deficit, economics null, P2Scope. Запущен `engineer` на M13 (только main).
 - 2026-12-06: `test-designer` M12 READY: 22 теста (`AnalyticsFinancialIT` 5, `AnalyticsInventoryIT` 5, `AnalyticsReportsIT` 4, `AnalyticsExportIT` 7, `AnalyticsQueryCountIT` 1), `compileTestJava` OK. XLSX читается JDK ZIP/XML (POI тесту не нужен); CSV/Content-Disposition/TOTAL/экранирование проверяются. Запущен `engineer` на M12 (только main).
 - 2026-12-06: `test-designer` M11 READY: 22 теста (`TransferRemoveItemIT` 6, `TransferCancelIT` 6, `NotificationReadAllIT` 5, `NotificationCreateIT` 5), `compileTestJava` OK. Запущен `engineer` на M11 (только main). M11+: не добавлять подгрузок в history/attention/recommendation; сохранять `P2ScopeIT`/не добавлять P2; тестовые пробелы M9 (Pricing-блокировка spot, Purchase.TypeID, sort=position) — по желанию; OI-11/`principal.email()`/`FilterRegistrationBean`.
 - 2026-12-06: `test-designer` M10 READY: 26 тестов (`InventoryHistoryIT` 7, `InventoryPricingIT` 6, `InventoryAttentionIT` 4, `InventoryRecommendationIT` 8, `InventoryExtrasQueryCountIT` 1), `compileTestJava` OK. Акценты: 4 источника истории, upsert Pricing, attention reason-order, 5 правил recommendation, condition=null→GOOD, query-count с +1 JwtFilter. Запущен `engineer` на M10 (только main).

@@ -142,4 +142,27 @@ public interface AnalyticsRepository extends Repository<Inventory, Long> {
             """, nativeQuery = true)
     List<InventoryReportRow> inventoryReport(@Param("spotId") Long spotId,
                                              @Param("typeId") Long typeId);
+
+    @Query(value = """
+            SELECT d.inventorytype AS "typeId", d.size AS "size", d.spotid AS "spotId",
+                   COALESCE(SUM(d.amount), 0) AS "amount"
+            FROM demandforecast d
+            WHERE d.forecastdate >= :fromDate AND d.forecastdate <= :toDate
+              AND (:spotId IS NULL OR d.spotid = :spotId)
+            GROUP BY d.inventorytype, d.size, d.spotid
+            ORDER BY d.inventorytype, d.size, d.spotid
+            """, nativeQuery = true)
+    List<ForecastAggregateRow> sumForecast(@Param("fromDate") LocalDate fromDate,
+                                           @Param("toDate") LocalDate toDate,
+                                           @Param("spotId") Long spotId);
+
+    @Query(value = """
+            SELECT i.type AS "typeId", i.size AS "size", s.spotid AS "spotId",
+                   COUNT(*) AS "available"
+            FROM inventory i JOIN instock s ON s.inventoryid = i.id
+            WHERE i.state = 'available'
+              AND (i.condition IS NULL OR i.condition <> 'damaged')
+            GROUP BY i.type, i.size, s.spotid
+            """, nativeQuery = true)
+    List<AvailableStockRow> availableStock();
 }
