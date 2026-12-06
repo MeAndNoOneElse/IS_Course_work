@@ -1,0 +1,40 @@
+<form class="gp-repair-update" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <div class="gp-repair-update__grid">
+    <div class="gp-field">
+      <label class="gp-field__label" for="repair-center">Пункт ремонта</label>
+      <select id="repair-center" class="gp-select" formControlName="repairCenterId">
+        <option [ngValue]="null">Не выбран</option>
+        @for (center of repairCenters(); track center.id) {
+          <option [ngValue]="center.id">{{ center.address }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="gp-field">
+      <label class="gp-field__label" for="repair-price">Стоимость, ₽</label>
+      <input id="repair-price" class="gp-input" type="number" min="0" formControlName="price" />
+      @if (form.controls.price.invalid && form.controls.price.touched) {
+        <p class="gp-field__error" role="alert">Укажите неотрицательную цену</p>
+      }
+    </div>
+
+    @if (statusOptions().length > 0) {
+      <div class="gp-field">
+        <label class="gp-field__label" for="repair-status">Новый статус</label>
+        <select id="repair-status" class="gp-select" formControlName="status">
+          <option [ngValue]="null">—</option>
+          @for (status of statusOptions(); track status) {
+            <option [ngValue]="status">{{ requestStatusLabels[status] }}</option>
+          }
+        </select>
+        @if (form.controls.status.value === 'CANCELLED') {
+          <p class="gp-repair-update__note">Статус предмета не изменится</p>
+        }
+      </div>
+    }
+  </div>
+
+  @if (errorMessage(); as message) {
+    <p class="gp-repair-update__error" role="alert">{{ message }}</p>
+  }
+</form>

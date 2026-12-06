@@ -1,0 +1,43 @@
+.gp-purchase {
+  &__rows {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  &__row {
+    border: 1px solid var(--gp-border);
+    padding: 12px;
+    position: relative;
+
+    &--error {
+      border-color: var(--gp-danger);
+    }
+  }
+
+  &__row-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+
+  &__remove {
+    font-size: var(--gp-font-xs);
+  }
+
+  &__row-error {
+    margin: 4px 0 0;
+    color: var(--gp-danger);
+    font-size: var(--gp-font-xs);
+  }
+
+  &__error {
+    margin: 12px 0 0;
+    padding: 10px 12px;
+    background: var(--gp-danger-bg);
+    color: var(--gp-danger);
+    font-size: var(--gp-font-sm);
+  }
+}

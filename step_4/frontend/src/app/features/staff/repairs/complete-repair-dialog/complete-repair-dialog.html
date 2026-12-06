@@ -1,0 +1,24 @@
+<gp-dialog-shell header="Завершение ремонта" [visible]="true" (visibleChange)="close()">
+  <div class="gp-complete-repair">
+    <p class="gp-complete-repair__text">
+      Завершить ремонт? Предмет вернётся в наличие (или останется забронированным).
+    </p>
+    @if (errorMessage(); as message) {
+      <p class="gp-complete-repair__error" role="alert">{{ message }}</p>
+    }
+  </div>
+
+  <div gpDialogFooter class="gp-actions">
+    <button type="button" class="gp-button gp-button--secondary" (click)="close()">
+      {{ ru.common.cancel }}
+    </button>
+    <button
+      type="button"
+      class="gp-button gp-button--primary"
+      [disabled]="submitting()"
+      (click)="confirmComplete()"
+    >
+      {{ ru.actions.completeRepair }}
+    </button>
+  </div>
+</gp-dialog-shell>

@@ -1,0 +1,29 @@
+.gp-inventory {
+  &__filters {
+    display: flex;
+    align-items: flex-end;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+
+  &__filter {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  &__search {
+    max-width: 360px;
+    margin-bottom: 16px;
+  }
+
+  &__number {
+    text-align: right;
+  }
+}
+
+.gp-field--inline {
+  font-size: var(--gp-font-sm);
+  color: var(--gp-text-secondary);
+}

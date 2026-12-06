@@ -1,0 +1,144 @@
+<section class="gp-page gp-inventory-detail">
+  <gp-page-header
+    title="Карточка инвентаря"
+    [breadcrumbs]="[
+      { label: 'Обслуживание', routerLink: '/app' },
+      { label: 'Инвентарь', routerLink: '/app/inventory' },
+      { label: 'Карточка' },
+    ]"
+  />
+
+  @if (store.loadingItem()) {
+    <gp-loading-skeleton variant="text" [rows]="5" />
+  } @else if (store.errorItem(); as problem) {
+    <gp-error-panel [problem]="problem" (retry)="retry()" (back)="goList()" backLabel="К списку инвентаря" />
+  } @else if (store.item(); as item) {
+    <div class="gp-panel gp-inventory-detail__head">
+      <div class="gp-inventory-detail__title-row">
+        <h2 class="gp-inventory-detail__title">
+          №{{ item.id }}. {{ item.typeName }} ({{ item.size }})
+        </h2>
+        <div class="gp-inventory-detail__badges">
+          <gp-status-badge [value]="item.state" group="inventoryState" />
+          <gp-status-badge [value]="item.condition" group="inventoryCondition" />
+        </div>
+      </div>
+      <dl class="gp-inventory-detail__list">
+        <div class="gp-inventory-detail__row">
+          <dt>Износ</dt>
+          <dd>{{ item.wearPercent }} %</dd>
+        </div>
+        <div class="gp-inventory-detail__row">
+          <dt>Точка проката</dt>
+          <dd>{{ item.spotAddress ?? '—' }}</dd>
+        </div>
+        <div class="gp-inventory-detail__row">
+          <dt>Тариф</dt>
+          <dd>{{ item.price | money }}</dd>
+        </div>
+      </dl>
+
+      <div class="gp-actions gp-inventory-detail__actions">
+        <button type="button" class="gp-button gp-button--primary" (click)="damageOpen.set(true)">
+          Зафиксировать повреждение
+        </button>
+        @if (isManager()) {
+          <button type="button" class="gp-button gp-button--secondary" (click)="pricingOpen.set(true)">
+            Тариф
+          </button>
+          <button type="button" class="gp-button gp-button--danger" (click)="writeOffOpen.set(true)">
+            Списать
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="gp-panel gp-inventory-detail__section">
+      <h3 class="gp-inventory-detail__section-title">История</h3>
+      @if (store.errorHistory(); as problem) {
+        <gp-error-panel [problem]="problem" (retry)="reload()" />
+      } @else if (store.loadingHistory()) {
+        <gp-loading-skeleton [rows]="4" />
+      } @else if (store.history().length === 0) {
+        <p class="gp-inventory-detail__empty">{{ ru.empty.noHistory }}</p>
+      } @else {
+        <table class="gp-inventory-detail__table">
+          <thead>
+            <tr>
+              <th scope="col">Дата</th>
+              <th scope="col">Тип записи</th>
+              <th scope="col">Описание</th>
+              <th scope="col" class="gp-inventory-detail__number">Сумма</th>
+              <th scope="col">Ссылка</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (entry of store.history(); track $index) {
+              <tr>
+                <td>{{ entry.date | ruDate: 'datetime' }}</td>
+                <td>{{ historyLabel(entry.type) }}</td>
+                <td>{{ entry.description ?? '—' }}</td>
+                <td class="gp-inventory-detail__number">{{ entry.amount === null ? '—' : entry.amount | money }}</td>
+                <td>
+                  @if (entry.type === 'REPAIR' && entry.referenceId; as repairId) {
+                    <a class="gp-link" [routerLink]="['/app/repairs', repairId]">#{{ repairId }}</a>
+                  } @else if (entry.type === 'RENT' && entry.referenceId; as rentId) {
+                    <span>#{{ rentId }}</span>
+                  } @else {
+                    <span>—</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </div>
+
+    @if (isManager()) {
+      <div class="gp-panel gp-inventory-detail__section">
+        <h3 class="gp-inventory-detail__section-title">Рекомендация по ремонту</h3>
+        @if (store.errorRecommendation(); as problem) {
+          <gp-error-panel [problem]="problem" (retry)="reload()" />
+        } @else if (store.loadingRecommendation()) {
+          <gp-loading-skeleton [rows]="3" />
+        } @else if (store.recommendation(); as recommendation) {
+          <gp-recommendation-card
+            [recommendation]="recommendation"
+            (repair)="goRepairs()"
+            (writeOff)="writeOffOpen.set(true)"
+            (purchase)="goList()"
+          />
+        } @else {
+          <p class="gp-inventory-detail__empty">Рекомендация недоступна</p>
+        }
+      </div>
+    }
+  }
+
+  @if (damageOpen() && store.item(); as item) {
+    <gp-damage-dialog
+      [inventory]="item"
+      [repairCenters]="repairCenters()"
+      (created)="onDamageCreated()"
+      (closed)="damageOpen.set(false)"
+    />
+  }
+
+  @if (pricingOpen() && store.item(); as item) {
+    <gp-pricing-dialog
+      [inventory]="item"
+      [spots]="spots()"
+      (saved)="onPricingSaved()"
+      (closed)="pricingOpen.set(false)"
+    />
+  }
+
+  @if (writeOffOpen() && store.item(); as item) {
+    <gp-write-off-dialog
+      [inventory]="item"
+      (writtenOff)="onWrittenOff()"
+      (closed)="writeOffOpen.set(false)"
+    />
+  }
+</section>

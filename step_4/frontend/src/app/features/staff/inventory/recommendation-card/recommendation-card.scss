@@ -1,0 +1,40 @@
+.gp-recommendation {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  &__action {
+    margin: 0;
+    font-size: var(--gp-font-md);
+  }
+
+  &__reasons {
+    margin: 0;
+    padding-left: 18px;
+    font-size: var(--gp-font-sm);
+    color: var(--gp-text-secondary);
+  }
+
+  &__list {
+    margin: 0;
+  }
+
+  &__row {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--gp-border);
+    font-size: var(--gp-font-sm);
+
+    dt {
+      color: var(--gp-text-secondary);
+    }
+
+    dd {
+      margin: 0;
+      text-align: right;
+      overflow-wrap: anywhere;
+    }
+  }
+}

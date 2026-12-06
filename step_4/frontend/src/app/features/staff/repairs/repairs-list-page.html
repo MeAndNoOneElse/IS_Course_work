@@ -1,0 +1,84 @@
+<section class="gp-page gp-repairs">
+  <gp-page-header
+    title="Заявки на ремонт"
+    subtitle="Повреждённый инвентарь по точкам. Решение и завершение — в карточке заявки."
+  />
+
+  <div class="gp-repairs__filters">
+    @if (session.isManager()) {
+      <div class="gp-repairs__filter">
+        <label class="gp-field--inline" for="repairs-spot">Точка</label>
+        <select
+          id="repairs-spot"
+          class="gp-select"
+          [ngModel]="store.query().spotId ?? null"
+          (ngModelChange)="onFilterSpot($event)"
+        >
+          <option [ngValue]="null">Все точки</option>
+          @for (spot of spots(); track spot.id) {
+            <option [ngValue]="spot.id">{{ spot.address }}</option>
+          }
+        </select>
+      </div>
+    }
+    <div class="gp-repairs__filter">
+      <label class="gp-field--inline" for="repairs-status">Статус</label>
+      <select
+        id="repairs-status"
+        class="gp-select"
+        [ngModel]="status()"
+        (ngModelChange)="onFilterStatus($event)"
+      >
+        @for (option of statusOptions; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  @if (store.error(); as problem) {
+    <gp-error-panel [problem]="problem" (retry)="retry()" />
+  } @else if (!store.loading() && store.items().length === 0) {
+    <div class="gp-panel">
+      <gp-empty-state icon="pi-wrench" [title]="ru.empty.noRepairs" />
+    </div>
+  } @else {
+    <gp-data-table
+      [value]="store.items()"
+      [loading]="store.loading()"
+      [totalRecords]="store.total()"
+      [rows]="store.query().size"
+      [first]="first()"
+      emptyMessage="Заявок нет"
+      (pageChange)="onPageChange($event)"
+      (rowClick)="onRowClick($event)"
+    >
+      <ng-template pTemplate="header">
+        <tr>
+          <th scope="col">Номер</th>
+          <th scope="col">Предмет</th>
+          <th scope="col">Размер</th>
+          <th scope="col">Пункт ремонта</th>
+          <th scope="col" class="gp-repairs__number">Оценка</th>
+          <th scope="col">Создана</th>
+          <th scope="col">Завершена</th>
+          <th scope="col">Статус</th>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="body" let-row>
+        <tr tabindex="0" (keydown.enter)="onRowClick(row)">
+          <td>{{ row.id }}</td>
+          <td>№{{ row.inventoryId }}, {{ row.typeName ?? '—' }}</td>
+          <td>{{ row.size ?? '—' }}</td>
+          <td>{{ row.repairCenterAddress ?? '—' }}</td>
+          <td class="gp-repairs__number">
+            {{ row.price === 0 ? 'Цена не оценена' : (row.price | money) }}
+          </td>
+          <td>{{ row.createdAt | ruDate: 'datetime' }}</td>
+          <td>{{ row.completedAt === null ? '—' : (row.completedAt | ruDate: 'datetime') }}</td>
+          <td><gp-status-badge [value]="row.status" group="requestStatus" /></td>
+        </tr>
+      </ng-template>
+    </gp-data-table>
+  }
+</section>

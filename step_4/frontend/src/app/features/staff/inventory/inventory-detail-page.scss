@@ -1,0 +1,86 @@
+.gp-inventory-detail {
+  &__head {
+    margin-bottom: 16px;
+  }
+
+  &__title-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+
+  &__title {
+    margin: 0;
+    font-size: var(--gp-font-xl);
+    font-weight: 600;
+  }
+
+  &__badges {
+    display: flex;
+    gap: 8px;
+  }
+
+  &__list {
+    margin: 0 0 16px;
+  }
+
+  &__row {
+    display: flex;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--gp-border);
+
+    dt {
+      color: var(--gp-text-secondary);
+      font-size: var(--gp-font-sm);
+    }
+
+    dd {
+      margin: 0;
+      text-align: right;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  &__section {
+    margin-bottom: 16px;
+  }
+
+  &__section-title {
+    margin: 0 0 12px;
+    font-size: var(--gp-font-lg);
+    font-weight: 600;
+  }
+
+  &__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--gp-font-sm);
+
+    th,
+    td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--gp-border);
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
+
+    th {
+      background: var(--gp-blue-50);
+      color: var(--gp-blue-900);
+    }
+  }
+
+  &__number {
+    text-align: right;
+  }
+
+  &__empty {
+    margin: 0;
+    color: var(--gp-text-secondary);
+    font-size: var(--gp-font-sm);
+  }
+}

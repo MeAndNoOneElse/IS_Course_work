@@ -1,0 +1,53 @@
+<gp-dialog-shell header="Зафиксировать повреждение" [visible]="true" (visibleChange)="close()">
+  <form class="gp-damage" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <p class="gp-damage__subject">
+      Предмет №{{ inventory().id }}, {{ inventory().typeName }} ({{ inventory().size }})
+    </p>
+
+    <div class="gp-field">
+      <label class="gp-field__label" for="damage-description">Описание повреждения *</label>
+      <textarea
+        id="damage-description"
+        class="gp-input"
+        rows="3"
+        formControlName="description"
+        maxlength="2000"
+        aria-required="true"
+      ></textarea>
+      @if (form.controls.description.invalid && form.controls.description.touched) {
+        <p class="gp-field__error" role="alert">Опишите повреждение</p>
+      }
+    </div>
+
+    <div class="gp-field">
+      <label class="gp-field__label" for="damage-center">Пункт ремонта</label>
+      <select id="damage-center" class="gp-select" formControlName="repairCenterId">
+        <option [ngValue]="null">Не выбран</option>
+        @for (center of repairCenters(); track center.id) {
+          <option [ngValue]="center.id">{{ center.address }}</option>
+        }
+      </select>
+    </div>
+
+    @if (errorMessage(); as message) {
+      <p class="gp-damage__error" role="alert">{{ message }}</p>
+    }
+    @if (errorDetail(); as detail) {
+      <p class="gp-damage__error-detail">{{ detail }}</p>
+    }
+  </form>
+
+  <div gpDialogFooter class="gp-actions">
+    <button type="button" class="gp-button gp-button--secondary" (click)="close()">
+      {{ ru.common.cancel }}
+    </button>
+    <button
+      type="button"
+      class="gp-button gp-button--primary"
+      [disabled]="submitting()"
+      (click)="submit()"
+    >
+      Зафиксировать
+    </button>
+  </div>
+</gp-dialog-shell>
