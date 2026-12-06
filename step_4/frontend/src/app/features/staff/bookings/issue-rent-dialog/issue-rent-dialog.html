@@ -1,0 +1,71 @@
+<gp-dialog-shell header="Выдача инвентаря" [visible]="true" (visibleChange)="close()">
+  <div class="gp-issue-rent" [formGroup]="form">
+    <dl class="gp-issue-rent__summary">
+      <div class="gp-issue-rent__row">
+        <dt>Клиент</dt>
+        <dd>{{ booking().clientName ?? '—' }}</dd>
+      </div>
+      <div class="gp-issue-rent__row">
+        <dt>Предмет</dt>
+        <dd>№{{ booking().inventoryId }}, {{ booking().typeName ?? '—' }} ({{ booking().size ?? '—' }})</dd>
+      </div>
+      <div class="gp-issue-rent__row">
+        <dt>Точка проката</dt>
+        <dd>{{ booking().spotAddress ?? '—' }}</dd>
+      </div>
+      <div class="gp-issue-rent__row">
+        <dt>Период брони</dt>
+        <dd>{{ booking().start | ruDate: 'datetime' }} — {{ booking().end | ruDate: 'datetime' }}</dd>
+      </div>
+    </dl>
+
+    <div class="gp-field">
+      <label class="gp-field__label" for="issue-duration">Срок аренды (часов)</label>
+      <input
+        id="issue-duration"
+        class="gp-input"
+        type="number"
+        min="1"
+        formControlName="durationHours"
+      />
+      @if (form.controls.durationHours.errors && form.controls.durationHours.touched) {
+        <p class="gp-field__error" role="alert">Укажите целое число часов, не меньше 1</p>
+      }
+      <p class="gp-issue-rent__hint">
+        По умолчанию вычислено из интервала брони. Бронь будет закрыта выдачей.
+      </p>
+    </div>
+
+    @if (!canIssue()) {
+      @if (spotMissing()) {
+        <p class="gp-issue-rent__blocked" role="alert">Точка брони не определена — выдача недоступна</p>
+      }
+      @if (foreignSpot()) {
+        <p class="gp-issue-rent__blocked" role="alert">
+          Бронь относится к другой точке проката — выдача недоступна
+        </p>
+      }
+    }
+
+    @if (errorMessage(); as message) {
+      <p class="gp-issue-rent__error" role="alert">{{ message }}</p>
+    }
+    @if (errorDetail(); as detail) {
+      <p class="gp-issue-rent__error-detail">{{ detail }}</p>
+    }
+  </div>
+
+  <div gpDialogFooter class="gp-actions gp-issue-rent__actions">
+    <button type="button" class="gp-button gp-button--secondary" (click)="close()">
+      {{ ru.common.cancel }}
+    </button>
+    <button
+      type="button"
+      class="gp-button gp-button--primary"
+      [disabled]="submitting()"
+      (click)="submit()"
+    >
+      {{ ru.actions.issue }}
+    </button>
+  </div>
+</gp-dialog-shell>

@@ -1,4 +1,12 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  OnDestroy,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { DrawerModule } from 'primeng/drawer';
@@ -32,7 +40,7 @@ interface StaffNavItem {
   templateUrl: './staff-shell.html',
   styleUrl: './staff-shell.scss',
 })
-export class StaffShell {
+export class StaffShell implements OnInit, OnDestroy {
   protected readonly session = inject(SessionService);
   protected readonly polling = inject(NotificationPollingService);
   protected readonly ru = RU;
@@ -50,6 +58,17 @@ export class StaffShell {
         takeUntilDestroyed(inject(DestroyRef)),
       )
       .subscribe((event) => this.currentUrl.set(event.urlAfterRedirects));
+  }
+
+  ngOnInit(): void {
+    // FR-UI-SHELL-03: запуск опроса только для служебной части.
+    if (this.session.isStaff()) {
+      this.polling.start();
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.polling.stop();
   }
 
   protected readonly navItems = computed<StaffNavItem[]>(() => {

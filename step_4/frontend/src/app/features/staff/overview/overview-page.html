@@ -1,0 +1,133 @@
+<section class="gp-page gp-overview">
+  <gp-page-header title="Обзор точки" subtitle="Состояние брони, аренд и ремонтов на ближайшие дни." />
+
+  @if (session.isManager()) {
+    <div class="gp-overview__toolbar">
+      <label class="gp-field--inline" for="overview-spot">Точка</label>
+      <select
+        id="overview-spot"
+        class="gp-select"
+        [ngModel]="spotId()"
+        (ngModelChange)="onSpotChange($event)"
+      >
+        <option [ngValue]="null">Все точки</option>
+        @for (spot of spots(); track spot.id) {
+          <option [ngValue]="spot.id">{{ spot.address }}</option>
+        }
+      </select>
+    </div>
+  }
+
+  <div class="gp-overview__grid">
+    <div class="gp-panel gp-overview__block">
+      <div class="gp-overview__block-head">
+        <h2 class="gp-overview__block-title">Брони на 7 дней</h2>
+        <a class="gp-link" routerLink="/app/bookings">Все брони</a>
+      </div>
+      @if (store.errorBookings(); as problem) {
+        <gp-error-panel [problem]="problem" (retry)="store.load()" />
+      } @else if (store.loadingBookings()) {
+        <gp-loading-skeleton [rows]="3" />
+      } @else if (store.bookings().length === 0) {
+        <gp-empty-state [title]="ru.empty.noBookingsPeriod" />
+      } @else {
+        <ul class="gp-overview__list">
+          @for (booking of store.bookings(); track booking.id) {
+            <li class="gp-overview__item">
+              <span class="gp-overview__item-title">Бронь №{{ booking.id }}</span>
+              <span>{{ booking.clientName ?? '—' }}</span>
+              <span>{{ booking.typeName ?? '—' }}</span>
+              <span>{{ booking.start | ruDate: 'datetime' }}</span>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+
+    <div class="gp-panel gp-overview__block">
+      <div class="gp-overview__block-head">
+        <h2 class="gp-overview__block-title">Активные аренды</h2>
+        <a class="gp-link" routerLink="/app/rents">Все аренды</a>
+      </div>
+      @if (store.errorActiveRents(); as problem) {
+        <gp-error-panel [problem]="problem" (retry)="store.load()" />
+      } @else if (store.loadingActiveRents()) {
+        <gp-loading-skeleton [rows]="3" />
+      } @else if (store.activeRents().length === 0) {
+        <gp-empty-state [title]="ru.empty.noRents" />
+      } @else {
+        <ul class="gp-overview__list">
+          @for (rent of store.activeRents(); track rent.id) {
+            <li class="gp-overview__item">
+              <span class="gp-overview__item-title">Аренда №{{ rent.id }}</span>
+              <span>{{ rent.clientName ?? '—' }}</span>
+              <span>{{ rent.dueAt | ruDate: 'datetime' }}</span>
+              <a class="gp-link" [routerLink]="['/app/rents', rent.id]">Открыть</a>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+
+    <div class="gp-panel gp-overview__block">
+      <div class="gp-overview__block-head">
+        <h2 class="gp-overview__block-title">Просроченные аренды</h2>
+        <a class="gp-link" [routerLink]="['/app/rents']" [queryParams]="{ state: 'OVERDUE' }">Показать</a>
+      </div>
+      @if (store.errorOverdueRents(); as problem) {
+        <gp-error-panel [problem]="problem" (retry)="store.load()" />
+      } @else if (store.loadingOverdueRents()) {
+        <gp-loading-skeleton [rows]="3" />
+      } @else if (store.overdueRents().length === 0) {
+        <gp-empty-state [title]="ru.empty.noRents" />
+      } @else {
+        <ul class="gp-overview__list">
+          @for (rent of store.overdueRents(); track rent.id) {
+            <li class="gp-overview__item">
+              <span class="gp-overview__item-title">Аренда №{{ rent.id }}</span>
+              <span>{{ rent.clientName ?? '—' }}</span>
+              <span>{{ rent.dueAt | ruDate: 'datetime' }}</span>
+              <a class="gp-link" [routerLink]="['/app/rents', rent.id]">Открыть</a>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+
+    <div class="gp-panel gp-overview__block">
+      <div class="gp-overview__block-head">
+        <h2 class="gp-overview__block-title">Заявки в ожидании</h2>
+        <a class="gp-link" routerLink="/app/repairs">Все заявки</a>
+      </div>
+      @if (store.errorPendingRepairs(); as problem) {
+        <gp-error-panel [problem]="problem" (retry)="store.load()" />
+      } @else if (store.loadingPendingRepairs()) {
+        <gp-loading-skeleton [rows]="3" />
+      } @else if (store.pendingRepairs().length === 0) {
+        <gp-empty-state [title]="ru.empty.noRepairs" />
+      } @else {
+        <ul class="gp-overview__list">
+          @for (repair of store.pendingRepairs(); track repair.id) {
+            <li class="gp-overview__item">
+              <span class="gp-overview__item-title">Заявка №{{ repair.id }}</span>
+              <span>{{ repair.typeName ?? '—' }}</span>
+              <gp-status-badge [value]="repair.status" group="requestStatus" />
+              <a class="gp-link" [routerLink]="['/app/repairs', repair.id]">Открыть</a>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+
+    <div class="gp-panel gp-overview__block">
+      <div class="gp-overview__block-head">
+        <h2 class="gp-overview__block-title">Непрочитанные уведомления</h2>
+        <a class="gp-link" [routerLink]="['/app/notifications']">Все уведомления</a>
+      </div>
+      <div class="gp-overview__counter">
+        <span class="gp-overview__counter-value">{{ store.unreadCount() }}</span>
+        <span class="gp-overview__counter-label">требуют прочтения</span>
+      </div>
+    </div>
+  </div>
+</section>
