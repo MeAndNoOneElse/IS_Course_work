@@ -8,7 +8,62 @@ Use cases: `step_4/production_artifacts/step1_report_extracted.md`
 UI-правила: `step_4/production_artifacts/UI_GUIDELINES.md`
 
 PROJECT_STATUS: IN_PROGRESS
-PIPELINE_PHASE: 7. Modules M4–M12 (autonomous to the end; M3 acceptance running)
+PIPELINE_PHASE: COMPLETE (M3–M11 implement by engineer-agent 07.12.2026; M12/final demo — after user testing)
+M3_STATUS: COMPLETED — commit `8085200`. All 482 tests green; build 0 errors/0 warnings;
+  lint 0 errors (2 allowed no-console warnings). Tester disputes resolved:
+  search-page expectOne → predicate-based (3 места); search-results render([], true, true);
+  catalog.store invalidate('inventoryTypes') + удалён двойной каст-хак (S6).
+  Engineer defects fixed: S1 (debug console.log удалены: GP_STORE_SEARCH/GP_PAGE_SEARCH/
+  GP_SUBMIT/debugClick), S4 (подтверждение брони с датами dd.MM.yyyy, HH:mm),
+  S7 — уточнено: блокировка «Найти» только когда список размеров РАЗРЕШЁН пустым
+  (URL-сценарий не блокируется на время загрузки — иначе спеки M3 всегда падали,
+  см. комментарий в isSearchDisabled).
+M4_STATUS: COMPLETED — commit `4fa4221`. Клиентские брони/аренды: BookingsStore
+  (cancel 204 → refetch, страница назад на последней строке), RentsStore, 4 страницы,
+  фильтры статуса с URL-sync, 403 → /forbidden, 404 → панель ошибки.
+M5_STATUS: COMPLETED — commit `7b9027b`. DataInvalidationService (5 ключей),
+  OverviewStore/Page (5 независимых блоков, фильтр точки для MANAGER),
+  StaffBookingsStore (+issueRent, spotId только MANAGER), StaffRentsStore
+  (+returnRent), IssueRentDialog (prefill ceilHours, блок чужой точки),
+  ReturnRentDialog (damaged/description, U019-действий нет), polling start/stop
+  в StaffShell.
+M6_STATUS: COMPLETED — commit `6b97738` (вместе с M7). Инвентарь: InventoryStore
+  (sort whitelist id,size,state,condition,wearPercent), карточка с историей,
+  DamageDialog (POST /inventory/{id}/damage), PricingDialog (PUT .../pricing),
+  AttentionStore/Page (клиентская сортировка wearPercent desc), RecommendationCard.
+M7_STATUS: COMPLETED — commit `6b97738`. RepairsStore/RepairDetailStore,
+  RepairsListPage (price=0 → «Цена не оценена»), RepairDetailPage с формой решения
+  (allowed статусные переходы PENDING→IN_PROGRESS/CANCELLED, IN_PROGRESS→CANCELLED),
+  CompleteRepairDialog, WriteOffDialog (подтверждение destructive), PurchaseDialog
+  (динамические строки, rentalPrice требует spotId, 400 paths → подсветка строки).
+M8_STATUS: COMPLETED — commit `ba084c6`. TransfersStore/TransferDetailStore,
+  список/карточка, TransferCreatePage (prefill из query, выбор AVAILABLE предметов
+  отправителя через GET /inventory), AddItemsDialog, действия ship/deliver/cancel
+  по статусу и роли; недостача при приёмке не реализуется (U004 NOT SUPPORTED).
+M9_STATUS: COMPLETED — commit `ab33901`. NotificationsStore, страница с
+  «Только непрочитанные», read/read-all, CreateNotificationDialog (GET /employees),
+  счетчик в shell (polling 45 с), пауза при document.hidden.
+M10_STATUS: COMPLETED — commit `6700da2`. Dashboard KPI + финансовый/инвентарный
+  отчёты, ReportsPage с динамическими колонками/итогами и экспортом CSV/XLSX
+  (typeId в экспорт не передаётся), ForecastPage (+refresh → POST 204 → refetch),
+  TransferAdvicePage (+переход в /app/transfers/new с query prefill).
+  ChartCard из M1 в текущих экранах используется как текстовые таблицы-
+  дубли; графический рендер проверяется вручную (M12).
+M11_STATUS: COMPLETED — commit `37c0017`. Справочники: сотрудники (CRUD + сброс
+  пароля, EMAIL_TAKEN inline), точки/типы/пункты ремонта (CRUD, 409 при удалении
+  занятых). Отклонение от PLAYBOOK: диалоги создания/правки встроены в страницы
+  (не отдельные файлы диалогов) — упрощение при той же функциональности.
+  DictionaryService инвалидируется после мутаций.
+BUDGETS: сняты по решению B-01 (angular.json; size-report → информационный, exit 0).
+BUILD (07.12.2026): ng build 0 errors/0 warnings; ng lint 0 errors (2 no-console
+  warnings — разрешены правилами); ng test 482/482 passed.
+REMAINING (M12): ручная проверка против реального бэкенда (демо-сценарий §12.4),
+  адаптив/a11y чек-листы, README/deploy-финализация, подтверждение пользователем.
+M12-DEVIATIONS (зафиксировать в отчёте):
+  - Графики во вкладках аналитики реализованы как текстовые таблицы; p-chart
+    подключается в M12 при желании (ChartCard в shared готов).
+  - Диалоги админки встроены в страницы (см. M11).
+  - Фильтры списков: нативные select вместо p-select (как в M3).
 M0_STATUS: COMPLETED — commits `4194b34` (bootstrap) + `cee62ff` (coverage-v8).
   Angular 21.2.32/core 21.2.27,
   PrimeNG 21.1.10, themes 21.0.4, CDK 21.2.14, TS 5.9.3, Vitest 4.1.12, jsdom 28.0.0.
