@@ -5,11 +5,12 @@
 Тесты: `step_3/src/test/java`
 Артефакты конвейера: `step_3/production_artifacts/`
 
-PROJECT_STATUS: DONE (P1 iteration; P2 deferred)
-PIPELINE_PHASE: 5. P1 complete
+PROJECT_STATUS: DONE (P0+P1; P2 deferred)
+PIPELINE_PHASE: 5. P1 complete — final delivery
 P1_STATUS: DONE (M9–M13)
 P1_TEST_TOTAL: 510 (final clean build, 0 failed)
 P1_FINAL_COMMIT: 215e310
+FINAL_DOCS: step_3/report_part_3.md; step_3/docs/CLASS_DIAGRAM.md; step_3/docs/DEMO.md
 P1_AUDIT: APPROVED (cycle 2; P1-01/P1-02 closed, 8 minor accepted)
 P0_STATUS: DONE (42 endpoints, 371/371 tests)
 P0_FINAL_COMMIT: e875ac2 (STATUS: 2d68f97)
@@ -208,3 +209,10 @@ COMMIT: pending
 - **P1-риски/допущения:** `ENTITY_IN_USE(409)` (OI-P1-1); гонка precheck/FK может дать 500 (OI-P1-2); M10/M13 query-бюджеты на верхней границе (DbClock/JwtFilter); POI `5.4.1`; P2Scope не должен начать проверять P1-маршруты.
 - **Тестовые пробелы (не дефекты):** `SpotCrudIT` не изолирует Pricing-блокировку, `InventoryTypeCrudIT` — Purchase.TypeID, `EmployeeListIT sort=position` — только размер; нет отдельного `DemandForecastMappingIT`, null-пути `amount` и мульти-строчного advice.
 - **Техдолг:** комментарная правка `step_2/dml.sql`, `step_2/.$ER.drawio.bkp`, deprecation `TestRestTemplate`/`UserType`; OI-11/`PaginationSupport`/`principal.email()`/`FilterRegistrationBean` — сохранять.
+
+### Финальная сдача
+
+- Подготовлены `report_part_3.md`, `docs/CLASS_DIAGRAM.md`, `docs/DEMO.md`.
+- Гигиена: `step_2/dml.sql` откачен, `step_2/.$ER.drawio.bkp` удалён; рабочее дерево чистое.
+- `.docx` не генерировался: `pandoc`/`python-docx` в окружении отсутствуют; Markdown открывается в Word/Typora и сохраняется как `.docx`.
+- Финальный docs-commit/push выполняется после переноса файлов в `step_3/`.
