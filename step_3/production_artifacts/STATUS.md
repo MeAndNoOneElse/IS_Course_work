@@ -5,9 +5,11 @@
 Тесты: `step_3/src/test/java`
 Артефакты конвейера: `step_3/production_artifacts/`
 
-PROJECT_STATUS: IN_PROGRESS (P1 iteration)
-PIPELINE_PHASE: 5. P1 complete — final `clean build` in progress
-P1_STATUS: DONE (M9–M13); P1_TEST_TOTAL: 509 selected; final clean build pending
+PROJECT_STATUS: DONE (P1 iteration; P2 deferred)
+PIPELINE_PHASE: 5. P1 complete
+P1_STATUS: DONE (M9–M13)
+P1_TEST_TOTAL: 510 (final clean build, 0 failed)
+P1_FINAL_COMMIT: 215e310
 P1_AUDIT: APPROVED (cycle 2; P1-01/P1-02 closed, 8 minor accepted)
 P0_STATUS: DONE (42 endpoints, 371/371 tests)
 P0_FINAL_COMMIT: e875ac2 (STATUS: 2d68f97)
@@ -166,7 +168,7 @@ COMMIT: pending
 | M10 Inventory extras | FR-INV-6…9 | **COMPLETED** (453/453; commit `5d5361a`) |
 | M11 Transfers remove/cancel + Notifications read-all/create | FR-TRF-7/8, FR-NTF-4/5 | **COMPLETED** (475/475; commit `0f88d03`) |
 | M12 Analytics financial/inventory/reports/export | FR-ANL-2/3/4/5 | **COMPLETED** (497/497; commit `a9e9417`) |
-| M13 Analytics forecast/transfer-advice + `DemandForecast` | FR-ANL-6/7 | **COMPLETED** (509/509 selected; final clean build pending) |
+| M13 Analytics forecast/transfer-advice + `DemandForecast` | FR-ANL-6/7 | **COMPLETED** (510/510 final clean build; commit `215e310`) |
 
 - P1-архитектор добавил: §13.1 чек-лист, §14 контракты, §15 модули, §16 тест-план, §17 Open Issues (OI-P1-1…14).
 - 2026-12-06: `arch-auditor` P1 → REJECTED (2 critical, 10 minor). Critical: P0 scope-тесты фиксируют отсутствие P1 (`CatalogIT`, `InventoryScopeIT`, `NotificationScopeIT`); `ErrorMappingTest.hasSize(15)` vs новый `ENTITY_IN_USE`. Правки плана отправлены architect; тестовую миграцию выполнит test-designer.
@@ -193,3 +195,16 @@ COMMIT: pending
 - 2026-12-06: `test-designer` M10 READY: 26 тестов (`InventoryHistoryIT` 7, `InventoryPricingIT` 6, `InventoryAttentionIT` 4, `InventoryRecommendationIT` 8, `InventoryExtrasQueryCountIT` 1), `compileTestJava` OK. Акценты: 4 источника истории, upsert Pricing, attention reason-order, 5 правил recommendation, condition=null→GOOD, query-count с +1 JwtFilter. Запущен `engineer` на M10 (только main).
 - 2026-12-06: `test-designer` M9 READY: 61 тест (`EmployeeList/Get/Update/Delete/ResetPassword`, `SpotCrud`, `InventoryTypeCrud`, `RepairCenterList`, `EmployeeQueryCount`) + `P2ScopeIT`; миграция P0 scope-тестов выполнена; `reset.sql` дополнен forecast-строками. `compileTestJava` падает только на `ErrorCode.ENTITY_IN_USE` (ожидаемо, TDD). Запущен `engineer` на M9 (только main).
 - P2 исключён; заглушек нет.
+
+---
+
+## Итог P1 (закрыто)
+
+- **Модули P1:** M9 Employees admin + Catalog CRUD; M10 Inventory extras; M11 Transfers remove/cancel + Notifications read-all/create; M12 Analytics financial/inventory/reports/export; M13 Analytics forecast/transfer-advice + `DemandForecast`. Все — `COMPLETED`.
+- **Объём:** 26 P1 endpoint; вместе с P0 — 68 endpoint. **510 тестов**, финальный `clean build` зелёный, bootJar ~78.85 MB (POI).
+- **Коммиты P1:** `25326ac` (M9) → `5d5361a` (M10) → `0f88d03` (M11) → `a9e9417` (M12) → `215e310` (M13).
+- **P2 осталось (14 endpoint):** clients (3), opponents + prices (6), repair-centers CRUD (3), `forecast/refresh` (1), `pricing-recommendation` (1). Не реализованы; `P2ScopeIT` подтверждает отсутствие (404/405).
+- **Как проверять:** `.\gradlew.bat clean build` (510 тестов, Testcontainers); Swagger `/api/swagger-ui/index.html`; демо-пароль `Password1!`.
+- **P1-риски/допущения:** `ENTITY_IN_USE(409)` (OI-P1-1); гонка precheck/FK может дать 500 (OI-P1-2); M10/M13 query-бюджеты на верхней границе (DbClock/JwtFilter); POI `5.4.1`; P2Scope не должен начать проверять P1-маршруты.
+- **Тестовые пробелы (не дефекты):** `SpotCrudIT` не изолирует Pricing-блокировку, `InventoryTypeCrudIT` — Purchase.TypeID, `EmployeeListIT sort=position` — только размер; нет отдельного `DemandForecastMappingIT`, null-пути `amount` и мульти-строчного advice.
+- **Техдолг:** комментарная правка `step_2/dml.sql`, `step_2/.$ER.drawio.bkp`, deprecation `TestRestTemplate`/`UserType`; OI-11/`PaginationSupport`/`principal.email()`/`FilterRegistrationBean` — сохранять.
