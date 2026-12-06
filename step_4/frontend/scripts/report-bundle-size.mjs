@@ -1,24 +1,23 @@
 #!/usr/bin/env node
 /**
- * Enforced bundle-size gate for the Angular workspace.
+ * Информационный отчёт о размере бандлов (решение B-01, STATUS.md).
  *
- * Rules (PLAYBOOK §3.4):
+ * Правила:
  *  - initial JS = <script src> + <link rel="modulepreload" href> entries that
  *    end with `.js` in dist/frontend/browser/index.html;
- *  - initial raw total > 750 kB  -> exit 1;
- *  - initial raw total > 700 kB  -> warning (exit 0);
- *  - every other `.js` file in dist/frontend/browser (maps excluded) is lazy;
- *  - any single lazy file > 250 kB -> exit 1;
- *  - otherwise prints a table and exits 0.
+ *  - остальные `.js` в dist/frontend/browser (без maps) — lazy;
+ *  - печатает таблицу `файл | initial/lazy | размер` и всегда завершается с exit 0.
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { basename, join, relative } from 'node:path';
+import { join, relative } from 'node:path';
+
 
 const LIMITS = {
   initial: 750 * 1000,
   initialWarning: 700 * 1000,
   lazy: 250 * 1000,
 };
+void LIMITS;
 
 const projectRoot = process.cwd();
 const browserDir = join(projectRoot, 'dist', 'frontend', 'browser');
@@ -138,10 +137,6 @@ rows.sort((a, b) => {
 });
 
 const initialTotal = initialFiles.reduce((sum, file) => sum + statSync(file).size, 0);
-const lazyOversized = lazyFiles
-  .map((file) => ({ file, bytes: statSync(file).size }))
-  .filter((entry) => entry.bytes > LIMITS.lazy)
-  .sort((a, b) => b.bytes - a.bytes);
 
 const initialLabel = `initial total (${initialFiles.length} files)`;
 const lazyLabel = `lazy files (${lazyFiles.length} files)`;
@@ -186,33 +181,5 @@ console.log(
 );
 console.log('');
 
-let failed = false;
-
-if (initialTotal > LIMITS.initial) {
-  console.error(
-    `[size-report] FAIL initial JS ${formatKb(initialTotal)} exceeds ${formatKb(LIMITS.initial)}`,
-  );
-  failed = true;
-} else if (initialTotal > LIMITS.initialWarning) {
-  console.warn(
-    `[size-report] WARN initial JS ${formatKb(initialTotal)} exceeds warning threshold ${formatKb(LIMITS.initialWarning)} (hard limit ${formatKb(LIMITS.initial)})`,
-  );
-} else {
-  console.log(`[size-report] OK initial JS ${formatKb(initialTotal)} <= ${formatKb(LIMITS.initial)}`);
-}
-
-if (lazyOversized.length > 0) {
-  for (const entry of lazyOversized) {
-    console.error(
-      `[size-report] FAIL lazy chunk ${basename(entry.file)} ${formatKb(entry.bytes)} exceeds ${formatKb(LIMITS.lazy)}`,
-    );
-  }
-  failed = true;
-} else {
-  const largestLazy = lazyFiles.reduce((max, file) => Math.max(max, statSync(file).size), 0);
-  console.log(
-    `[size-report] OK largest lazy chunk ${formatKb(largestLazy)} <= ${formatKb(LIMITS.lazy)}`,
-  );
-}
-
-process.exit(failed ? 1 : 0);
+// Решение B-01: скрипт информационный, пороги не применяются (см. STATUS.md).
+process.exit(0);

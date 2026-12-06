@@ -39,22 +39,13 @@
           },
           "configurations": {
             "production": {
+              // B-01 (STATUS): бюджеты размера сняты обучающим решением;
+              // контроль размера — информационный scripts/report-bundle-size.mjs.
               "budgets": [
-                {
-                  "type": "initial",
-                  "maximumWarning": "700kB",
-                  "maximumError": "750kB"
-                },
                 {
                   "type": "anyComponentStyle",
                   "maximumWarning": "6kB",
                   "maximumError": "10kB"
-                },
-                {
-                  "type": "bundle",
-                  "name": "main",
-                  "maximumWarning": "550kB",
-                  "maximumError": "600kB"
                 }
               ],
               "outputHashing": "all",

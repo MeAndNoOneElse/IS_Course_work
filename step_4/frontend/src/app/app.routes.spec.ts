@@ -4,7 +4,7 @@ import { routes } from './app.routes';
 import { PublicShell } from './layout/public-shell/public-shell';
 import { StaffShell } from './layout/staff-shell/staff-shell';
 import { LandingPage } from './features/public/landing/landing-page';
-import { OverviewPlaceholder } from './features/shell/overview-placeholder/overview-placeholder';
+import { OverviewPage } from './features/staff/overview/overview-page';
 import { NotFoundPage } from './shared/pages/not-found-page/not-found-page';
 import { ForbiddenPage } from './shared/pages/forbidden-page/forbidden-page';
 
@@ -53,14 +53,14 @@ describe('app.routes (M1 skeleton)', () => {
     expect(await resolveLoadComponent(forbidden)).toBe(ForbiddenPage);
   });
 
-  it('resolves "/app" to StaffShell with OverviewPlaceholder, not NotFoundPage', async () => {
+  it('resolves "/app" to StaffShell with OverviewPage, not NotFoundPage', async () => {
     const appRoute = topRoute('app');
     expect(appRoute).toBeDefined();
     expect(appRoute?.component).toBe(StaffShell);
 
     const overview = childRoute(appRoute as Route, '');
     const resolved = await resolveLoadComponent(overview);
-    expect(resolved).toBe(OverviewPlaceholder);
+    expect(resolved).toBe(OverviewPage);
     expect(resolved).not.toBe(NotFoundPage);
   });
 
