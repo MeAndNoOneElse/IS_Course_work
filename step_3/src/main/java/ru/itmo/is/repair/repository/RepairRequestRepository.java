@@ -16,6 +16,8 @@ public interface RepairRequestRepository extends JpaRepository<RepairRequest, Lo
 
     boolean existsByInventoryIdAndStatus(long inventoryId, RequestStatusDb status);
 
+    boolean existsByRepairCenterId(long repairCenterId);
+
     List<RepairRequest> findAllByInventoryId(long inventoryId);
 
     Optional<RepairRequest> findTopByInventoryIdAndPriceGreaterThanOrderByIdDesc(long inventoryId, float price);

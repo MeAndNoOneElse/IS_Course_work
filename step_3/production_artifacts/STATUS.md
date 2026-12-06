@@ -6,7 +6,7 @@
 Артефакты конвейера: `step_3/production_artifacts/`
 
 PROJECT_STATUS: IN_PROGRESS (P2 iteration)
-PIPELINE_PHASE: 4. Implementation loop (P2) — M14 COMPLETED; M15 (test spec)
+PIPELINE_PHASE: 4. Implementation loop (P2) — M15 COMPLETED; M16 (test spec)
 P2_AUDIT: APPROVED (targeted fix; P2-11 verified: Objects.equals/Float.compare; P2-12…P2-18 accepted)
 P0P1_STATUS: DONE (68 endpoints, 510/510 tests)
 P1_FINAL_COMMIT: 215e310
@@ -229,7 +229,10 @@ COMMIT: pending
 - 2026-12-06: `tester` M14: TEST_STATUS=FAILED (535/537). D-01: `GET /clients?page=1&size=2` → 500 `lower(bytea)` (nullable `search` + offset); T-01: `m3/CatalogIT.p2CatalogOperationsAreNotImplemented` ещё требует 404 на `/opponents`, а M14 его реализовал. D-01 → engineer (main), T-01 → test-designer (тест), параллельно.
 - 2026-12-06: `test-designer` T-01 FIXED: удалён устаревший `p2CatalogOperationsAreNotImplemented` (и helper/import); P0-проверки каталога сохранены; `compileTestJava` OK. D-01 у engineer в работе.
 - 2026-12-06: `engineer` D-01 FIXED: blank/null search → `findAllPage`+`count()` без `lower(...)`; непустой search → `search/countSearch`; page/size/`id asc`/`ClientResponse` сохранены; `compileJava`/`bootJar` OK. Запущен `tester` на retest M14 + `scope.*` + регресс.
-- 2026-12-06: `tester` M14 retest: REVIEW_STATUS=PASSED, TEST_STATUS=PASSED (536/536: m14=27, scope=3, M13=12, M12=22, M11=22, M10=26, M9=59, M8=17, M7=53, M6=82, M5=45, M4=50, M3=21, M2=38, M1=43, unit=16). D-01/T-01 закрыты. M14 → COMPLETED. Запрошен коммит M14. M15: repair-centers CRUD, `DELETE` 409 `ENTITY_IN_USE`, `GET` P1 не ломать.
+- 2026-12-06: `tester` M14 retest: REVIEW_STATUS=PASSED, TEST_STATUS=PASSED (536/536: m14=27, scope=3, M13=12, M12=22, M11=22, M10=26, M9=59, M8=17, M7=53, M6=82, M5=45, M4=50, M3=21, M2=38, M1=43, unit=16). D-01/T-01 закрыты. M14 → COMPLETED. Коммит M14 `2be8315` (30 files, +2163/−122). Запущен `test-designer` на M15.
+- 2026-12-06: `engineer` M15 IMPLEMENTED: `RepairCenterRequest`, CatalogController/Service POST/PATCH/DELETE, `RepairRequestRepository.existsByRepairCenterId`; `compileJava`/`bootJar` OK; тесты не запускались. Запущен `tester` на M15 + `scope.*` + регресс.
+- 2026-12-06: `tester` M15: REVIEW_STATUS=PASSED, TEST_STATUS=PASSED (550/550: m15=14, scope=3, M14=27, M13=12, M12=22, M11=22, M10=26, M9=59, M8=17, M7=53, M6=82, M5=45, M4=50, M3=21, M2=38, M1=43, unit=16). M15 → COMPLETED. Запрошен коммит M15. M16: forecast refresh + pricing recommendation, `Float.compare`, два 404 по detail, query ≤6.
+- 2026-12-06: `test-designer` M15 READY: 14 тестов (`RepairCenterListIT` 3, `RepairCenterCreateIT` 3, `RepairCenterUpdateIT` 3, `RepairCenterDeleteIT` 4, `RepairCenterQueryCountIT` 1), `compileTestJava` OK. `DELETE` 409 `ENTITY_IN_USE` предпроверкой, `GET` P1 guard. Запущен `engineer` на M15 (только main).
 - 2026-12-06: `test-designer` M14 READY: 30 тестов (`ClientListIT` 5, `ClientGetIT` 3, `ClientHistoryIT` 5, `OpponentCrudIT` 7, `OpponentPricesIT` 7, `UnknownRoutesIT` 3); `P2ScopeIT` удалён; `reset.sql` + opponents/opponentprices; `compileTestJava` OK. Запущен `engineer` на M14 (только main).
 
 ### P2 modules (из PLAYBOOK §20; аудит в процессе)
@@ -237,8 +240,8 @@ COMMIT: pending
 | Модуль | FR | Статус |
 |---|---|---|
 | M14 Clients + Opponents + OpponentPrices | FR-CLI-1…3, FR-CAT-14…19 | **COMPLETED** (536/536; commit pending) |
-| M15 Repair-centers CRUD | FR-CAT-11…13 | **TESTS_IN_PROGRESS** |
-| M16 Analytics P2: forecast/refresh + pricing-recommendation | FR-ANL-8/9 | PENDING |
+| M15 Repair-centers CRUD | FR-CAT-11…13 | **COMPLETED** (550/550; commit pending) |
+| M16 Analytics P2: forecast/refresh + pricing-recommendation | FR-ANL-8/9 | **TESTS_IN_PROGRESS** |
 
 - Architect добавил §13.2 (P2-чек-лист), §19 (14 P2-контрактов), §20 (M14–M16), §21 (P2 test plan), §22 (OI-P2).
 - P2 завершает контракт: 68 + 14 = **82 endpoint**.

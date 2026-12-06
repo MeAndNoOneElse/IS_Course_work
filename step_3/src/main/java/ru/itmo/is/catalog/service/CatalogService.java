@@ -4,12 +4,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.itmo.is.catalog.domain.InventoryType;
 import ru.itmo.is.catalog.domain.RentalSpot;
+import ru.itmo.is.catalog.domain.RepairCenter;
 import ru.itmo.is.catalog.mapper.CatalogMapper;
 import ru.itmo.is.catalog.repository.InventoryTypeRepository;
 import ru.itmo.is.catalog.repository.RentalSpotRepository;
 import ru.itmo.is.catalog.repository.RepairCenterRepository;
 import ru.itmo.is.catalog.web.dto.InventoryTypeRequest;
 import ru.itmo.is.catalog.web.dto.InventoryTypeResponse;
+import ru.itmo.is.catalog.web.dto.RepairCenterRequest;
 import ru.itmo.is.catalog.web.dto.RepairCenterResponse;
 import ru.itmo.is.catalog.web.dto.SpotRequest;
 import ru.itmo.is.catalog.web.dto.SpotResponse;
@@ -21,6 +23,7 @@ import ru.itmo.is.inventory.repository.InventoryRepository;
 import ru.itmo.is.inventory.repository.PricingRepository;
 import ru.itmo.is.inventory.repository.PurchaseRepository;
 import ru.itmo.is.rent.repository.RentRepository;
+import ru.itmo.is.repair.repository.RepairRequestRepository;
 import ru.itmo.is.transfer.repository.TransferRepository;
 
 import java.time.Duration;
@@ -39,6 +42,7 @@ public class CatalogService {
     private final PricingRepository pricingRepository;
     private final InventoryRepository inventoryRepository;
     private final PurchaseRepository purchaseRepository;
+    private final RepairRequestRepository repairRequestRepository;
     private final CatalogMapper catalogMapper;
 
     public CatalogService(RentalSpotRepository rentalSpotRepository,
@@ -50,6 +54,7 @@ public class CatalogService {
                           PricingRepository pricingRepository,
                           InventoryRepository inventoryRepository,
                           PurchaseRepository purchaseRepository,
+                          RepairRequestRepository repairRequestRepository,
                           CatalogMapper catalogMapper) {
         this.rentalSpotRepository = rentalSpotRepository;
         this.inventoryTypeRepository = inventoryTypeRepository;
@@ -60,6 +65,7 @@ public class CatalogService {
         this.pricingRepository = pricingRepository;
         this.inventoryRepository = inventoryRepository;
         this.purchaseRepository = purchaseRepository;
+        this.repairRequestRepository = repairRequestRepository;
         this.catalogMapper = catalogMapper;
     }
 
@@ -142,6 +148,33 @@ public class CatalogService {
                 .toList();
     }
 
+    @Transactional
+    public RepairCenterResponse createRepairCenter(RepairCenterRequest request) {
+        RepairCenter center = new RepairCenter();
+        center.setAddress(requireText(request.address(), "address", "Адрес обязателен"));
+        return catalogMapper.toRepairCenter(repairCenterRepository.saveAndFlush(center));
+    }
+
+    @Transactional
+    public RepairCenterResponse updateRepairCenter(long id, RepairCenterRequest request) {
+        RepairCenter center = findRepairCenter(id);
+        center.setAddress(requireText(request.address(), "address", "Адрес обязателен"));
+        return catalogMapper.toRepairCenter(repairCenterRepository.saveAndFlush(center));
+    }
+
+    @Transactional
+    public void deleteRepairCenter(long id) {
+        RepairCenter center = findRepairCenter(id);
+        if (repairRequestRepository.existsByRepairCenterId(id)) {
+            throw entityInUse("Ремонтный пункт с id " + id + " используется");
+        }
+        repairCenterRepository.delete(center);
+    }
+    private RepairCenter findRepairCenter(long id) {
+        return repairCenterRepository.findById(id)
+                .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND,
+                        "Ремонтный пункт не найден"));
+    }
     private RentalSpot findSpot(long id) {
         return rentalSpotRepository.findById(id)
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND,

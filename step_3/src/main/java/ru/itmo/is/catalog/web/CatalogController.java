@@ -15,6 +15,7 @@ import ru.itmo.is.catalog.service.CatalogService;
 import ru.itmo.is.catalog.web.dto.InventoryTypeRequest;
 import ru.itmo.is.catalog.web.dto.InventoryTypeResponse;
 import ru.itmo.is.catalog.web.dto.RepairCenterResponse;
+import ru.itmo.is.catalog.web.dto.RepairCenterRequest;
 import ru.itmo.is.catalog.web.dto.SpotRequest;
 import ru.itmo.is.catalog.web.dto.SpotResponse;
 
@@ -88,6 +89,28 @@ public class CatalogController {
         return ResponseEntity.noContent().build();
     }
 
+    @PostMapping("/repair-centers")
+    @PreAuthorize("hasRole('MANAGER')")
+    public ResponseEntity<RepairCenterResponse> createRepairCenter(
+            @Valid @RequestBody RepairCenterRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(catalogService.createRepairCenter(request));
+    }
+
+    @PatchMapping("/repair-centers/{id}")
+    @PreAuthorize("hasRole('MANAGER')")
+    public RepairCenterResponse updateRepairCenter(
+            @PathVariable("id") long id,
+            @Valid @RequestBody RepairCenterRequest request) {
+        return catalogService.updateRepairCenter(id, request);
+    }
+
+    @DeleteMapping("/repair-centers/{id}")
+    @PreAuthorize("hasRole('MANAGER')")
+    public ResponseEntity<Void> deleteRepairCenter(@PathVariable("id") long id) {
+        catalogService.deleteRepairCenter(id);
+        return ResponseEntity.noContent().build();
+    }
     @GetMapping("/repair-centers")
     @PreAuthorize("hasRole('EMPLOYEE')")
     public List<RepairCenterResponse> repairCenters() {
