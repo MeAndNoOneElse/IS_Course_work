@@ -33,6 +33,16 @@ public interface AnalyticsRepository extends Repository<Inventory, Long> {
                             @Param("toDate") LocalDate toDate,
                             @Param("spotId") Long spotId);
 
+    /** Оплата по закрываемым арендам (fixes #16/#5). */
+    @Query(value = """
+            SELECT COALESCE(SUM(r.price), 0)::numeric FROM rent r
+            WHERE r.price IS NOT NULL AND r.completedat >= :from AND r.completedat < :toExclusive
+              AND (:spotId IS NULL OR r.spotid = :spotId)
+            """, nativeQuery = true)
+    BigDecimal sumRentRevenue(@Param("from") LocalDateTime from,
+                              @Param("toExclusive") LocalDateTime toExclusive,
+                              @Param("spotId") Long spotId);
+
     @Query(value = """
             SELECT COALESCE(SUM(rr.price), 0)::numeric FROM repairrequest rr
             WHERE rr.status = 'completed' AND rr.completedat >= :from AND rr.completedat < :toExclusive

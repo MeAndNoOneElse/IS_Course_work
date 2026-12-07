@@ -31,7 +31,8 @@ public class RentMapper {
                 durationHours,
                 state(rent, now),
                 rent.getStartAt(),
-                dueAt);
+                dueAt,
+                rent.getPrice());
     }
 
     public RentStateApi state(Rent rent, LocalDateTime now) {

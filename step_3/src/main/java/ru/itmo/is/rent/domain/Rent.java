@@ -51,6 +51,30 @@ public class Rent {
     @Column(name = "startat", nullable = false)
     private LocalDateTime startAt;
 
+    /** fixes #16: фактическая сумма аренды (полная или пропорциональная); NULL — не закрыта. */
+    @Column(name = "price")
+    private Float price;
+
+    /** fixes #16: момент фактического возврата; NULL — аренда не закрыта. */
+    @Column(name = "completedat")
+    private LocalDateTime completedAt;
+
+    public Float getPrice() {
+        return price;
+    }
+
+    public void setPrice(Float price) {
+        this.price = price;
+    }
+
+    public LocalDateTime getCompletedAt() {
+        return completedAt;
+    }
+
+    public void setCompletedAt(LocalDateTime completedAt) {
+        this.completedAt = completedAt;
+    }
+
     public Long getId() {
         return id;
     }

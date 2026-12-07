@@ -8,5 +8,6 @@ import java.time.LocalDateTime;
 public record RentResponse(Long id, Long clientId, String clientName, Long inventoryId,
                            String typeName, Float size, Long employeeId, String employeeName,
                            Long spotId, String spotAddress, int durationHours,
-                           RentStateApi state, LocalDateTime startAt, LocalDateTime dueAt) {
+                           RentStateApi state, LocalDateTime startAt, LocalDateTime dueAt,
+                           Float price) {
 }

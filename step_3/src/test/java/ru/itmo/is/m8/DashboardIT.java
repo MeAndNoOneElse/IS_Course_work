@@ -174,6 +174,28 @@ class DashboardIT extends AbstractIntegrationTest {
         ProblemAssertions.validationError(response, "from");
     }
 
+    // fixes #16/#5: выручка по точке — брони плюс закрытые аренды (Price/CompletedAt).
+    @Test
+    void revenueIncludesReturnedRents() {
+        LocalDate today = dbClock.now().toLocalDate();
+
+        jdbc().update(
+                "INSERT INTO rent (clientid, inventoryid, employeeid, spotid, duration, state, "
+                        + "startat, price, completedat) VALUES (?, 2, ?, 1, INTERVAL '4 hours', "
+                        + "'completed', LOCALTIMESTAMP - INTERVAL '9 hours', 750.0, "
+                        + "LOCALTIMESTAMP - INTERVAL '5 hours')",
+                TestTokens.CLIENT_ID, TestTokens.CASHIER_ID);
+
+        JsonBody body = dashboard(today.minusDays(2), today.plusDays(5), null);
+        assertThat(body.doubleValue("$.revenue")).as("3500 (брони) + 750 (аренда)").isEqualTo(4250.0);
+
+        JsonBody spotOne = dashboard(today.minusDays(2), today.plusDays(5), 1L);
+        assertThat(spotOne.doubleValue("$.revenue")).as("1500 (бронь) + 750 (аренда)").isEqualTo(2250.0);
+
+        JsonBody spotTwo = dashboard(today.minusDays(2), today.plusDays(5), 2L);
+        assertThat(spotTwo.doubleValue("$.revenue")).isEqualTo(2000.0);
+    }
+
     // Covers §6.1 / AC-ANL-1: дашборд доступен только MANAGER.
     @Test
     void dashboardIsManagerOnly() {

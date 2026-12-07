@@ -409,7 +409,8 @@ POST /rents
   "durationHours": 4,
   "state": "ACTIVE",
   "startAt": "2026-12-10T10:05:00",
-  "dueAt": "2026-12-10T14:05:00"
+  "dueAt": "2026-12-10T14:05:00",
+  "price": null
 }
 ```
 
@@ -417,7 +418,7 @@ POST /rents
 
 ```json
 POST /rents/8/return
-{ "damaged": true, "description": "Трещина на канте" }
+{ "damaged": true, "description": "Трещина на канте", "earlyReturn": true }
 ```
 
 ```json
@@ -426,12 +427,20 @@ POST /rents/8/return
   "id": 8,
   "state": "COMPLETED",
   "inventoryState": "NEEDS_REPAIR",
-  "repairRequestId": 4
+  "repairRequestId": 4,
+  "paidPrice": 750.00
 }
 ```
 
 При `damaged=true` сервис создаёт `RepairRequest` с `price=0`,
 `status=PENDING`.
+
+fixes #16: необязательный флаг `earlyReturn` (досрочный возврат) пересчитывает
+сумму аренды пропорционально фактическому времени — тариф точки за час ×
+фактические часы (округление вверх, но не менее 1 часа и не больше полной
+стоимости). Без флага фиксируется полная плановая сумма. Сумма возвращается
+в `paidPrice` и сохраняется в аренде (`RentResponse.price`); выручка дашборда
+включает закрытые аренды (fixes #5: «сколько денег по точке заработано»).
 
 ### Закупка
 

@@ -44,8 +44,12 @@ public class AnalyticsService {
         LocalDateTime periodStart = effectiveFrom.atStartOfDay();
         LocalDateTime periodEndExclusive = effectiveTo.plusDays(1).atStartOfDay();
 
+        // fixes #16/#5: выручка по точке = брони по BookingStart + закрытые аренды по CompletedAt.
+        // Бронь удаляется при выдаче аренды (pl/pgsql), поэтому двойного счёта нет.
         BigDecimal revenue = money(analyticsRepository.sumBookingRevenue(
-                periodStart, periodEndExclusive, spotId));
+                periodStart, periodEndExclusive, spotId))
+                .add(money(analyticsRepository.sumRentRevenue(
+                        periodStart, periodEndExclusive, spotId)));
         BigDecimal expenses = money(money(analyticsRepository.sumPurchases(
                 effectiveFrom, effectiveTo, spotId))
                 .add(money(analyticsRepository.sumCompletedRepairs(

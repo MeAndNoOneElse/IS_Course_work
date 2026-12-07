@@ -29,7 +29,9 @@ import ru.itmo.is.employee.domain.Employee;
 import ru.itmo.is.employee.repository.ClientRepository;
 import ru.itmo.is.employee.repository.EmployeeRepository;
 import ru.itmo.is.inventory.domain.Inventory;
+import ru.itmo.is.inventory.domain.Pricing;
 import ru.itmo.is.inventory.repository.InventoryRepository;
+import ru.itmo.is.inventory.repository.PricingRepository;
 import ru.itmo.is.rent.domain.Rent;
 import ru.itmo.is.rent.mapper.RentMapper;
 import ru.itmo.is.rent.repository.RentRepository;
@@ -40,6 +42,8 @@ import ru.itmo.is.rent.web.dto.ReturnResponse;
 import ru.itmo.is.repair.domain.RepairRequest;
 import ru.itmo.is.repair.repository.RepairRequestRepository;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -56,6 +60,7 @@ public class RentService {
     private final ClientRepository clientRepository;
     private final EmployeeRepository employeeRepository;
     private final InventoryRepository inventoryRepository;
+    private final PricingRepository pricingRepository;
     private final InventoryTypeRepository inventoryTypeRepository;
     private final RentalSpotRepository rentalSpotRepository;
     private final RepairRequestRepository repairRequestRepository;
@@ -71,6 +76,7 @@ public class RentService {
                        ClientRepository clientRepository,
                        EmployeeRepository employeeRepository,
                        InventoryRepository inventoryRepository,
+                       PricingRepository pricingRepository,
                        InventoryTypeRepository inventoryTypeRepository,
                        RentalSpotRepository rentalSpotRepository,
                        RepairRequestRepository repairRequestRepository,
@@ -82,6 +88,7 @@ public class RentService {
         this.clientRepository = clientRepository;
         this.employeeRepository = employeeRepository;
         this.inventoryRepository = inventoryRepository;
+        this.pricingRepository = pricingRepository;
         this.inventoryTypeRepository = inventoryTypeRepository;
         this.rentalSpotRepository = rentalSpotRepository;
         this.repairRequestRepository = repairRequestRepository;
@@ -174,6 +181,8 @@ public class RentService {
         plpgsqlGateway.returnInventoryFromRent(id, request.damaged());
         entityManager.refresh(rent);
 
+        BigDecimal paidPrice = recordRentCharge(rent, request.earlyReturn() == Boolean.TRUE);
+
         Inventory inventory = rent.getInventoryId() == null
                 ? null
                 : inventoryRepository.findById(rent.getInventoryId()).orElse(null);
@@ -193,7 +202,46 @@ public class RentService {
         InventoryStateApi inventoryState = inventory == null
                 ? null
                 : EnumBridge.toApi(inventory.getState(), InventoryStateApi.class);
-        return new ReturnResponse(rent.getId(), state, inventoryState, repairRequestId);
+        return new ReturnResponse(rent.getId(), state, inventoryState, repairRequestId, paidPrice);
+    }
+
+    /**
+     * fixes #16: фиксирует фактическую сумму аренды и момент возврата.
+     *
+     * <p>Тариф — {@code Pricing(InventoryID, SpotID).Price} за час. Для досрочного
+     * возврата сумма пропорциональна фактическому времени (по часам, округление
+     * вверх), но не менее чем за 1 час и не больше полной стоимости.
+     * Без тарифа в базе сумма {@code 0.00}.
+     */
+    private BigDecimal recordRentCharge(Rent rent, boolean earlyReturn) {
+        LocalDateTime now = dbClock.now();
+        rent.setCompletedAt(now);
+
+        Float hourlyPrice = rent.getInventoryId() == null ? null : pricingRepository
+                .findByIdInventoryIdAndIdSpotId(rent.getInventoryId(), rent.getSpotId())
+                .map(Pricing::getPrice)
+                .orElse(null);
+        if (hourlyPrice == null) {
+            rent.setPrice(0f);
+            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        }
+
+        long plannedHours = ceilHours(rent.getDuration());
+        long billedHours = plannedHours;
+        if (earlyReturn) {
+            long factHours = ceilHours(Duration.between(rent.getStartAt(), now));
+            billedHours = Math.max(1L, Math.min(factHours, plannedHours));
+        }
+
+        float paid = hourlyPrice * billedHours;
+        rent.setPrice(paid);
+        return BigDecimal.valueOf(paid).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    /** Часы интервала, округлённые вверх, минимум 1 час. */
+    private static long ceilHours(Duration interval) {
+        long millis = Math.max(0L, interval.toMillis());
+        return Math.max(1L, (long) Math.ceil(millis / 3_600_000.0));
     }
 
     private Rent findRent(long id) {

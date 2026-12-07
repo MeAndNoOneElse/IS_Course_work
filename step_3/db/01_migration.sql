@@ -257,4 +257,17 @@ COMMENT ON COLUMN AddressTo.IsRead IS
 COMMENT ON COLUMN AddressTo.ReadAt IS
     'When the addressed employee read the notification.';
 
+-- ----------------------------------------------------------------------------
+-- 7. Ранний возврат аренды (fixes #16): фактическая сумма и момент возврата.
+-- Price REAL согласован с другими денежными колонками схемы (BookingPrice,
+-- Purchase.Price, RepairRequest.Price); NULL — аренда ещё не возвращена.
+-- ----------------------------------------------------------------------------
+ALTER TABLE Rent ADD COLUMN IF NOT EXISTS Price REAL;
+ALTER TABLE Rent ADD COLUMN IF NOT EXISTS CompletedAt TIMESTAMP;
+
+COMMENT ON COLUMN Rent.Price IS
+    'Amount actually charged for the rent (full or prorated for an early return).';
+COMMENT ON COLUMN Rent.CompletedAt IS
+    'When the rent was returned (closed).';
+
 COMMIT;

@@ -145,6 +145,72 @@ class RentReturnIT extends AbstractIntegrationTest {
                 401, "UNAUTHORIZED");
     }
 
+    // fixes #16: досрочный возврат — пропорционально фактическому времени (по часам, вверх).
+    @Test
+    void earlyReturnProratesByActualHours() {
+        setPricing(1L, 375.0);
+        long rentId = jdbcRentStartedAgo("1 hours 50 minutes", "4 hours");
+
+        JsonBody body = JsonBody.of(api().withToken(cashier()).post("/rents/" + rentId + "/return",
+                Map.of("damaged", false, "earlyReturn", true), 200));
+
+        assertThat(body.doubleValue("$.paidPrice")).as("375 × 2 часа").isEqualTo(750.0);
+        assertThat(body.text("$.state")).isEqualTo("COMPLETED");
+        assertThat(returnedPrice(rentId)).isEqualTo(750.0);
+        assertThat(returnedCompletedAt(rentId)).as("момент возврата фиксируется").isNotNull();
+    }
+
+    // fixes #16: возврат через секунды после выдачи тарифицируется не менее чем за 1 час.
+    @Test
+    void earlyReturnIsNeverCheaperThanOneHour() {
+        long rentId = issue(5L);
+
+        JsonBody body = JsonBody.of(api().withToken(cashier()).post("/rents/" + rentId + "/return",
+                Map.of("damaged", false, "earlyReturn", true), 200));
+
+        assertThat(body.doubleValue("$.paidPrice")).as("тариф инвентаря 5 = 1500 × 1 час")
+                .isEqualTo(1500.0);
+        assertThat(returnedPrice(rentId)).isEqualTo(1500.0);
+    }
+
+    // fixes #16: досрочный флаг позже планового времени даёт полную, а не завышенную сумму.
+    @Test
+    void earlyReturnNeverExceedsFullPrice() {
+        setPricing(1L, 375.0);
+        long rentId = jdbcRentStartedAgo("5 hours", "4 hours");
+
+        JsonBody body = JsonBody.of(api().withToken(cashier()).post("/rents/" + rentId + "/return",
+                Map.of("damaged", false, "earlyReturn", true), 200));
+
+        assertThat(body.doubleValue("$.paidPrice")).as("375 × 4 часа (полная стоимость)")
+                .isEqualTo(1500.0);
+    }
+
+    // fixes #16: обычный (не досрочный) возврат фиксирует полную плановую сумму.
+    @Test
+    void normalReturnRecordsFullPlannedPrice() {
+        setPricing(1L, 375.0);
+        long rentId = jdbcRentStartedAgo("1 hours 50 minutes", "4 hours");
+
+        JsonBody body = JsonBody.of(api().withToken(cashier()).post("/rents/" + rentId + "/return",
+                Map.of("damaged", false), 200));
+
+        assertThat(body.doubleValue("$.paidPrice")).as("375 × 4 часа").isEqualTo(1500.0);
+    }
+
+    // fixes #16: без тарифа в базе сумма фиксируется как 0.00.
+    @Test
+    void returnWithoutTariffRecordsZero() {
+        jdbc().update("DELETE FROM pricing WHERE inventoryid = 1 AND spotid = 1");
+        long rentId = jdbcRentStartedAgo("1 hours 50 minutes", "4 hours");
+
+        JsonBody body = JsonBody.of(api().withToken(cashier()).post("/rents/" + rentId + "/return",
+                Map.of("damaged", false), 200));
+
+        assertThat(body.doubleValue("$.paidPrice")).isEqualTo(0.0);
+        assertThat(returnedPrice(rentId)).isZero();
+    }
+
     private long issue(long inventoryId) {
         Map<String, Object> rent = new HashMap<>();
         rent.put("clientId", TestTokens.CLIENT_ID);
@@ -152,6 +218,30 @@ class RentReturnIT extends AbstractIntegrationTest {
         rent.put("spotId", 1L);
         rent.put("durationHours", 4);
         return JsonBody.of(api().withToken(cashier()).post("/rents", rent, 201)).longValue("$.id");
+    }
+
+    private void setPricing(long inventoryId, double price) {
+        jdbc().update("UPDATE pricing SET price = ? WHERE inventoryid = ? AND spotid = 1",
+                price, inventoryId);
+    }
+
+    private long jdbcRentStartedAgo(String startedAgo, String duration) {
+        return jdbc().queryForObject(
+                "INSERT INTO rent (clientid, inventoryid, employeeid, spotid, duration, state, startat) "
+                        + "VALUES (?, 1, ?, 1, INTERVAL '" + duration + "', 'active', "
+                        + "LOCALTIMESTAMP - INTERVAL '" + startedAgo + "') RETURNING id",
+                Long.class, TestTokens.ANNA_ID, TestTokens.CASHIER_ID);
+    }
+
+    private double returnedPrice(long rentId) {
+        Double value = jdbc().queryForObject(
+                "SELECT price FROM rent WHERE id = ?", Double.class, rentId);
+        return value == null ? 0.0 : value;
+    }
+
+    private java.time.LocalDateTime returnedCompletedAt(long rentId) {
+        return jdbc().queryForObject(
+                "SELECT completedat FROM rent WHERE id = ?", java.time.LocalDateTime.class, rentId);
     }
 
     private String text(String sql, Object... args) {

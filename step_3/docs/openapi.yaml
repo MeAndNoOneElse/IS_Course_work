@@ -3336,6 +3336,13 @@ components:
         dueAt:
           type: string
           format: date-time
+        price:
+          type: number
+          format: float
+          nullable: true
+          description: >
+            Фактическая сумма аренды (заполняется при закрытии аренды: полная или
+            пропорциональная за досрочный возврат, fixes #16); null — аренда открыта.
     ReturnRequest:
       type: object
       properties:
@@ -3346,6 +3353,13 @@ components:
           type: string
           nullable: true
           example: Трещина на канте
+        earlyReturn:
+          type: boolean
+          default: false
+          description: >
+            fixes #16: досрочный возврат — сумма пересчитывается пропорционально
+            фактическому времени (по часам, округление вверх), но не менее чем
+            за 1 час и не больше полной стоимости.
     ReturnResponse:
       type: object
       required:
@@ -3364,6 +3378,11 @@ components:
           type: integer
           format: int64
           nullable: true
+        paidPrice:
+          type: number
+          format: double
+          nullable: true
+          description: fixes #16 — зафиксированная сумма аренды (0.00 при отсутствии тарифа).
     TransferItem:
       type: object
       required:
