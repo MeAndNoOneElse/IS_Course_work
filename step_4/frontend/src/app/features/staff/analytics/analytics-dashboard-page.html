@@ -41,6 +41,12 @@
     <button type="button" class="gp-button gp-button--secondary" (click)="goReports()">
       Отчёты и экспорт
     </button>
+    <a class="gp-button gp-button--secondary gp-analytics__nav-link" routerLink="/app/analytics/forecast">
+      Прогноз загрузки
+    </a>
+    <a class="gp-button gp-button--secondary gp-analytics__nav-link" routerLink="/app/analytics/transfers">
+      Потребность в перевозке
+    </a>
   </div>
 
   @if (store.rangeError(); as message) {

@@ -1,13 +1,14 @@
-import { Component, OnInit, inject, input, output, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
 
 import { ErrorMapper } from '@core/errors/error-mapper';
 import { RU } from '@core/i18n/ru';
+import { FormatService } from '@core/services/format.service';
 import { ToastService } from '@core/services/toast.service';
 import type { ApiProblem } from '@models/api.model';
 import type { Rent } from '@models/rent.model';
-import type { ReturnResponse } from '@models/rent.model';
+import type { ReturnRequest, ReturnResponse } from '@models/rent.model';
 import { RuDatePipe } from '@shared/pipes/ru-date.pipe';
 import { DialogShell } from '@shared/ui/dialog-shell/dialog-shell';
 
@@ -31,10 +32,12 @@ export class ReturnRentDialog implements OnInit {
   private readonly store = inject(StaffRentsStore);
   private readonly toast = inject(ToastService);
   private readonly mapper = inject(ErrorMapper);
+  private readonly format = inject(FormatService);
   private readonly fb = inject(FormBuilder);
 
   protected readonly form = this.fb.nonNullable.group({
     damaged: this.fb.nonNullable.control(false),
+    earlyReturn: this.fb.nonNullable.control(false),
     description: this.fb.control('', {
       validators: [Validators.required, Validators.maxLength(2000)],
       nonNullable: false,
@@ -44,6 +47,9 @@ export class ReturnRentDialog implements OnInit {
   protected readonly submitting = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly errorDetail = signal<string | null>(null);
+
+  /** fixes #16: флаг досрочного возврата имеет смысл только для активной аренды. */
+  protected readonly earlyReturnAvailable = computed(() => this.rent().state === 'ACTIVE');
 
   ngOnInit(): void {
     // Описание обязательно только при damaged=true.
@@ -90,13 +96,22 @@ export class ReturnRentDialog implements OnInit {
       ? { damaged: true, description }
       : { damaged: false, description: null };
 
+    if (this.earlyReturnAvailable()) {
+      (body as ReturnRequest).earlyReturn = this.form.getRawValue().earlyReturn;
+    }
+
     this.submitting.set(true);
     this.store
       .returnRent(this.rent().id, body)
       .pipe(finalize(() => this.submitting.set(false)))
       .subscribe({
         next: (response) => {
-          this.toast.success(RU.messages.rentReturned);
+          const paid = response.paidPrice;
+          this.toast.success(
+            paid == null
+              ? RU.messages.rentReturned
+              : `${RU.messages.rentReturned}, к оплате ${this.format.money(paid)}`,
+          );
           this.returned.emit(response);
           this.closed.emit();
         },

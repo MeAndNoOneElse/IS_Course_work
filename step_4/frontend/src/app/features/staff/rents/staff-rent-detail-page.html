@@ -44,6 +44,12 @@
           <dt>Ожидаемый возврат</dt>
           <dd>{{ rent.dueAt | ruDate: 'datetime' }}</dd>
         </div>
+        @if (rent.price != null) {
+          <div class="gp-staff-rent-detail__row">
+            <dt>Оплачено</dt>
+            <dd>{{ rent.price | money }}</dd>
+          </div>
+        }
         <div class="gp-staff-rent-detail__row">
           <dt>Сотрудник, оформивший выдачу</dt>
           <dd>{{ rent.employeeName ?? '—' }}</dd>
@@ -54,6 +60,9 @@
         <div class="gp-staff-rent-detail__result">
           <p>Статус аренды: <gp-status-badge [value]="result.state" group="rentState" /></p>
           <p>Состояние предмета: <gp-status-badge [value]="result.inventoryState" group="inventoryState" /></p>
+          @if (result.paidPrice != null) {
+            <p>Внесённая сумма: {{ result.paidPrice | money }}</p>
+          }
           @if (result.inventoryState === 'BOOKED') {
             <p class="gp-staff-rent-detail__hint">
               На предмет есть будущая бронь — он остаётся забронированным

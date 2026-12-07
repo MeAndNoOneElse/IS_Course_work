@@ -15,6 +15,19 @@
       </div>
     </dl>
 
+    @if (earlyReturnAvailable()) {
+      <label class="gp-return-rent__check" for="return-early">
+        <input id="return-early" type="checkbox" formControlName="earlyReturn" />
+        <span>Досрочный возврат</span>
+      </label>
+      @if (form.controls.earlyReturn.value) {
+        <p class="gp-return-rent__hint">
+          Сумма пересчитывается пропорционально фактическому времени аренды
+          (по часам, минимум 1 час) и не превышает полную стоимость.
+        </p>
+      }
+    }
+
     <label class="gp-return-rent__check" for="return-damaged">
       <input id="return-damaged" type="checkbox" formControlName="damaged" />
       <span>Есть повреждение</span>

@@ -1,4 +1,19 @@
 .gp-create-notification {
+  &__modes {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 6px;
+    font-size: var(--gp-font-sm);
+
+    label {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      cursor: pointer;
+    }
+  }
+
   &__list {
     margin: 8px 0 0;
     padding: 0;
@@ -23,7 +38,7 @@
 
   &__hint {
     margin: 4px 0 0;
-    color: var(--gp-warning);
+    color: var(--gp-text-muted);
     font-size: var(--gp-font-xs);
   }
 

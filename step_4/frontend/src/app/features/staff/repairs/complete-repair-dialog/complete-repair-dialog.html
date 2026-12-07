@@ -1,8 +1,24 @@
 <gp-dialog-shell header="Завершение ремонта" [visible]="true" (visibleChange)="close()">
-  <div class="gp-complete-repair">
+  <div class="gp-complete-repair" [formGroup]="form">
     <p class="gp-complete-repair__text">
       Завершить ремонт? Предмет вернётся в наличие (или останется забронированным).
     </p>
+
+    <div class="gp-field">
+      <label class="gp-field__label" for="complete-repair-price">Стоимость ремонта, ₽</label>
+      <input
+        id="complete-repair-price"
+        class="gp-input"
+        type="number"
+        min="0"
+        step="1"
+        formControlName="price"
+      />
+      <p class="gp-complete-repair__hint">
+        Стоимость будет учтена в расходах по точке после завершения ремонта.
+      </p>
+    </div>
+
     @if (errorMessage(); as message) {
       <p class="gp-complete-repair__error" role="alert">{{ message }}</p>
     }

@@ -11,6 +11,7 @@ import type { ApiProblem } from '@models/api.model';
 import type { Rent } from '@models/rent.model';
 import type { ReturnResponse } from '@models/rent.model';
 import { toApiProblem } from '@features/public/api-problem.util';
+import { MoneyPipe } from '@shared/pipes/money.pipe';
 import { RuDatePipe } from '@shared/pipes/ru-date.pipe';
 import { DurationPipe } from '@shared/pipes/duration.pipe';
 import { ErrorPanel } from '@shared/ui/error-panel/error-panel';
@@ -30,6 +31,7 @@ import { ReturnRentDialog } from './return-dialog/return-dialog';
     StatusBadge,
     RuDatePipe,
     DurationPipe,
+    MoneyPipe,
     RouterLink,
     ReturnRentDialog,
   ],

@@ -1,6 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { RU } from '@core/i18n/ru';
 import { SessionService } from '@core/auth/session.service';
@@ -29,6 +29,7 @@ import { AnalyticsStore } from './analytics.store';
     MoneyPipe,
     CategoryLabelPipe,
     FormsModule,
+    RouterLink,
   ],
   templateUrl: './analytics-dashboard-page.html',
   styleUrl: './analytics-dashboard-page.scss',

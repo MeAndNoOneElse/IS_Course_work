@@ -22,11 +22,15 @@ export interface Rent {
   employeeId?: number | null;
   employeeName?: string | null;
   spotAddress?: string | null;
+  /** fixes #16: фактическая сумма аренды, null — аренда открыта. */
+  price?: number | null;
 }
 
 export interface ReturnRequest {
   damaged?: boolean;
   description?: string | null;
+  /** fixes #16: досрочный возврат — сумма по фактическому времени (минимум 1 час). */
+  earlyReturn?: boolean;
 }
 
 export interface ReturnResponse {
@@ -34,4 +38,6 @@ export interface ReturnResponse {
   state: RentState;
   inventoryState: InventoryState;
   repairRequestId?: number | null;
+  /** fixes #16: зафиксированная к оплате сумма. */
+  paidPrice?: number | null;
 }
