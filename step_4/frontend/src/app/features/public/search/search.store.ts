@@ -1,11 +1,10 @@
 import { inject, Injectable, signal } from '@angular/core';
-import { forkJoin, Observable, of } from 'rxjs';
+import { forkJoin, Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 
 import { CatalogApi } from '@api/catalog.api';
 import type { ApiProblem } from '@models/api.model';
 import type { AvailabilityItem } from '@models/catalog.model';
-import type { AvailabilityQuery } from '@models/query.model';
 
 import { toApiProblem } from '../api-problem.util';
 

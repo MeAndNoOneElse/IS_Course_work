@@ -10,7 +10,6 @@ import {
   FormGroup,
   ReactiveFormsModule,
   ValidationErrors,
-  Validators,
 } from '@angular/forms';
 
 import { DateUtil } from '@core/util/date.util';
