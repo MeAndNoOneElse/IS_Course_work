@@ -2856,6 +2856,8 @@ components:
       - inventoryId
       - condition
       - wearPercent
+      - typeName
+      - size
       properties:
         inventoryId:
           type: integer
@@ -2871,6 +2873,15 @@ components:
           format: float
           nullable: true
           example: 1500.0
+        typeName:
+          type: string
+          nullable: true
+          example: Сноуборд жесткий
+        size:
+          type: number
+          format: float
+          nullable: true
+          example: 155.0
     StockSummaryItem:
       type: object
       required:

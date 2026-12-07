@@ -53,6 +53,14 @@ class AvailabilityIT extends AbstractIntegrationTest {
         assertThat(body.raw())
                 .as("REQ §3.1/D-26: деньги — ровно 2 знака после запятой")
                 .containsPattern("\"price\"\\s*:\\s*1500\\.00(?![0-9])");
+
+        // Stage-4 fixes #13: выдача содержит имя типа и размер предмета.
+        assertThat(item.get("typeName"))
+                .as("fixes #13: имя типа предмета в выдаче поиска")
+                .isEqualTo("Сноуборд жесткий");
+        assertThat(((Number) item.get("size")).doubleValue())
+                .as("fixes #13: размер предмета в выдаче поиска")
+                .isEqualTo(160.0);
     }
 
     // Covers AC-AVL-1 / C-01R: предмет в аренде не попадает в выдачу, свободный — попадает.

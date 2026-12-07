@@ -344,7 +344,9 @@ GET /spots/1/availability?typeId=1&size=155&start=2026-12-10T10:00:00&end=2026-1
     "inventoryId": 1,
     "condition": "GOOD",
     "wearPercent": 10.0,
-    "price": 1500.0
+    "price": 1500.0,
+    "typeName": "Сноуборд жесткий",
+    "size": 155.0
   }
 ]
 ```
