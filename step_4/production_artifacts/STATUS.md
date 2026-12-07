@@ -342,5 +342,16 @@ TASK_SOURCE: `D:\Projects\Study\IS\task.txt` (путь исправлен; эт�
 - 2026-12-07: демо-данные для рекомендаций перевозки: `step_3/db/03_transfer_advice_demo.sql`
   (чистая пара тип 1/размер 165: дефицит на точке 2 при излишке на точке 1,
   история 8 аренд/будущий день недели за 28 дней + прогноз rows; идемпотентно,
-  выживает POST /analytics/forecast/refresh). Применено к живой БД; GET
+  выживает POST /analytics/forecast/refresh). Применена к живой БД; GET
   /analytics/transfer-advice отдаёт «перевезти 2 × сноуборд 165: точка 1 → точка 2».
+- 2026-12-07: **деплой на helios выполнен** (FreeBSD 14.5, `s467742@helios.cs.ifmo.ru:2222`):
+  бэкенд jar (порт 28190) + статика SPA (порт 17421, Java-статик StaticServer — Node
+  на helios нет), процессы под `daemon(8)` и переживают отключение ssh. БД:
+  PostgreSQL 18 на helios, БД `studs`, схема `s467742` (пароль из `~/.pgpass`),
+  применены `01_migration.sql` (секция 7 для #16) и `03_transfer_advice_demo.sql`.
+  Внешние порты закрыты университетским файрволом — доступ через SSH-туннель
+  (`-L 17421 -L 28190`), см. `step_4/deploy/README.md`. Сквозной smoke через туннель:
+  SPA 200, health 200, логин MANAGER OK, рекомендации перевозки «точка 1 → точка 2, 2 шт»,
+  поиск отдаёт typeName+цену, CORS preflight 200. Подробности и команды —
+  в `step_4/deploy/README.md`; скрипты: `start-services-helios.sh`,
+  `restart-backend-helios.sh`, `static/StaticServer.java`, `server.mjs` (для хостов с node).
