@@ -22,6 +22,15 @@
     border-radius: var(--gp-radius-window);
   }
 
+  /* fixes #7: пустой контейнер тостов не должен ловить клики (колокольчик в шапке). */
+  .p-toast {
+    pointer-events: none;
+  }
+
+  .p-toast .p-toast-message {
+    pointer-events: auto;
+  }
+
   .p-button {
     border-radius: var(--gp-radius-button);
   }

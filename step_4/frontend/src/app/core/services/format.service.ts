@@ -18,15 +18,18 @@ function decimal(value: number, digits: number): string {
 
 @Injectable({ providedIn: 'root' })
 export class FormatService {
+  /**
+   * Деньги — целыми рублями (fixes #3): десятые/копейки не показываются,
+   * округление по правилам арифметики, знак сохраняется.
+   */
   money(value: number | null | undefined): string {
     if (value === null || value === undefined || !Number.isFinite(value)) {
       return DASH;
     }
     const sign = value < 0 ? '−' : '';
-    const fixed = Math.abs(value).toFixed(2);
-    const [integer, fraction] = fixed.split('.');
-    const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0');
-    return `${sign}${grouped},${fraction}\u00A0₽`;
+    const rounded = Math.round(Math.abs(value));
+    const grouped = String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0');
+    return `${sign}${grouped}\u00A0₽`;
   }
 
   date(value: string | null | undefined): string {

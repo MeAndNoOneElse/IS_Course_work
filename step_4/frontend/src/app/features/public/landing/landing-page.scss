@@ -90,7 +90,7 @@
   color: var(--gp-blue-800);
 }
 
-/* fixes #10: крупные карточки точек с кнопками к поиску. */
+/* fixes #10/#2: крупные карточки точек; сама точка кликабельна. */
 .gp-landing__spots {
   grid-template-columns: 1fr;
 }
@@ -107,17 +107,16 @@
   gap: 4px;
 }
 
-.gp-landing__spot-id {
-  color: var(--gp-text-secondary);
-  font-size: var(--gp-font-sm);
+.gp-landing__spot-link {
+  font-size: var(--gp-font-lg);
+  font-weight: 700;
+  color: var(--gp-blue-800);
+  text-decoration: none;
 }
 
-.gp-landing__spot-actions {
-  gap: 8px;
-
-  .gp-button--secondary {
-    text-decoration: none;
-  }
+.gp-landing__spot-link:hover {
+  color: var(--gp-blue-600);
+  text-decoration: underline;
 }
 
 @media (min-width: 900px) {

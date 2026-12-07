@@ -47,14 +47,15 @@
               <p class="gp-purchase__row-error" role="alert">{{ error.message }}</p>
             }
           </div>
-          <button
-            type="button"
-            class="gp-button gp-button--secondary gp-purchase__remove"
-            [disabled]="items.length <= 1"
-            (click)="removeRow(index)"
-          >
-            Удалить строку
-          </button>
+          @if (items.length > 1) {
+            <button
+              type="button"
+              class="gp-button gp-button--secondary gp-purchase__remove"
+              (click)="removeRow(index)"
+            >
+              Удалить строку
+            </button>
+          }
         </div>
       }
     </div>

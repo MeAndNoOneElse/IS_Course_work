@@ -70,12 +70,22 @@ describe('PurchaseDialog (guard)', () => {
   it('renders one row per form row and supports adding a second row', async () => {
     await create();
     expect(bodyRoot().querySelectorAll('.gp-purchase__row').length).toBe(1);
+    // fixes #5: кнопка удаления строки видна только когда строк больше одной.
+    expect(findButtonByText(bodyRoot(), 'Удалить строку')).toBeNull();
 
     findButtonByText(bodyRoot(), 'Добавить строку')?.click();
     await fixture.whenStable();
     fixture.detectChanges();
 
     expect(bodyRoot().querySelectorAll('.gp-purchase__row').length).toBe(2);
+    expect(findButtonByText(bodyRoot(), 'Удалить строку')).not.toBeNull();
+
+    findButtonByText(bodyRoot(), 'Удалить строку')?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(bodyRoot().querySelectorAll('.gp-purchase__row').length).toBe(1);
+    expect(findButtonByText(bodyRoot(), 'Удалить строку')).toBeNull();
   });
 
   it('submits two items to POST /inventory/purchases and closes', async () => {

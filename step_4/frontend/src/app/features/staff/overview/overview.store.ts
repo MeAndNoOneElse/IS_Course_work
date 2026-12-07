@@ -12,6 +12,7 @@ import type { ForecastItem } from '@models/analytics.model';
 import type { Rent } from '@models/rent.model';
 import type { StockSummaryItem } from '@models/catalog.model';
 import type { RepairRequest } from '@models/repair.model';
+import type { Notification } from '@models/notification.model';
 import { DateUtil } from '@core/util/date.util';
 import { SessionService } from '@core/auth/session.service';
 import { toApiProblem } from '@features/public/api-problem.util';
@@ -21,6 +22,7 @@ import { toApiProblem } from '@features/public/api-problem.util';
  * fixes #5/#20: для менеджера — агрегаты точки (`/analytics/dashboard`) и прогноз
  * перегруза (прогноз за 7 дней + остатки точки), для сотрудника — просроченные
  * аренды своей точки. Все данные — с поддержанных API, без обходных сценариев.
+ * fixes #6: последние непрочитанные уведомления читаются прямо с обзора.
  */
 @Injectable({ providedIn: 'root' })
 export class OverviewStore {
@@ -30,6 +32,7 @@ export class OverviewStore {
   readonly overdueRents = signal<Rent[]>([]);
   readonly pendingRepairs = signal<RepairRequest[]>([]);
   readonly unreadCount = signal(0);
+  readonly latestUnread = signal<Notification[]>([]);
 
   readonly loadingDashboard = signal(false);
   readonly loadingForecast = signal(false);
@@ -37,6 +40,7 @@ export class OverviewStore {
   readonly loadingOverdueRents = signal(false);
   readonly loadingPendingRepairs = signal(false);
   readonly unreadCountLoading = signal(false);
+  readonly loadingLatestUnread = signal(false);
 
   readonly errorDashboard = signal<ApiProblem | null>(null);
   readonly errorForecast = signal<ApiProblem | null>(null);
@@ -63,6 +67,7 @@ export class OverviewStore {
       this.loadPendingRepairs(managerSpot);
     }
     this.loadUnreadCount();
+    this.loadLatestUnread();
   }
 
   private loadDashboard(managerSpot?: number): void {
@@ -141,6 +146,31 @@ export class OverviewStore {
       .subscribe({
         next: (count) => this.unreadCount.set(count.count),
         error: () => this.unreadCount.set(0),
+      });
+  }
+
+  /** fixes #6: последние три непрочитанных уведомления прямо на обзоре. */
+  private loadLatestUnread(): void {
+    this.loadingLatestUnread.set(true);
+    this.notificationsApi
+      .list({ page: 0, size: 3, unreadOnly: true })
+      .pipe(finalize(() => this.loadingLatestUnread.set(false)))
+      .subscribe({
+        next: (page) => this.latestUnread.set(page.content),
+        error: () => this.latestUnread.set([]),
+      });
+  }
+
+  /** fixes #6: «Прочитать» из обзора — отметить и обновить список и счётчик. */
+  markNotificationRead(id: number): void {
+    this.notificationsApi
+      .markRead(id)
+      .subscribe({
+        next: () => {
+          this.loadLatestUnread();
+          this.loadUnreadCount();
+        },
+        error: () => undefined,
       });
   }
 }

@@ -135,9 +135,26 @@
       <h2 class="gp-overview__block-title">Непрочитанные уведомления</h2>
       <a class="gp-link" [routerLink]="['/app/notifications']">Все уведомления</a>
     </div>
-    <div class="gp-overview__counter">
-      <span class="gp-overview__counter-value">{{ store.unreadCount() }}</span>
-      <span class="gp-overview__counter-label">требуют прочтения</span>
-    </div>
+    @if (store.loadingLatestUnread()) {
+      <gp-loading-skeleton [rows]="3" />
+    } @else if (store.latestUnread().length === 0) {
+      <gp-empty-state title="Непрочитанных уведомлений нет" />
+    } @else {
+      <ul class="gp-overview__list">
+        @for (notification of store.latestUnread(); track notification.id) {
+          <li class="gp-overview__item gp-overview__item--notification">
+            <span>{{ notification.message }}</span>
+            <span>{{ notification.createdAt | ruDate: 'datetime' }}</span>
+            <button
+              type="button"
+              class="gp-button gp-button--secondary"
+              (click)="store.markNotificationRead(notification.id)"
+            >
+              Прочитать
+            </button>
+          </li>
+        }
+      </ul>
+    }
   </div>
 </section>

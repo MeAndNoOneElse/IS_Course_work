@@ -14,8 +14,9 @@ describe('MoneyPipe', () => {
     pipe = TestBed.runInInjectionContext(() => new MoneyPipe());
   });
 
-  it('formats money in ru-RU', () => {
-    expect(pipe.transform(1500)).toBe(`1${NBSP}500,00${NBSP}₽`);
+  it('formats money in ru-RU, whole rubles (fixes #3)', () => {
+    expect(pipe.transform(1500)).toBe(`1${NBSP}500${NBSP}₽`);
+    expect(pipe.transform(1500.7)).toBe(`1${NBSP}501${NBSP}₽`);
   });
 
   it('renders null/undefined as an em dash', () => {

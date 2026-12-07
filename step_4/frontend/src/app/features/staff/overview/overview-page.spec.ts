@@ -16,6 +16,7 @@ import {
   forecastItemFixture,
   dashboardFixture,
   managerTokenFixture,
+  notificationFixture,
   pageFixture,
   rentFixture,
   repairFixture,
@@ -61,8 +62,36 @@ describe('OverviewPage (fixes #5, #6/#7)', () => {
       .match((request) => request.url.includes('/stock-summary'))
       .forEach((request) => request.flush([stockSummaryFixture({ availableCount: 5 })]));
     http
-      .match((request) => request.url.includes('/notifications/unread-count'))
+      .match((request) => request.url === `${AHEAD_API}/notifications/unread-count`)
       .forEach((request) => request.flush({ count: 3 }));
+    http
+      .match(
+        (request) =>
+          request.url === `${AHEAD_API}/notifications` &&
+          request.params.get('unreadOnly') === 'true',
+      )
+      .forEach((request) =>
+        request.flush(
+          pageFixture([
+            notificationFixture({ id: 81, message: 'Проверьте заявку на ремонт' }),
+          ]),
+        ),
+      );
+  }
+
+  function flushLatestUnread(): void {
+    http
+      .match(
+        (request) =>
+          request.url === `${AHEAD_API}/notifications` &&
+          request.params.get('unreadOnly') === 'true',
+      )
+      .forEach((request) => request.flush(pageFixture([
+        notificationFixture({ id: 81, message: 'Проверьте заявку на ремонт' }),
+      ])));
+    http
+      .match((request) => request.url === `${AHEAD_API}/notifications/unread-count`)
+      .forEach((request) => request.flush({ count: 2 }));
   }
 
   afterEach(() => {
@@ -125,8 +154,19 @@ describe('OverviewPage (fixes #5, #6/#7)', () => {
       .match((request) => request.url.includes('/repair-requests'))
       .forEach((request) => request.flush(pageFixture([repairFixture()])));
     http
-      .match((request) => request.url.includes('/notifications/unread-count'))
+      .match((request) => request.url === `${AHEAD_API}/notifications/unread-count`)
       .forEach((request) => request.flush({ count: 1 }));
+    http
+      .match(
+        (request) =>
+          request.url === `${AHEAD_API}/notifications` &&
+          request.params.get('unreadOnly') === 'true',
+      )
+      .forEach((request) =>
+        request.flush(
+          pageFixture([notificationFixture({ id: 82, message: 'Закройте аренду' })]),
+        ),
+      );
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -134,5 +174,29 @@ describe('OverviewPage (fixes #5, #6/#7)', () => {
     expect(text).toContain('Просроченные аренды');
     expect(text).not.toContain('Прогноз загрузки');
     expect(text).not.toContain('Загруженность инвентаря');
+    expect(text).toContain('Закройте аренду');
+  });
+
+  it('marks a latest notification read right from the overview (fixes #6)', async () => {
+    createAs(managerTokenFixture());
+    flushCommon();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const readButton = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+    ).find((button) => (button.textContent ?? '').includes('Прочитать'));
+    expect(readButton).toBeDefined();
+    readButton?.click();
+    fixture.detectChanges();
+
+    const read = http.expectOne(
+      (request) =>
+        request.method === 'POST' && request.url === `${AHEAD_API}/notifications/81/read`,
+    );
+    read.flush(null);
+    flushLatestUnread();
+    await fixture.whenStable();
+    fixture.detectChanges();
   });
 });

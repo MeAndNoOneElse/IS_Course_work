@@ -49,20 +49,14 @@
         @for (spot of catalog.spots(); track spot.id) {
           <div class="gp-card gp-landing__card gp-landing__spot-card">
             <div class="gp-landing__spot-copy">
-              <span class="gp-landing__card-title">{{ spot.address }}</span>
-              <span class="gp-landing__spot-id">Точка №{{ spot.id }}</span>
-            </div>
-            <div class="gp-actions gp-landing__spot-actions">
-              <button
-                type="button"
-                class="gp-button gp-button--primary"
-                (click)="searchOnSpot(spot.id)"
+              <!-- fixes #2: сама точка кликабельна — ведёт на «Остатки точки». -->
+              <a
+                class="gp-link gp-landing__card-title gp-landing__spot-link"
+                [routerLink]="['/spots', spot.id]"
               >
-                Найти инвентарь
-              </button>
-              <a class="gp-button gp-button--secondary" [routerLink]="['/spots', spot.id]">
-                Остатки
+                {{ spot.address }}
               </a>
+              <span class="gp-text-secondary">Точка №{{ spot.id }}</span>
             </div>
           </div>
         }
@@ -87,7 +81,11 @@
         @for (type of typeCards(); track type.id) {
           <a class="gp-card gp-landing__card" [routerLink]="['/types']">
             <span class="gp-landing__card-title">{{ type.name }}</span>
-            <span class="gp-text-secondary">Срок эксплуатации: {{ type.durabilityDays ?? '—' }}</span>
+            @if (priceFor(type.id); as price) {
+              <span class="gp-text-secondary">от {{ price | money }} в час</span>
+            } @else {
+              <span class="gp-text-secondary">Цены уточните в поиске</span>
+            }
           </a>
         }
       </div>

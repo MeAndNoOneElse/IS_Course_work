@@ -22,9 +22,6 @@ import { DialogShell } from '@shared/ui/dialog-shell/dialog-shell';
 
 import { StaffBookingsStore } from '../staff-bookings.store';
 
-const FOREIGN_SPOT_MESSAGE =
-  'Бронь относится к другой точке проката — выдача недоступна';
-
 /**
  * Диалог выдачи инвентаря из брони (U017, FR-UI-EBKG-03).
  * Client/inventory/spot — только чтение, из брони; отдельного поиска клиентов нет.
@@ -92,9 +89,7 @@ export class IssueRentDialog implements OnInit {
     this.errorDetail.set(null);
 
     if (!this.canIssue()) {
-      this.errorMessage.set(
-        this.foreignSpot() ? FOREIGN_SPOT_MESSAGE : 'Точка брони не определена — выдача недоступна',
-      );
+      // fixes #4: причина уже показана блоком-предупреждением выше — не дублируем её.
       return;
     }
 

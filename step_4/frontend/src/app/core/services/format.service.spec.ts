@@ -13,10 +13,17 @@ describe('FormatService', () => {
     format = TestBed.inject(FormatService);
   });
 
-  it('formats money as ru-RU with a non-breaking space and ₽', () => {
-    expect(format.money(1500)).toBe(`1${NBSP}500,00${NBSP}₽`);
-    expect(format.money(1234567.89)).toBe(`1${NBSP}234${NBSP}567,89${NBSP}₽`);
-    expect(format.money(0)).toBe(`0,00${NBSP}₽`);
+  it('formats money as ru-RU, whole rubles per fixes #3', () => {
+    expect(format.money(1500)).toBe(`1${NBSP}500${NBSP}₽`);
+    expect(format.money(1234567.89)).toBe(`1${NBSP}234${NBSP}568${NBSP}₽`);
+    expect(format.money(0)).toBe(`0${NBSP}₽`);
+  });
+
+  it('rounds money to whole rubles, sign preserved', () => {
+    expect(format.money(1499.6)).toBe(`1${NBSP}500${NBSP}₽`);
+    expect(format.money(1499.4)).toBe(`1${NBSP}499${NBSP}₽`);
+    expect(format.money(-12.4)).toBe(`−12${NBSP}₽`);
+    expect(format.money(-12.6)).toBe(`−13${NBSP}₽`);
   });
 
   it('renders null/undefined money as an em dash', () => {

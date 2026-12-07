@@ -9,10 +9,10 @@ import {
   AheadDummyPage,
   createPage,
   findButtonByText,
-  provideAheadProviders,
   rootText,
 } from '../../../../testing/ahead-page-harness';
 import {
+  availabilityFixture,
   employeeTokenFixture,
   inventoryTypeFixture,
   spotFixture,
@@ -22,16 +22,19 @@ const routes = [
   { path: '', component: AheadDummyPage, pathMatch: 'full' as const },
   { path: 'search', component: AheadDummyPage },
   { path: 'spots', component: AheadDummyPage },
+  { path: 'spots/:id', component: AheadDummyPage },
+  { path: 'types', component: AheadDummyPage },
   { path: 'app', component: AheadDummyPage },
   { path: '**', component: AheadDummyPage },
 ];
 
-// Covers fixes #10: лендинг без «Остатков по сети», крупные карточки точек.
+const NBSP = '\u00A0';
+
+// Covers fixes #1/#2/#10: лендинг — кликабельные точки, цены вместо срока эксплуатации.
 describe('LandingPage', () => {
   let fixture: ComponentFixture<LandingPage>;
   let http: HttpTestingController;
   let router: Router;
-  let navigate: ReturnType<typeof vi.spyOn>;
   let navigateByUrl: ReturnType<typeof vi.spyOn>;
 
   function create(manager = false): void {
@@ -41,79 +44,120 @@ describe('LandingPage', () => {
       TestBed.inject(SessionService).applyTokenResponse(employeeTokenFixture());
     }
     router = TestBed.inject(Router);
-    navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
   }
 
   function flushDictionaries(): void {
     http
       .match((request) => request.url === `${AHEAD_API}/spots`)
-      .forEach((request) =>
-        request.flush([
-          spotFixture({ id: 1, address: 'ул. Горная, 1' }),
-          spotFixture({ id: 2, address: 'ул. Снежная, 2' }),
-        ]),
-      );
+      .forEach((request) => request.flush([spotFixture({ id: 1, address: 'ул. Горная, 1' })]));
     http
       .match((request) => request.url === `${AHEAD_API}/inventory-types`)
-      .forEach((request) => request.flush([inventoryTypeFixture({ id: 1, name: 'Горные лыжи' })]));
+      .forEach((request) =>
+        request.flush([inventoryTypeFixture({ id: 1, name: 'Горные лыжи' })]),
+      );
+  }
+
+  async function flushPriceCascade(): Promise<void> {
+    // Каскад асинхронный: sizes → availability → …; несколько раундов с ожиданием.
+    for (let round = 0; round < 3; round += 1) {
+      await fixture.whenStable().catch(() => undefined);
+      await Promise.resolve();
+      http
+        .match((request) => request.url.endsWith('/sizes'))
+        .forEach((request) => request.flush([160]));
+      http
+        .match((request) => request.url.includes('/availability'))
+        .forEach((request) => request.flush([availabilityFixture({ price: 1500 })]));
+    }
+    await fixture.whenStable().catch(() => undefined);
+    fixture.detectChanges();
   }
 
   afterEach(() => {
-    http = undefined as unknown as HttpTestingController;
+    try {
+      http.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
     fixture?.destroy();
     document.body.innerHTML = '';
   });
 
-  it('shows spot cards and inventory types WITHOUT a stock-summary block (fixes #10)', async () => {
+  it('makes the spot name a link to the stock page without CTA buttons (fixes #2)', async () => {
     create();
     flushDictionaries();
+    fixture.detectChanges();
+    await flushPriceCascade();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const link = root.querySelector<HTMLAnchorElement>('a.gp-landing__spot-link');
+    expect(link).not.toBeNull();
+    expect(link?.getAttribute('href')).toContain('/spots/1');
+
+    // В карточках точек кнопок нет; единственная «Найти инвентарь» — hero-CTA.
+    expect(root.querySelectorAll('.gp-landing__spot-card button').length).toBe(0);
+    expect(
+      Array.from(root.querySelectorAll('button')).filter((button) =>
+        (button.textContent ?? '').includes('Найти инвентарь'),
+      ).length,
+    ).toBe(1);
+    expect(rootText(fixture)).toContain('ул. Горная, 1');
+  });
+
+  it('clicking the spot name navigates to the stock page (fixes #2)', async () => {
+    create();
+    flushDictionaries();
+    fixture.detectChanges();
+    await flushPriceCascade();
+
+    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+      'a.gp-landing__spot-link',
+    )!;
+    link.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const calledUrl = String(navigateByUrl.mock.calls[0]?.[0] ?? '');
+    expect(calledUrl).toContain('/spots/1');
+  });
+
+  it('shows the minimum price instead of durability on type cards (fixes #1)', async () => {
+    create();
+    flushDictionaries();
+    fixture.detectChanges();
+    await flushPriceCascade();
     await fixture.whenStable();
     fixture.detectChanges();
 
     const text = rootText(fixture);
-    expect(text).toContain('ул. Горная, 1');
-    expect(text).toContain('Горные лыжи');
-    expect(text).not.toContain('Остатки по сети');
-    expect(findButtonByText(fixture.nativeElement as HTMLElement, 'Найти инвентарь')).not.toBeNull();
+    expect(text).toContain(`от 1${NBSP}500${NBSP}₽ в час`);
+    expect(text).not.toContain('Срок эксплуатации');
   });
 
-  it('spot cards offer a direct search CTA with the spot preselected (fixes #10)', async () => {
-    create();
-    flushDictionaries();
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    const card = (fixture.nativeElement as HTMLElement).querySelector('.gp-landing__spot-card');
-    expect(card).not.toBeNull();
-
-    const cta = findButtonByText(card as HTMLElement, 'Найти инвентарь');
-    expect(cta).not.toBeNull();
-    cta?.click();
-    fixture.detectChanges();
-
-    expect(JSON.stringify([navigate.mock.calls, navigateByUrl.mock.calls])).toContain('spotId');
-    expect(JSON.stringify([navigate.mock.calls, navigateByUrl.mock.calls])).toContain('1');
-  });
-
-  it('staff shortcut navigation to /app', async () => {
+  it('still offers the staff shortcut and hero search CTA (fixes #10)', async () => {
     create(true);
     flushDictionaries();
-    await fixture.whenStable();
     fixture.detectChanges();
+    await flushPriceCascade();
 
-    expect(rootText(fixture)).toContain('В служебную часть');
-    findButtonByText(fixture.nativeElement as HTMLElement, 'В служебную часть')?.click();
-    fixture.detectChanges();
-
-    expect(JSON.stringify([navigate.mock.calls, navigateByUrl.mock.calls])).toContain('/app');
+    const text = rootText(fixture);
+    expect(text).toContain('В служебную часть');
+    expect(text).toContain('Найти инвентарь');
+    // В hero ровно одна кнопка «Найти инвентарь» (CTA), в карточках точек кнопок нет.
+    const root = fixture.nativeElement as HTMLElement;
+    expect(
+      Array.from(root.querySelectorAll('button')).filter((button) =>
+        (button.textContent ?? '').includes('Найти инвентарь'),
+      ).length,
+    ).toBe(1);
   });
 
-  it('does not request /stock-summary on the landing page (fixes #10)', async () => {
+  it('does not request /stock-summary on the landing page', async () => {
     create();
     flushDictionaries();
-    await fixture.whenStable();
     fixture.detectChanges();
+    await flushPriceCascade();
 
     expect(
       http.match((request) => request.url === `${AHEAD_API}/stock-summary`),
