@@ -1,5 +1,5 @@
 <section class="gp-page gp-employees">
-  <gp-page-header title="Сотрудники" subtitle="Аккаунты сотрудников точек проката (U005–U008).">
+  <gp-page-header title="Сотрудники" subtitle="Аккаунты сотрудников точек проката.">
     <button type="button" class="gp-button gp-button--primary" (click)="createOpen.set(true)">
       Добавить сотрудника
     </button>
@@ -107,7 +107,7 @@
     <gp-dialog-shell header="Добавить сотрудника" [visible]="true" width="520px" (visibleChange)="createOpen.set(false)">
       <form #createForm="ngForm" (ngSubmit)="submitCreate(createForm)" class="gp-employee-form" novalidate>
         <p class="gp-employee-form__note">
-          Сотрудник создаётся сразу активным; приглашение не отправляется (U007, поддержанная часть).
+          Сотрудник создаётся сразу активным; приглашение не отправляется.
         </p>
         <div class="gp-field">
           <label class="gp-field__label" for="employee-create-name">Имя *</label>

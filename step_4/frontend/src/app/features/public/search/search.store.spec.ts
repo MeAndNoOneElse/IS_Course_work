@@ -2,21 +2,25 @@ import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 
 import { CatalogApi } from '@api/catalog.api';
-import type { AvailabilityItem } from '@models/catalog.model';
-import type { ApiProblem } from '@models/api.model';
-import { SearchStore, EMPTY_SEARCH_QUERY } from './search.store';
-import type { SearchQuery } from './search.store';
 import {
   availabilityFixture,
   problem400Fixture,
   problem404Fixture,
 } from '../../../../testing/fixtures';
+import {
+  DEFAULT_INTERVAL_HOURS,
+  EMPTY_SEARCH_QUERY,
+  SearchStore,
+  type AvailabilityRequest,
+} from './search.store';
+import type { AvailabilityItem } from '@models/catalog.model';
+import type { ApiProblem } from '@models/api.model';
 
 function catalogApiMock() {
   return { getAvailability: vi.fn(), getSizes: vi.fn() };
 }
 
-const validQuery: SearchQuery = {
+const validQuery: AvailabilityRequest = {
   spotId: 1,
   typeId: 1,
   size: 160,
@@ -24,7 +28,7 @@ const validQuery: SearchQuery = {
   end: '2026-12-12T14:00:00',
 };
 
-// Covers PLAYBOOK §8 M3 SearchStore contract, Module M3. No Router.
+// Covers fixes #11: стор сводит комбинации availability-запросов. No Router.
 describe('SearchStore', () => {
   let store: SearchStore;
   let api: ReturnType<typeof catalogApiMock>;
@@ -37,11 +41,11 @@ describe('SearchStore', () => {
     store = TestBed.inject(SearchStore);
   });
 
-  it('searches availability, toggles loading, and stores results', () => {
+  it('searchRequests availability, toggles loading, and flattens results', () => {
     const subject = new Subject<AvailabilityItem[]>();
     api.getAvailability.mockReturnValue(subject.asObservable());
 
-    store.search(validQuery);
+    store.searchRequests([validQuery]);
     expect(store.loading()).toBe(true);
     expect(api.getAvailability).toHaveBeenCalledWith(1, {
       typeId: 1,
@@ -56,7 +60,23 @@ describe('SearchStore', () => {
     expect(store.loading()).toBe(false);
     expect(store.results()).toHaveLength(1);
     expect(store.error()).toBeNull();
-    expect(store.query()).toEqual(validQuery);
+  });
+
+  it('runs multiple combos in parallel and keeps the order', () => {
+    const comboA = [availabilityFixture({ inventoryId: 10 })];
+    const comboB = [availabilityFixture({ inventoryId: 11 })];
+    api.getAvailability
+      .mockReturnValueOnce(of(comboA))
+      .mockReturnValueOnce(of(comboB));
+
+    store.searchRequests([
+      validQuery,
+      { ...validQuery, spotId: 2, size: 165 },
+    ]);
+
+    expect(api.getAvailability).toHaveBeenCalledTimes(2);
+    expect(store.results().map((item) => item.inventoryId)).toEqual([10, 11]);
+    expect(store.loading()).toBe(false);
   });
 
   it('ignores a stale availability response', () => {
@@ -66,8 +86,8 @@ describe('SearchStore', () => {
       .mockReturnValueOnce(first.asObservable())
       .mockReturnValueOnce(second.asObservable());
 
-    store.search(validQuery);
-    store.search({ ...validQuery, size: 170 });
+    store.searchRequests([validQuery]);
+    store.searchRequests([{ ...validQuery, size: 170 }]);
 
     second.next([availabilityFixture({ inventoryId: 2 })]);
     second.complete();
@@ -81,7 +101,7 @@ describe('SearchStore', () => {
   it('treats empty results as empty, not an error', () => {
     api.getAvailability.mockReturnValue(of([]));
 
-    store.search(validQuery);
+    store.searchRequests([validQuery]);
 
     expect(store.results()).toEqual([]);
     expect(store.error()).toBeNull();
@@ -94,10 +114,21 @@ describe('SearchStore', () => {
   ])('stores a %s availability error', (_label, problem: ApiProblem) => {
     api.getAvailability.mockReturnValue(throwError(() => problem));
 
-    store.search(validQuery);
+    store.searchRequests([validQuery]);
 
     expect(store.error()).toBe(problem);
     expect(store.loading()).toBe(false);
+  });
+
+  it('clears results for an empty request list', () => {
+    api.getAvailability.mockReturnValue(of([availabilityFixture()]));
+    store.searchRequests([validQuery]);
+
+    store.searchRequests([]);
+
+    expect(store.results()).toEqual([]);
+    expect(store.loading()).toBe(false);
+    expect(api.getAvailability).toHaveBeenCalledTimes(1);
   });
 
   it('patchQuery updates typeId and resets size without calling the API', () => {
@@ -132,7 +163,7 @@ describe('SearchStore', () => {
   it('reset() clears query/results/sizes/error/loading', () => {
     api.getAvailability.mockReturnValue(of([availabilityFixture()]));
     api.getSizes.mockReturnValue(of([]));
-    store.search(validQuery);
+    store.searchRequests([validQuery]);
     store.loadSizes(1, 1);
 
     store.reset();
@@ -142,5 +173,9 @@ describe('SearchStore', () => {
     expect(store.sizes()).toEqual([]);
     expect(store.error()).toBeNull();
     expect(store.loading()).toBe(false);
+  });
+
+  it('documents the default interval constant for fixes #11', () => {
+    expect(DEFAULT_INTERVAL_HOURS).toBe(5);
   });
 });

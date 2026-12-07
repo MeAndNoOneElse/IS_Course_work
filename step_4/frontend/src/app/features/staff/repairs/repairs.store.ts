@@ -48,8 +48,7 @@ export class RepairsStore {
   }
 
   private resolveSpotId(value: number | undefined): number | undefined {
-    return this.session.isManager()
-      ? value ?? this.session.user()?.spotId ?? undefined
-      : undefined;
+    // fixes #20: «Все точки» у менеджера (undefined) не подменяется его точкой.
+    return this.session.isManager() ? value : undefined;
   }
 }

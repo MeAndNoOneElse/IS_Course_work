@@ -93,6 +93,10 @@ export function findButtonByText(
   );
 }
 
+export function bodyRoot(): HTMLElement {
+  return document.body;
+}
+
 export function clickButtonByText(root: ParentNode, text: string): void {
   const button = findButtonByText(root, text);
   if (!button) {

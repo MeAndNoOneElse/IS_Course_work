@@ -48,7 +48,7 @@ export const ENUM_LABELS: Record<EnumGroup, Record<string, string>> = {
   repairAction: {
     REPAIR: 'Ремонт',
     WRITE_OFF: 'Списание',
-    DEFER: 'Отложить',
+    DEFER: 'Не требуется',
   },
   demandLevel: {
     LOW: 'Низкий',

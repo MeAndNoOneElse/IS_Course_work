@@ -12,7 +12,7 @@
 } @else if (!loading() && items().length === 0) {
   <gp-empty-state
     icon="pi-search"
-    title="На выбранной точке нет подходящего инвентаря на эти даты"
+    title="Подходящего инвентаря не найдено"
     description="Измените параметры поиска или выберите другой интервал."
     actionLabel="Изменить параметры"
     (action)="changeParams.emit()"
@@ -23,11 +23,12 @@
     [loading]="loading()"
     [totalRecords]="items().length"
     [lazy]="false"
-    emptyMessage="На выбранной точке нет подходящего инвентаря на эти даты"
+    emptyMessage="Подходящего инвентаря не найдено"
   >
     <ng-template pTemplate="header">
       <tr>
-        <th scope="col">Предмет</th>
+        <th scope="col">Инвентарь</th>
+        <th scope="col">Размер</th>
         <th scope="col">Состояние</th>
         <th scope="col">Износ</th>
         <th scope="col">Тариф</th>
@@ -36,7 +37,12 @@
     </ng-template>
     <ng-template pTemplate="body" let-item>
       <tr>
-        <td>#{{ item.inventoryId }}</td>
+        <!-- fixes #13: название конкретного инвентаря, а не «Предмет #N». -->
+        <td>
+          {{ item.typeName ?? 'Инвентарь' }}
+          <span class="gp-search-results__id">#{{ item.inventoryId }}</span>
+        </td>
+        <td>{{ item.size ?? '—' }}</td>
         <td>
           <gp-status-badge [value]="item.condition" group="inventoryCondition" />
         </td>

@@ -3,7 +3,7 @@
     <div class="gp-purchase__rows" formArrayName="items">
       @for (row of items.controls; track row; let index = $index) {
         <div class="gp-purchase__row" [class.gp-purchase__row--error]="rowError(index)">
-          <div formGroupName="{{ index }}">
+          <div [formGroupName]="index">
             <div class="gp-purchase__row-grid">
               <div class="gp-field">
                 <label class="gp-field__label" [attr.for]="'purchase-type-' + index">Тип *</label>

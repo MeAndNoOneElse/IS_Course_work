@@ -12,7 +12,13 @@ import { BookingDialog } from '@shared/ui/booking-dialog/booking-dialog';
 import { ErrorPanel } from '@shared/ui/error-panel/error-panel';
 
 import { CatalogStore } from '../catalog.store';
-import { EMPTY_SEARCH_QUERY, SearchQuery, SearchStore } from './search.store';
+import {
+  DEFAULT_INTERVAL_HOURS,
+  EMPTY_SEARCH_QUERY,
+  SearchQuery,
+  SearchStore,
+  type AvailabilityRequest,
+} from './search.store';
 import { SearchForm } from './search-form/search-form';
 import { SearchResults } from './search-results/search-results';
 
@@ -26,28 +32,10 @@ function queryKey(query: SearchQuery): string {
   ].join('|');
 }
 
-function isComplete(query: SearchQuery): boolean {
-  return (
-    query.spotId !== null &&
-    query.typeId !== null &&
-    query.size !== null &&
-    query.start !== null &&
-    query.end !== null
-  );
-}
-
-function isFutureRange(query: SearchQuery): boolean {
-  if (!query.start || !query.end) {
-    return false;
-  }
-  const start = DateUtil.parseApiDateTime(query.start);
-  const end = DateUtil.parseApiDateTime(query.end);
-  if (!start || !end) {
-    return false;
-  }
-  return end.getTime() > start.getTime() && start.getTime() >= Date.now();
-}
-
+/**
+ * fixes #11: страница разворачивает частичный запрос в комбинации:
+ * точка × тип × размер; интервал по умолчанию — «сейчас» + 5 часов.
+ */
 @Component({
   selector: 'gp-search-page',
   standalone: true,
@@ -76,6 +64,7 @@ export class SearchPage implements OnInit {
   protected readonly dialogVisible = signal(false);
 
   private lastUrlKey: string | null = null;
+  private lastCombosKey: string | null = null;
 
   ngOnInit(): void {
     this.catalog.loadSpots();
@@ -95,18 +84,27 @@ export class SearchPage implements OnInit {
     this.bookingItem.set(null);
     this.dialogVisible.set(false);
     this.lastUrlKey = queryKey(EMPTY_SEARCH_QUERY);
+    this.lastCombosKey = null;
     void this.router.navigate(['/search'], { queryParams: {}, replaceUrl: true });
   }
 
-  protected onSpotChange(spotId: number): void {
-    this.searchStore.patchQuery({ spotId });
-    this.loadSizes();
+  protected onSpotChange(spotId: number | null): void {
+    this.searchStore.patchQuery({ spotId: spotId ?? null });
+    if (spotId !== null) {
+      const typeId = this.searchStore.query().typeId;
+      if (typeId !== null) {
+        this.searchStore.loadSizes(spotId, typeId);
+      }
+    }
     this.syncUrl(this.searchStore.query());
   }
 
-  protected onTypeChange(typeId: number): void {
-    this.searchStore.patchQuery({ typeId });
-    this.loadSizes();
+  protected onTypeChange(typeId: number | null): void {
+    this.searchStore.patchQuery({ typeId: typeId ?? null });
+    const spotId = this.searchStore.query().spotId;
+    if (spotId !== null && typeId !== null) {
+      this.searchStore.loadSizes(spotId, typeId);
+    }
     this.syncUrl(this.searchStore.query());
   }
 
@@ -135,11 +133,11 @@ export class SearchPage implements OnInit {
   }
 
   protected onAvailabilityStale(): void {
-    this.searchStore.search(this.searchStore.query());
+    this.runSearch(this.searchStore.query(), false);
   }
 
   protected onRetrySearch(): void {
-    this.searchStore.search(this.searchStore.query());
+    this.runSearch(this.searchStore.query(), false);
   }
 
   protected onChangeParams(): void {
@@ -175,17 +173,72 @@ export class SearchPage implements OnInit {
     }
     this.lastUrlKey = key;
 
-    if (isComplete(query) && isFutureRange(query)) {
+    if (isFutureRange(query) || hasNoInterval(query)) {
       this.runSearch(query, false);
     }
   }
 
   private runSearch(query: SearchQuery, syncUrl: boolean): void {
-    this.searchStore.search(query);
+    const requests = this.expand(query);
     if (syncUrl) {
       this.syncUrl(query);
     }
+    this.searchStore.searchRequests(requests);
   }
+
+  /** Разворачивает частичный запрос в список конкретных availability-запросов. */
+  private expand(query: SearchQuery): AvailabilityRequest[] {
+    const interval = resolveInterval(query);
+    if (interval === null) {
+      return [];
+    }
+    const [start, end] = interval;
+
+    const spotIds =
+      query.spotId !== null ? [query.spotId] : this.catalog.spots().map((spot) => spot.id);
+    if (spotIds.length === 0) {
+      return [];
+    }
+
+    const requests: AvailabilityRequest[] = [];
+    for (const spotId of spotIds) {
+      const typeIds =
+        query.typeId !== null
+          ? [query.typeId]
+          : this.catalog.types().map((type) => type.id);
+      for (const typeId of typeIds) {
+        const sizeIds =
+          query.size !== null
+            ? [query.size]
+            : this.knownSizes(spotId, typeId);
+        for (const size of sizeIds) {
+          requests.push({ spotId, typeId, size, start, end });
+        }
+      }
+    }
+    return requests;
+  }
+
+  private knownSizes(spotId: number, typeId: number): number[] {
+    const cacheKey = `${spotId}:${typeId}`;
+    const cached = this.sizeCache.get(cacheKey);
+    if (cached) {
+      return cached;
+    }
+    // Размеры неизвестны — запрашиваются асинхронно и повторяют поиск по готовности.
+    void this.searchStore
+      .loadSizesAsync(spotId, typeId)
+      .then((sizes) => {
+        this.sizeCache.set(cacheKey, sizes);
+        if (sizes.length > 0) {
+          this.runSearch(this.searchStore.query(), false);
+        }
+      })
+      .catch(() => undefined);
+    return [];
+  }
+
+  private readonly sizeCache = new Map<string, number[]>();
 
   private syncUrl(query: SearchQuery): void {
     this.lastUrlKey = queryKey(query);
@@ -199,13 +252,6 @@ export class SearchPage implements OnInit {
       }),
       replaceUrl: true,
     });
-  }
-
-  private loadSizes(): void {
-    const query = this.searchStore.query();
-    if (query.spotId !== null && query.typeId !== null) {
-      this.searchStore.loadSizes(query.spotId, query.typeId);
-    }
   }
 
   private returnUrl(): string {
@@ -222,4 +268,90 @@ export class SearchPage implements OnInit {
       .join('&');
     return serialized ? `/search?${serialized}` : '/search';
   }
+}
+
+function isFutureRange(query: SearchQuery): boolean {
+  if (!query.start || !query.end) {
+    return false;
+  }
+  const start = DateUtil.parseApiDateTime(query.start);
+  const end = DateUtil.parseApiDateTime(query.end);
+  if (!start || !end) {
+    return false;
+  }
+  return end.getTime() > start.getTime();
+}
+
+function hasNoInterval(query: SearchQuery): boolean {
+  return !query.start && !query.end;
+}
+
+function resolveInterval(query: SearchQuery): [string, string] | null {
+  const startValue = query.start;
+  const endValue = query.end;
+
+  const now = new Date();
+  const dateOf = (value: string): Date | null => DateUtil.parseApiDateTime(value);
+
+  if (startValue && endValue) {
+    const start = dateOf(startValue);
+    const end = dateOf(endValue);
+    if (!start || !end || !endAfter(startValue, endValue)) {
+      return null;
+    }
+    return [startValue, endValue];
+  }
+
+  if (startValue && !endValue) {
+    const start = dateOf(startValue);
+    if (!start) {
+      return null;
+    }
+    const endPlus = shiftHours(start, DEFAULT_INTERVAL_HOURS);
+    return endPlus === null ? null : [startValue, endPlus];
+  }
+
+  if (!startValue && endValue) {
+    const end = dateOf(endValue);
+    if (!end) {
+      return null;
+    }
+    const start = shiftHours(end, -DEFAULT_INTERVAL_HOURS);
+    return start === null ? null : [start, endValue];
+  }
+
+  // fixes #11: оба поля пусты — дефолтный интервал «сейчас» + 5 часов.
+  const startIso = DateUtil.toApiDateTime(
+    `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+      now.getDate(),
+    ).padStart(2, '0')}T${String(now.getHours()).padStart(2, '0')}:${String(
+      now.getMinutes(),
+    ).padStart(2, '0')}`,
+  );
+  if (!startIso) {
+    return null;
+  }
+  const endIso = shiftHours(startIso, DEFAULT_INTERVAL_HOURS);
+  return endIso === null ? null : [startIso, endIso];
+}
+
+function endAfter(start: string, end: string): boolean {
+  const startDate = DateUtil.parseApiDateTime(start);
+  const endDate = DateUtil.parseApiDateTime(end);
+  if (!startDate || !endDate) {
+    return false;
+  }
+  return endDate.getTime() > startDate.getTime();
+}
+
+function shiftHours(value: Date | string | null, hours: number): string | null {
+  const date = typeof value === 'string' ? DateUtil.parseApiDateTime(value) : value;
+  if (!date) {
+    return null;
+  }
+  const shifted = new Date(date.getTime() + hours * 60 * 60 * 1000);
+  const pad = (part: number): string => String(part).padStart(2, '0');
+  return `${shifted.getFullYear()}-${pad(shifted.getMonth() + 1)}-${pad(shifted.getDate())}T${pad(
+    shifted.getHours(),
+  )}:${pad(shifted.getMinutes())}:${pad(shifted.getSeconds())}`;
 }

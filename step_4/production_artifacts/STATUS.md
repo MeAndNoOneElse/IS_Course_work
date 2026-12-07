@@ -282,3 +282,20 @@ TASK_SOURCE: `D:\Projects\Study\IS\task.txt` (путь исправлен; эт�
   автономность, refresh, название). Зафиксированы решения выше.
 - 2026-12-06: создан `UI_GUIDELINES.md`; запущен probe Angular/PrimeNG версий.
 - 2026-12-06: сессия перемещена в `step_4`; запись артефактов доступна.
+- 2026-12-07: правки из `D:\Projects\Study\IS\fixes.txt` (20 пунктов). Батч 1:
+  #2/#19 (NG0950 в решении ремонта + кнопка «Сохранить» в форме решения),
+  #3 колокольчик, #4/#9/#17/#18/#20 (формы/диалоги), #8 подтверждение выхода.
+  Батч 2/3: #10 (лендинг без «Остатков по сети», крупные карточки точек с CTA),
+  #11/#12 (все поля поиска опциональны, числовой размер, дефолтный интервал
+  «сейчас»+5 ч `DEFAULT_INTERVAL_HOURS=5`, разворачивание комбинаций точка×тип×размер),
+  #13 (бэкенд: `AvailabilityItemResponse` + `typeName`/`size`, сервис обогащает
+  через `InventoryRepository.findAllByIdIn` + `InventoryTypeRepository.findAllByIdIn`;
+  обновлены `openapi.yaml`, `API_CONTRACT.md`, `AvailabilityIT` — gradle test зелёный).
+  ВАЖНО (поиск): `SearchStore.searchRequests` больше НЕ перезаписывает `query`
+  (старая перезапись сбрасывала поля формы и вызывала каскад sizes-запросов для
+  всех точек + заблокированную кнопку «Найти»); очистка пустого списка запросов
+  выполняется до построения observable.
+  Добавлены guard-спеки (purchase-dialog, repair-detail-page, inventory.store,
+  enum-labels) и `step_4/deploy/start-backend-local.cmd`.
+  Чекпойнт 2: **ng test 502/502 passed (71 файлов)**. Открытые вопросы (#5/#6/#7/#16)
+  вынесены к пользователю (в конце, как договорились).

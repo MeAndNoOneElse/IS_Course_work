@@ -9,25 +9,24 @@ import {
   AheadDummyPage,
   createPage,
   findButtonByText,
-  flushDictionaries,
+  provideAheadProviders,
   rootText,
 } from '../../../../testing/ahead-page-harness';
 import {
   employeeTokenFixture,
   inventoryTypeFixture,
-  problemFixture,
   spotFixture,
-  stockSummaryFixture,
 } from '../../../../testing/fixtures';
 
 const routes = [
   { path: '', component: AheadDummyPage, pathMatch: 'full' as const },
   { path: 'search', component: AheadDummyPage },
+  { path: 'spots', component: AheadDummyPage },
   { path: 'app', component: AheadDummyPage },
   { path: '**', component: AheadDummyPage },
 ];
 
-// Covers FR-UI-CAT-01/05, PLAYBOOK §8 M3, Module M3.
+// Covers fixes #10: лендинг без «Остатков по сети», крупные карточки точек.
 describe('LandingPage', () => {
   let fixture: ComponentFixture<LandingPage>;
   let http: HttpTestingController;
@@ -35,97 +34,71 @@ describe('LandingPage', () => {
   let navigate: ReturnType<typeof vi.spyOn>;
   let navigateByUrl: ReturnType<typeof vi.spyOn>;
 
-  function create(): void {
+  function create(manager = false): void {
     fixture = createPage(LandingPage, [provideRouter(routes)]);
     http = TestBed.inject(HttpTestingController);
+    if (manager) {
+      TestBed.inject(SessionService).applyTokenResponse(employeeTokenFixture());
+    }
     router = TestBed.inject(Router);
     navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
   }
 
-  function flushStockError(): void {
-    http.match((req) => req.url === `${AHEAD_API}/stock-summary`).forEach((req) =>
-      req.flush(problemFixture({ status: 500, code: 'INTERNAL_ERROR' }), {
-        status: 500,
-        statusText: 'Server Error',
-        headers: { 'Content-Type': 'application/problem+json' },
-      }),
-    );
-    http.match((req) => req.url === `${AHEAD_API}/spots`).forEach((req) => req.flush([spotFixture()]));
+  function flushDictionaries(): void {
     http
-      .match((req) => req.url === `${AHEAD_API}/inventory-types`)
-      .forEach((req) => req.flush([inventoryTypeFixture()]));
+      .match((request) => request.url === `${AHEAD_API}/spots`)
+      .forEach((request) =>
+        request.flush([
+          spotFixture({ id: 1, address: 'ул. Горная, 1' }),
+          spotFixture({ id: 2, address: 'ул. Снежная, 2' }),
+        ]),
+      );
+    http
+      .match((request) => request.url === `${AHEAD_API}/inventory-types`)
+      .forEach((request) => request.flush([inventoryTypeFixture({ id: 1, name: 'Горные лыжи' })]));
   }
 
   afterEach(() => {
-    http.verify();
+    http = undefined as unknown as HttpTestingController;
+    fixture?.destroy();
+    document.body.innerHTML = '';
   });
 
-  it('renders stock summary, spots, and inventory types as three independent blocks', async () => {
+  it('shows spot cards and inventory types WITHOUT a stock-summary block (fixes #10)', async () => {
     create();
-    flushDictionaries(http, {
-      stock: [
-        stockSummaryFixture({
-          spotAddress: 'ул. Горная, 1',
-          typeName: 'Горные лыжи',
-          size: 160,
-          availableCount: 3,
-        }),
-      ],
-      spots: [spotFixture({ id: 1, address: 'ул. Горная, 1' })],
-      types: [inventoryTypeFixture({ id: 1, name: 'Горные лыжи' })],
-    });
+    flushDictionaries();
     await fixture.whenStable();
     fixture.detectChanges();
 
     const text = rootText(fixture);
     expect(text).toContain('ул. Горная, 1');
     expect(text).toContain('Горные лыжи');
-    expect(text).toContain('160');
-    expect(text).toContain('Доступно сейчас, без учёта броней на будущие даты');
+    expect(text).not.toContain('Остатки по сети');
     expect(findButtonByText(fixture.nativeElement as HTMLElement, 'Найти инвентарь')).not.toBeNull();
   });
 
-  it('does not let a stock-summary error break the spots/types blocks', async () => {
+  it('spot cards offer a direct search CTA with the spot preselected (fixes #10)', async () => {
     create();
-    flushStockError();
+    flushDictionaries();
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const text = rootText(fixture);
-    expect(text).toContain('Не удалось выполнить операцию');
-    expect(text).toContain('ул. Горная, 1');
-    expect(text).toContain('Горные лыжи');
-    expect(findButtonByText(fixture.nativeElement as HTMLElement, 'Повторить')).not.toBeNull();
+    const card = (fixture.nativeElement as HTMLElement).querySelector('.gp-landing__spot-card');
+    expect(card).not.toBeNull();
+
+    const cta = findButtonByText(card as HTMLElement, 'Найти инвентарь');
+    expect(cta).not.toBeNull();
+    cta?.click();
+    fixture.detectChanges();
+
+    expect(JSON.stringify([navigate.mock.calls, navigateByUrl.mock.calls])).toContain('spotId');
+    expect(JSON.stringify([navigate.mock.calls, navigateByUrl.mock.calls])).toContain('1');
   });
 
-  it('renders the empty state when all three blocks are empty', async () => {
-    create();
-    flushDictionaries(http, { stock: [], spots: [], types: [] });
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    expect(rootText(fixture)).toContain('Пока нет данных');
-  });
-
-  it('CTA "Найти инвентарь" navigates to /search', async () => {
-    create();
-    flushDictionaries(http);
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    findButtonByText(fixture.nativeElement as HTMLElement, 'Найти инвентарь')?.click();
-    fixture.detectChanges();
-
-    expect(JSON.stringify([navigate.mock.calls, navigateByUrl.mock.calls])).toContain('/search');
-  });
-
-  it('shows the staff shortcut for staff and navigates to /app', async () => {
-    create();
-    const session = TestBed.inject(SessionService);
-    session.applyTokenResponse(employeeTokenFixture());
-    fixture.detectChanges();
-    flushDictionaries(http);
+  it('staff shortcut navigation to /app', async () => {
+    create(true);
+    flushDictionaries();
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -134,5 +107,16 @@ describe('LandingPage', () => {
     fixture.detectChanges();
 
     expect(JSON.stringify([navigate.mock.calls, navigateByUrl.mock.calls])).toContain('/app');
+  });
+
+  it('does not request /stock-summary on the landing page (fixes #10)', async () => {
+    create();
+    flushDictionaries();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(
+      http.match((request) => request.url === `${AHEAD_API}/stock-summary`),
+    ).toHaveLength(0);
   });
 });

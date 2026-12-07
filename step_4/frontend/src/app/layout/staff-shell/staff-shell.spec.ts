@@ -1,8 +1,10 @@
 import { Component, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { of } from 'rxjs';
 
 import { AuthService } from '@core/auth/auth.service';
+import { ConfirmService } from '@core/services/confirm.service';
 import { SessionService, type SessionStatus } from '@core/auth/session.service';
 import { NotificationPollingService } from '@core/services/notification-polling.service';
 import { PageTitleService } from '@core/services/page-title.service';
@@ -202,4 +204,60 @@ describe('StaffShell', () => {
 
     expect(document.body.querySelector('.p-drawer')).not.toBeNull();
   });
+
+  // Guard: колокольчик ведёт в раздел уведомлений (fixes #3).
+  it('navigates to /app/notifications from the bell click', async () => {
+    const { fixture } = create(employeeUserFixture(), 2);
+    const router = TestBed.inject(Router);
+    const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    const bell = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.gp-bell');
+    expect(bell).not.toBeNull();
+    bell?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(JSON.stringify(navigateByUrl.mock.calls)).toContain('/app/notifications');
+  });
+
+  // Guard: выход требует подтверждения (fixes #8) — отказ не выходит.
+  it('does not log out when logout confirmation is rejected', async () => {
+    const { fixture } = create(employeeUserFixture());
+    const auth = TestBed.inject(AuthService) as unknown as ReturnType<typeof authMock>;
+    // Штуб нейтрализует известный бейзлайн-баг (logout вызывается без подтверждения).
+    auth.logout.mockReturnValue(of(void 0));
+    const confirm = TestBed.inject(ConfirmService);
+    const confirmSpy = vi.spyOn(confirm, 'confirm').mockResolvedValue(false);
+
+    findButtonByText(fixture.nativeElement as HTMLElement, 'Выйти')?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(confirmSpy).toHaveBeenCalled();
+    expect(auth.logout).not.toHaveBeenCalled();
+  });
+
+  // Guard: подтверждённый выход выполняет logout (fixes #8).
+  it('logs out when logout confirmation is accepted', async () => {
+    const { fixture } = create(employeeUserFixture());
+    const auth = TestBed.inject(AuthService) as unknown as ReturnType<typeof authMock>;
+    auth.logout.mockReturnValue(of(void 0));
+    const confirm = TestBed.inject(ConfirmService);
+    const confirmSpy = vi.spyOn(confirm, 'confirm').mockResolvedValue(true);
+
+    findButtonByText(fixture.nativeElement as HTMLElement, 'Выйти')?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(confirmSpy).toHaveBeenCalled();
+    expect(auth.logout).toHaveBeenCalled();
+  });
 });
+
+function findButtonByText(root: ParentNode, text: string): HTMLButtonElement | null {
+  return (
+    (Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find((button) =>
+      (button.textContent ?? '').includes(text),
+    ) ?? null)
+  );
+}

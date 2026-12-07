@@ -36,7 +36,7 @@ const cases: Case[] = [
   ['writeOffReason', 'EXPIRED', 'Истёк срок эксплуатации'],
   ['repairAction', 'REPAIR', 'Ремонт'],
   ['repairAction', 'WRITE_OFF', 'Списание'],
-  ['repairAction', 'DEFER', 'Отложить'],
+  ['repairAction', 'DEFER', 'Не требуется'],
   ['demandLevel', 'LOW', 'Низкий'],
   ['demandLevel', 'MEDIUM', 'Средний'],
   ['demandLevel', 'HIGH', 'Высокий'],

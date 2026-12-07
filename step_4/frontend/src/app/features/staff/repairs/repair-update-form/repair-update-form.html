@@ -37,4 +37,10 @@
   @if (errorMessage(); as message) {
     <p class="gp-repair-update__error" role="alert">{{ message }}</p>
   }
+
+  <div class="gp-actions gp-repair-update__actions">
+    <button type="submit" class="gp-button gp-button--primary" [disabled]="submitting()">
+      Сохранить
+    </button>
+  </div>
 </form>

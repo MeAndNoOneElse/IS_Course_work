@@ -90,6 +90,42 @@
   color: var(--gp-blue-800);
 }
 
+/* fixes #10: крупные карточки точек с кнопками к поиску. */
+.gp-landing__spots {
+  grid-template-columns: 1fr;
+}
+
+.gp-landing__spot-card {
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+}
+
+.gp-landing__spot-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.gp-landing__spot-id {
+  color: var(--gp-text-secondary);
+  font-size: var(--gp-font-sm);
+}
+
+.gp-landing__spot-actions {
+  gap: 8px;
+
+  .gp-button--secondary {
+    text-decoration: none;
+  }
+}
+
+@media (min-width: 900px) {
+  .gp-landing__spots {
+    grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  }
+}
+
 @media (max-width: 899px) {
   .gp-landing__hero {
     grid-template-columns: 1fr;

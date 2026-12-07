@@ -5,6 +5,7 @@ import { DrawerModule } from 'primeng/drawer';
 import { AuthService } from '@core/auth/auth.service';
 import { SessionService } from '@core/auth/session.service';
 import { RU } from '@core/i18n/ru';
+import { ConfirmService } from '@core/services/confirm.service';
 import { ToastService } from '@core/services/toast.service';
 import { BrandLogo } from '@shared/ui/brand-logo/brand-logo';
 
@@ -23,9 +24,20 @@ export class PublicShell {
 
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
+  private readonly confirm = inject(ConfirmService);
 
-  protected logout(): void {
+  protected async logout(): Promise<void> {
     this.drawerOpen.set(false);
+    // fixes #8: подтверждение выхода из аккаунта.
+    const confirmed = await this.confirm.confirm({
+      header: 'Выход из аккаунта',
+      message: 'Выйти из аккаунта?',
+      acceptLabel: 'Выйти',
+      rejectLabel: RU.common.cancel,
+    });
+    if (!confirmed) {
+      return;
+    }
     this.auth.logout().subscribe({
       complete: () => {
         this.toast.success(RU.messages.logoutSuccess);

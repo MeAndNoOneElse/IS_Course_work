@@ -9,7 +9,6 @@ import type { ApiProblem } from '@models/api.model';
 import type { Booking } from '@models/booking.model';
 import type { Rent } from '@models/rent.model';
 import type { RepairRequest } from '@models/repair.model';
-import type { User } from '@models/auth.model';
 import { DateUtil } from '@core/util/date.util';
 import { SessionService } from '@core/auth/session.service';
 import { toApiProblem } from '@features/public/api-problem.util';
@@ -43,7 +42,8 @@ export class OverviewStore {
   load(spotId?: number): void {
     const today = DateUtil.todayIso();
     const weekLater = DateUtil.toApiDate(DateUtil.addDays(new Date(), 7)) ?? today;
-    const managerSpot = this.session.isManager() ? spotId ?? this.currentUserSpot() : undefined;
+    // fixes #20: у менеджера «Все точки» (undefined) не подменяется его точкой.
+    const managerSpot = this.session.isManager() ? spotId : undefined;
 
     this.loadBookings(today, weekLater, managerSpot);
     this.loadRents('ACTIVE', managerSpot);
@@ -101,10 +101,5 @@ export class OverviewStore {
         next: (count) => this.unreadCount.set(count.count),
         error: () => this.unreadCount.set(0),
       });
-  }
-
-  private currentUserSpot(): number | undefined {
-    const user: User | null = this.session.user();
-    return user?.spotId ?? undefined;
   }
 }

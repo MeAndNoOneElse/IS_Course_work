@@ -1,26 +1,21 @@
 import { Component, computed, inject, OnInit } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { TableModule } from 'primeng/table';
 
 import { SessionService } from '@core/auth/session.service';
-import { DataTable } from '@shared/ui/data-table/data-table';
 import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { ErrorPanel } from '@shared/ui/error-panel/error-panel';
 import { LoadingSkeleton } from '@shared/ui/loading-skeleton/loading-skeleton';
 
 import { CatalogStore } from '../catalog.store';
 
+/**
+ * fixes #10: лендинг без таблицы «Остатки по сети» — крупные карточки точек
+ * с прямыми кнопками к поиску.
+ */
 @Component({
   selector: 'gp-landing-page',
   standalone: true,
-  imports: [
-    RouterLink,
-    TableModule,
-    DataTable,
-    EmptyState,
-    ErrorPanel,
-    LoadingSkeleton,
-  ],
+  imports: [RouterLink, EmptyState, ErrorPanel, LoadingSkeleton],
   templateUrl: './landing-page.html',
   styleUrl: './landing-page.scss',
 })
@@ -30,11 +25,9 @@ export class LandingPage implements OnInit {
 
   private readonly router = inject(Router);
 
-  protected readonly stockRows = computed(() => this.catalog.stockSummary().slice(0, 6));
   protected readonly typeCards = computed(() => this.catalog.types().slice(0, 8));
 
   ngOnInit(): void {
-    this.catalog.loadStockSummary();
     this.catalog.loadSpots();
     this.catalog.loadTypes();
   }
@@ -47,8 +40,8 @@ export class LandingPage implements OnInit {
     void this.router.navigate(['/app']);
   }
 
-  protected retryStock(): void {
-    this.catalog.loadStockSummary(undefined, true);
+  protected searchOnSpot(spotId: number): void {
+    void this.router.navigate(['/search'], { queryParams: { spotId } });
   }
 
   protected retrySpots(): void {

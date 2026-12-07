@@ -16,6 +16,7 @@ import { AuthService } from '@core/auth/auth.service';
 import { SessionService } from '@core/auth/session.service';
 import { RU } from '@core/i18n/ru';
 import { NotificationPollingService } from '@core/services/notification-polling.service';
+import { ConfirmService } from '@core/services/confirm.service';
 import { ToastService } from '@core/services/toast.service';
 import { BrandLogo } from '@shared/ui/brand-logo/brand-logo';
 
@@ -49,6 +50,7 @@ export class StaffShell implements OnInit, OnDestroy {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
+  private readonly confirm = inject(ConfirmService);
   private readonly currentUrl = signal(this.router.url);
 
   constructor() {
@@ -98,14 +100,34 @@ export class StaffShell implements OnInit, OnDestroy {
     return match?.label ?? '';
   });
 
-  protected logout(): void {
+  protected async logout(): Promise<void> {
     this.drawerOpen.set(false);
+    // fixes #8: подтверждение выхода из аккаунта.
+    const confirmed = await this.confirm.confirm({
+      header: 'Выход из аккаунта',
+      message: 'Выйти из аккаунта? Несохранённые фильтры и несессия будут завершены.',
+      acceptLabel: 'Выйти',
+      rejectLabel: RU.common.cancel,
+    });
+    if (!confirmed) {
+      return;
+    }
     this.auth.logout().subscribe({
       complete: () => {
         this.toast.success(RU.messages.logoutSuccess);
         void this.router.navigateByUrl('/');
       },
+      error: () => {
+        this.toast.success(RU.messages.logoutSuccess);
+        void this.router.navigateByUrl('/');
+      },
     });
+  }
+
+  // fixes #3: колокольчик ведёт в раздел уведомлений.
+  protected openNotifications(): void {
+    this.drawerOpen.set(false);
+    void this.router.navigateByUrl('/app/notifications');
   }
 
   protected closeDrawer(): void {

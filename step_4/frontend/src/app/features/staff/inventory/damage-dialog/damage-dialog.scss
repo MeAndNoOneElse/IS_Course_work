@@ -5,6 +5,12 @@
     color: var(--gp-text-secondary);
   }
 
+  &__hint {
+    margin: 8px 0 0;
+    color: var(--gp-text-secondary);
+    font-size: var(--gp-font-xs);
+  }
+
   &__error {
     margin: 12px 0 0;
     padding: 10px 12px;

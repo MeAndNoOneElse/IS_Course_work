@@ -20,13 +20,16 @@
     </div>
 
     <div class="gp-field">
-      <label class="gp-field__label" for="damage-center">Пункт ремонта</label>
+      <label class="gp-field__label" for="damage-center">Пункт ремонта (необязательно)</label>
       <select id="damage-center" class="gp-select" formControlName="repairCenterId">
         <option [ngValue]="null">Не выбран</option>
         @for (center of repairCenters(); track center.id) {
           <option [ngValue]="center.id">{{ center.address }}</option>
         }
       </select>
+      <p class="gp-damage__hint">
+        Можно не указывать, если решение о ремонте ещё не принято.
+      </p>
     </div>
 
     @if (errorMessage(); as message) {

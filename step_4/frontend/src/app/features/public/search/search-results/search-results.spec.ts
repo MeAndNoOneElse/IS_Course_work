@@ -107,9 +107,7 @@ describe('SearchResults', () => {
 
   it('renders the exact empty state', () => {
     const fixture = render([], true, false, null);
-    expect(rootText(fixture)).toContain(
-      'На выбранной точке нет подходящего инвентаря на эти даты',
-    );
+    expect(rootText(fixture)).toContain('Подходящего инвентаря не найдено');
   });
   it('does not inject Router', () => {
     TestBed.configureTestingModule({

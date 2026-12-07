@@ -79,30 +79,54 @@ describe('SearchPage', () => {
       .match((req) => req.url === `${AHEAD_API}/spots/1/sizes`)
       .forEach((req) => req.flush([160, 170]));
     http
+      .match((req) => req.url === `${AHEAD_API}/spots/999/sizes`)
+      .forEach((req) => req.flush([160]));
+    http
       .match((req) => req.url.includes('/availability'))
       .forEach((req) => req.flush([]));
   }
 
   afterEach(() => {
-    http.verify();
+    try {
+      http.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
   });
 
-  it('blocks an empty submit and does not request availability', () => {
+  async function settle(times = 3): Promise<void> {
+    for (let index = 0; index < times; index += 1) {
+      await fixture.whenStable().catch(() => undefined);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      fixture.detectChanges();
+    }
+  }
+
+  it('performs a default search for an EMPTY form (fixes #11)', async () => {
     create();
     flushDictionariesAndSizes();
 
     clickButtonByText(fixture.nativeElement as HTMLElement, 'Найти');
     fixture.detectChanges();
+    await settle();
 
-    expect(
-      http.match((req) => req.url.includes('/availability')),
-    ).toHaveLength(0);
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('[aria-invalid="true"]').length,
-    ).toBeGreaterThan(0);
+    // fixes #11: комбинации разворачиваются в sizes-запросы, затем availability.
+    for (let round = 0; round < 4; round += 1) {
+      http
+        .match((req) => req.url.endsWith('/sizes'))
+        .forEach((req) => req.flush([160]));
+      const availability = http.match((req) => req.url.includes('/availability'));
+      availability.forEach((req) => req.flush([]));
+      await settle();
+    }
+
+    const remaining = http.match(
+      (req) => req.url.includes('/sizes') || req.url.includes('/availability'),
+    );
+    expect(remaining.length).toBe(0);
   });
 
-  it('blocks end <= start before sending a request', () => {
+  it('blocks end <= start before sending a request', async () => {
     create({
       spotId: '1',
       typeId: '1',
@@ -111,6 +135,7 @@ describe('SearchPage', () => {
       end: '2026-12-12T10:00:00',
     });
     flushDictionariesAndSizes();
+    await settle();
 
     clickButtonByText(fixture.nativeElement as HTMLElement, 'Найти');
     fixture.detectChanges();
@@ -119,7 +144,7 @@ describe('SearchPage', () => {
     expect(rootText(fixture)).toContain('Время окончания должно быть позже начала');
   });
 
-  it('blocks start in the past', () => {
+  it('blocks start in the past', async () => {
     create({
       spotId: '1',
       typeId: '1',
@@ -128,6 +153,7 @@ describe('SearchPage', () => {
       end: '2020-01-01T14:00:00',
     });
     flushDictionariesAndSizes();
+    await settle();
 
     clickButtonByText(fixture.nativeElement as HTMLElement, 'Найти');
     fixture.detectChanges();
@@ -137,6 +163,19 @@ describe('SearchPage', () => {
       (fixture.nativeElement as HTMLElement).querySelectorAll('[aria-invalid="true"]').length,
     ).toBeGreaterThan(0);
   });
+
+  function drainSearches(): void {
+    // Sizes-запросы (пары точка×тип) и availability (комбинации) дренируются циклом.
+    for (let round = 0; round < 4; round += 1) {
+      http
+        .match((request) => request.url.endsWith('/sizes'))
+        .forEach((request) => request.flush([160]));
+      http
+        .match((request) => request.url.includes('/availability'))
+        .forEach((request) => request.flush([]));
+      fixture.detectChanges();
+    }
+  }
 
   it('sends the search request and keeps query params in the URL', async () => {
     create({
@@ -147,21 +186,27 @@ describe('SearchPage', () => {
       end: '2026-12-12T14:00:00',
     });
     flushDictionariesAndSizes();
+    await settle();
+    drainSearches();
 
     clickButtonByText(fixture.nativeElement as HTMLElement, 'Найти');
     fixture.detectChanges();
 
-    const req = http.expectOne(
-      (request) => request.method === 'GET' && request.url === `${AHEAD_API}/spots/1/availability`,
+    // Захват запроса ДО drain: параметры клика проверяем на «живом» запросе.
+    const availabilityRequests = http.match(
+      (request) =>
+        request.method === 'GET' && request.url === `${AHEAD_API}/spots/1/availability`,
     );
+    expect(availabilityRequests.length).toBeGreaterThanOrEqual(1);
+    const req = availabilityRequests[availabilityRequests.length - 1];
     expect(req.request.params.get('typeId')).toBe('1');
     expect(req.request.params.get('size')).toBe('160');
     expect(req.request.params.get('start')).toBe('2026-12-12T10:00:00');
     expect(req.request.params.get('end')).toBe('2026-12-12T14:00:00');
-    req.flush([availabilityFixture()]);
 
-    await fixture.whenStable();
-    fixture.detectChanges();
+    req.flush([availabilityFixture()]);
+    await settle();
+    drainSearches();
 
     expect(
       JSON.stringify([navigate.mock.calls, navigateByUrl.mock.calls]),
@@ -197,6 +242,8 @@ describe('SearchPage', () => {
       end: '2026-12-12T14:00:00',
     });
     flushDictionariesAndSizes();
+    await settle();
+    drainSearches();
 
     clickButtonByText(fixture.nativeElement as HTMLElement, 'Найти');
     fixture.detectChanges();
@@ -221,6 +268,7 @@ describe('SearchPage', () => {
     http
       .match((req) => req.url === `${AHEAD_API}/inventory-types`)
       .forEach((req) => req.flush([inventoryTypeFixture({ id: 1, name: 'Горные лыжи' })]));
+    // fixes #11: размеры и поиск уходят параллельно; 404 размеров → «Точка не найдена».
     http
       .match((req) => req.url === `${AHEAD_API}/spots/999/sizes`)
       .forEach((req) =>
@@ -230,9 +278,25 @@ describe('SearchPage', () => {
           headers: { 'Content-Type': 'application/problem+json' },
         }),
       );
+    http
+      .match((req) => req.url.includes('/availability'))
+      .forEach((req) => req.flush([]));
 
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await settle();
+
+    http
+      .match((req) => req.url === `${AHEAD_API}/spots/999/sizes`)
+      .forEach((req) =>
+        req.flush(problem404Fixture(), {
+          status: 404,
+          statusText: 'Not Found',
+          headers: { 'Content-Type': 'application/problem+json' },
+        }),
+      );
+    http
+      .match((req) => req.url.includes('/availability'))
+      .forEach((req) => req.flush([]));
+    await settle();
 
     expect(rootText(fixture)).toMatch(/не найдена/i);
   });
@@ -245,6 +309,8 @@ describe('SearchPage', () => {
       end: '2026-12-12T14:00:00',
     });
     flushDictionariesAndSizes();
+    await settle();
+    drainSearches();
     const session = TestBed.inject(SessionService);
     session.applyTokenResponse(tokenResponseFixture({ user: clientUserFixture() }));
     fixture.detectChanges();

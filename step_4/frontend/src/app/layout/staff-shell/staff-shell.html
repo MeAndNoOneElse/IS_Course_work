@@ -42,7 +42,10 @@
         @if (session.user()?.spotAddress; as address) {
           <span class="gp-staff-topbar__spot">{{ address }}</span>
         }
-        <gp-notification-bell [unreadCount]="polling.unreadCount()" />
+        <gp-notification-bell
+          [unreadCount]="polling.unreadCount()"
+          (bellClick)="openNotifications()"
+        />
         @if (session.user(); as user) {
           <a class="gp-staff-topbar__user" routerLink="/profile">{{ user.name }}</a>
         }

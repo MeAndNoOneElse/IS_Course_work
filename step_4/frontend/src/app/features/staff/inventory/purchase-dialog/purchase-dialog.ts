@@ -13,15 +13,14 @@ import {
   FormGroup,
   ReactiveFormsModule,
   Validators,
-} from '@angular/forms';
-import { finalize } from 'rxjs';
+} from '@angular/forms';import { finalize } from 'rxjs';
 
 import { InventoryApi } from '@api/inventory.api';
 import { ErrorMapper } from '@core/errors/error-mapper';
 import { RU } from '@core/i18n/ru';
 import { DataInvalidationService } from '@core/services/data-invalidation.service';
 import { ToastService } from '@core/services/toast.service';
-import type { ApiProblem } from '@models/api.model';
+import { toApiProblem } from '@features/public/api-problem.util';
 import type { InventoryType, Spot } from '@models/catalog.model';
 import type { PurchaseResponse } from '@models/inventory.model';
 import { DialogShell } from '@shared/ui/dialog-shell/dialog-shell';
@@ -66,8 +65,8 @@ export class PurchaseDialog implements OnInit {
   private readonly invalidation = inject(DataInvalidationService);
   private readonly fb = inject(FormBuilder);
 
-  protected readonly form = this.fb.group({
-    items: this.fb.array<PurchaseRow>([this.createRow()]),
+  protected readonly form = new FormGroup({
+    items: new FormArray<PurchaseRow>([]),
   });
 
   protected readonly submitting = signal(false);
@@ -79,15 +78,21 @@ export class PurchaseDialog implements OnInit {
   }
 
   ngOnInit(): void {
-    const first = this.items.at(0);
+    const first = this.items as FormArray<PurchaseRow>;
+    first.push(this.createRow());
     const presetTypeId = this.primaryTypeId();
     if (presetTypeId > 0) {
-      first.controls.typeId.setValue(presetTypeId, { emitEvent: false });
+      first.at(0).controls.typeId.setValue(presetTypeId, { emitEvent: false });
     }
   }
 
   protected addRow(): void {
-    this.items.push(this.createRow());
+    const row = this.createRow();
+    const presetTypeId = this.primaryTypeId();
+    if (presetTypeId > 0) {
+      row.controls.typeId.setValue(presetTypeId, { emitEvent: false });
+    }
+    this.items.push(row);
   }
 
   protected removeRow(index: number): void {
@@ -156,7 +161,7 @@ export class PurchaseDialog implements OnInit {
   }
 
   private onError(error: unknown): void {
-    const problem = toProblem(error, 'Ошибка закупки');
+    const problem = toApiProblem(error);
     const presentation = this.mapper.present(problem);
 
     if (problem.errors.length > 0) {
@@ -178,7 +183,7 @@ export class PurchaseDialog implements OnInit {
 
   private createRow(): PurchaseRow {
     return this.fb.nonNullable.group({
-      typeId: this.fb.nonNullable.control<number>(this.primaryTypeId(), [Validators.required]),
+      typeId: this.fb.nonNullable.control<number>(0, [Validators.required]),
       size: this.fb.nonNullable.control<number>(155, [Validators.required, Validators.min(1)]),
       bookingPercent: this.fb.nonNullable.control<number>(10, [
         Validators.required,
@@ -201,13 +206,6 @@ export class PurchaseDialog implements OnInit {
   private primaryTypeId(): number {
     return this.types()[0]?.id ?? 0;
   }
-}
-
-function toProblem(error: unknown, fallback: string): ApiProblem {
-  if (error && typeof error === 'object' && 'status' in error) {
-    return error as ApiProblem;
-  }
-  return { status: 0, code: 'UNKNOWN', detail: fallback, errors: [], network: false };
 }
 
 function parseRowFromField(field: string): number {

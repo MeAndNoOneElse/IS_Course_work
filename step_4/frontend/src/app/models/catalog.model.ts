@@ -34,6 +34,10 @@ export interface AvailabilityItem {
   condition: InventoryCondition;
   wearPercent: number;
   price?: number | null;
+  /** fixes #13: имя типа предмета — для названия в выдаче поиска. */
+  typeName?: string | null;
+  /** fixes #13: размер предмета. */
+  size?: number | null;
 }
 
 export interface StockSummaryItem {

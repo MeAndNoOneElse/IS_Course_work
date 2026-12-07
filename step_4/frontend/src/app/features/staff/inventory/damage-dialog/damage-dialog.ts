@@ -46,14 +46,15 @@ export class DamageDialog implements OnInit {
   protected readonly errorDetail = signal<string | null>(null);
 
   ngOnInit(): void {
-    this.form.controls.repairCenterId.setValue(this.repairCenters()[0]?.id ?? null);
+    // fixes #17: пункт ремонта НЕ обязателен — по умолчанию «Не выбран».
+    this.form.controls.repairCenterId.setValue(null, { emitEvent: false });
   }
 
   protected close(): void {
     this.closed.emit();
   }
 
-  protected submit(): void {
+  protected async submit(): Promise<void> {
     this.form.markAllAsTouched();
     this.errorMessage.set(null);
     this.errorDetail.set(null);

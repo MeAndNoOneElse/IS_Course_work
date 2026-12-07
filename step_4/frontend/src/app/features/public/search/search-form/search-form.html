@@ -9,7 +9,7 @@
         [attr.aria-invalid]="isInvalid('spotId') ? 'true' : null"
         [attr.aria-describedby]="isInvalid('spotId') ? 'search-spot-error' : null"
       >
-        <option [ngValue]="null">Выберите точку</option>
+        <option [ngValue]="null">Все точки</option>
         @for (spot of spots(); track spot.id) {
           <option [ngValue]="spot.id">{{ spot.address }}</option>
         }
@@ -28,7 +28,7 @@
         [attr.aria-invalid]="isInvalid('typeId') ? 'true' : null"
         [attr.aria-describedby]="isInvalid('typeId') ? 'search-type-error' : null"
       >
-        <option [ngValue]="null">Выберите тип</option>
+        <option [ngValue]="null">Все типы</option>
         @for (type of types(); track type.id) {
           <option [ngValue]="type.id">{{ type.name }}</option>
         }
@@ -40,23 +40,25 @@
 
     <div class="gp-field">
       <label class="gp-field__label" for="search-size">Размер</label>
-      <select
+      <!-- fixes #12: размер — числовое поле ввода, а не выпадающий список. -->
+      <input
         id="search-size"
-        class="gp-select"
+        class="gp-input"
+        type="number"
         formControlName="size"
+        min="1"
+        [attr.list]="'search-size-hints'"
         [attr.aria-invalid]="isInvalid('size') ? 'true' : null"
         [attr.aria-describedby]="isInvalid('size') ? 'search-size-error' : null"
-      >
-        <option [ngValue]="null">Выберите размер</option>
-        @for (size of sizes(); track size) {
-          <option [ngValue]="size">{{ size }}</option>
+      />
+      <datalist id="search-size-hints">
+        @for (hint of sizes(); track hint) {
+          <option [value]="hint"></option>
         }
-      </select>
+      </datalist>
+      <p class="gp-search-form__hint">Оставьте пустым, чтобы показать все доступные размеры</p>
       @if (fieldError('size'); as message) {
         <p class="gp-field__error" id="search-size-error">{{ message }}</p>
-      }
-      @if (selectedTypeId !== null && sizes().length === 0 && !loadingSizes()) {
-        <p class="gp-field__hint">На точке нет размеров для этого типа</p>
       }
     </div>
 
@@ -71,6 +73,7 @@
         [attr.aria-invalid]="isInvalid('start') ? 'true' : null"
         [attr.aria-describedby]="isInvalid('start') ? 'search-start-error' : null"
       />
+      <p class="gp-search-form__hint">По умолчанию — сейчас</p>
       @if (fieldError('start'); as message) {
         <p class="gp-field__error" id="search-start-error">{{ message }}</p>
       }
@@ -87,6 +90,7 @@
         [attr.aria-invalid]="isInvalid('end') ? 'true' : null"
         [attr.aria-describedby]="isInvalid('end') ? 'search-end-error' : null"
       />
+      <p class="gp-search-form__hint">По умолчанию — на 5 часов позже</p>
       @if (fieldError('end'); as message) {
         <p class="gp-field__error" id="search-end-error">{{ message }}</p>
       }

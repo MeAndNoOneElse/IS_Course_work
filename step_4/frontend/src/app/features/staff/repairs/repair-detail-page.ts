@@ -106,6 +106,7 @@ export class RepairDetailPage implements OnInit {
       problem.detail,
       presentation.code,
     );
+    // fixes #19/#1: при ошибке перечитываем заявку, чтобы не показывать несохранённое.
     const id = Number(this.route.snapshot.paramMap.get('id'));
     this.store.refresh(id);
   }

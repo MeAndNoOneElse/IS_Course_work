@@ -27,47 +27,9 @@
       <rect width="320" height="220" fill="var(--gp-blue-50)" />
       <path d="M0 200L86 84l44 60 30-38 88 94H0z" fill="var(--gp-blue-300)" opacity="0.55" />
       <path d="M32 220L138 52l42 64 28-30 80 134H32z" fill="var(--gp-blue-600)" />
-      <path d="M138 52l16 25 12-14 14 21-28 20-18 12-14-18 18-46z" fill="#FFFFFF" opacity="0.8" />
+      <path d="M138 50l16 25 12-14 14 21-28 20-18 12-14-18 18-46z" fill="#FFFFFF" opacity="0.8" />
       <circle cx="252" cy="48" r="20" fill="var(--gp-blue-300)" opacity="0.8" />
     </svg>
-  </section>
-
-  <section class="gp-landing__block gp-panel" aria-labelledby="landing-stock-title">
-    <h2 id="landing-stock-title" class="gp-landing__block-title">Остатки по сети</h2>
-
-    @if (catalog.errorStock(); as problem) {
-      <gp-error-panel [problem]="problem" (retry)="retryStock()" />
-    } @else if (catalog.loadingStock()) {
-      <gp-loading-skeleton variant="text" [rows]="3" />
-    } @else if (stockRows().length === 0) {
-      <gp-empty-state icon="pi-box" title="Пока нет данных" />
-    } @else {
-      <gp-data-table
-        [value]="stockRows()"
-        [totalRecords]="stockRows().length"
-        [lazy]="false"
-        emptyMessage="Нет доступного инвентаря"
-      >
-        <ng-template pTemplate="header">
-          <tr>
-            <th scope="col">Точка</th>
-            <th scope="col">Тип</th>
-            <th scope="col">Размер</th>
-            <th scope="col" class="gp-landing__number">Доступно</th>
-          </tr>
-        </ng-template>
-        <ng-template pTemplate="body" let-row>
-          <tr>
-            <td>{{ row.spotAddress }}</td>
-            <td>{{ row.typeName }}</td>
-            <td>{{ row.size }}</td>
-            <td class="gp-landing__number">{{ row.availableCount }}</td>
-          </tr>
-        </ng-template>
-      </gp-data-table>
-    }
-
-    <p class="gp-landing__note">Доступно сейчас, без учёта броней на будущие даты</p>
   </section>
 
   <section class="gp-landing__block gp-panel" aria-labelledby="landing-spots-title">
@@ -79,16 +41,30 @@
     @if (catalog.errorSpots(); as problem) {
       <gp-error-panel [problem]="problem" (retry)="retrySpots()" />
     } @else if (catalog.loadingSpots()) {
-      <gp-loading-skeleton variant="cards" [rows]="3" />
+      <gp-loading-skeleton variant="cards" [rows]="4" />
     } @else if (catalog.spots().length === 0) {
       <gp-empty-state icon="pi-map-marker" title="Пока нет данных" />
     } @else {
-      <div class="gp-grid">
+      <div class="gp-grid gp-landing__spots">
         @for (spot of catalog.spots(); track spot.id) {
-          <a class="gp-card gp-landing__card" [routerLink]="['/spots', spot.id]">
-            <span class="gp-landing__card-title">{{ spot.address }}</span>
-            <span class="gp-text-secondary">Точка №{{ spot.id }}</span>
-          </a>
+          <div class="gp-card gp-landing__card gp-landing__spot-card">
+            <div class="gp-landing__spot-copy">
+              <span class="gp-landing__card-title">{{ spot.address }}</span>
+              <span class="gp-landing__spot-id">Точка №{{ spot.id }}</span>
+            </div>
+            <div class="gp-actions gp-landing__spot-actions">
+              <button
+                type="button"
+                class="gp-button gp-button--primary"
+                (click)="searchOnSpot(spot.id)"
+              >
+                Найти инвентарь
+              </button>
+              <a class="gp-button gp-button--secondary" [routerLink]="['/spots', spot.id]">
+                Остатки
+              </a>
+            </div>
+          </div>
         }
       </div>
     }

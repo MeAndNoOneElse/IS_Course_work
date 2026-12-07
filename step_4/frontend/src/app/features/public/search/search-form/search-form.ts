@@ -27,7 +27,7 @@ type SearchFormGroup = FormGroup<{
   end: FormControl<string>;
 }>;
 
-const REQUIRED_MESSAGE = 'Обязательное поле';
+const EMPTY_MESSAGE = 'Обязательное поле';
 const END_AFTER_START_MESSAGE = 'Время окончания должно быть позже начала';
 const START_IN_PAST_MESSAGE = 'Время начала не может быть в прошлом';
 
@@ -68,6 +68,10 @@ function toNumber(value: number | null): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
+/**
+ * fixes #11: все поля поиска необязательны; fixes #12: размер — числовое поле.
+ * Дата-подсказка размеров остаётся (datalist из `GET /spots/{id}/sizes`).
+ */
 @Component({
   selector: 'gp-search-form',
   standalone: true,
@@ -87,27 +91,24 @@ export class SearchForm {
   readonly search = output<SearchQuery>();
   // eslint-disable-next-line @angular-eslint/no-output-native -- PLAYBOOK §8 M3 contract name
   readonly reset = output<void>();
-  readonly spotChange = output<number>();
-  readonly typeChange = output<number>();
+  readonly spotChange = output<number | null>();
+  readonly typeChange = output<number | null>();
 
   protected readonly form: SearchFormGroup = new FormGroup(
     {
-      spotId: new FormControl<number | null>(null, { validators: [Validators.required] }),
-      typeId: new FormControl<number | null>(null, { validators: [Validators.required] }),
-      size: new FormControl<number | null>(null, { validators: [Validators.required] }),
+      spotId: new FormControl<number | null>(null),
+      typeId: new FormControl<number | null>(null),
+      size: new FormControl<number | null>(null),
       start: new FormControl('', {
         nonNullable: true,
-        validators: [Validators.required, startNotPast],
+        validators: [startNotPast],
       }),
-      end: new FormControl('', {
-        nonNullable: true,
-        validators: [Validators.required],
-      }),
+      end: new FormControl('', { nonNullable: true }),
     },
     { validators: [endAfterStart] },
   );
 
-  protected readonly requiredMessage = REQUIRED_MESSAGE;
+  protected readonly emptyMessage = EMPTY_MESSAGE;
   protected readonly endAfterStartMessage = END_AFTER_START_MESSAGE;
   protected readonly startInPastMessage = START_IN_PAST_MESSAGE;
 
@@ -144,16 +145,12 @@ export class SearchForm {
     });
 
     this.form.controls.spotId.valueChanges.subscribe((value) => {
-      if (typeof value === 'number') {
-        this.spotChange.emit(value);
-      }
+      this.spotChange.emit(value);
     });
 
     this.form.controls.typeId.valueChanges.subscribe((value) => {
-      if (typeof value === 'number') {
-        this.form.controls.size.setValue(null, { emitEvent: false });
-        this.typeChange.emit(value);
-      }
+      this.form.controls.size.setValue(null, { emitEvent: false });
+      this.typeChange.emit(value);
     });
   }
 
@@ -168,12 +165,12 @@ export class SearchForm {
       return null;
     }
     if (control.hasError('required')) {
-      return REQUIRED_MESSAGE;
+      return EMPTY_MESSAGE;
     }
     if (field === 'start' && control.hasError('startInPast')) {
       return START_IN_PAST_MESSAGE;
     }
-    return REQUIRED_MESSAGE;
+    return null;
   }
 
   protected showEndAfterStart(): boolean {
@@ -187,17 +184,17 @@ export class SearchForm {
 
   protected isSearchDisabled(): boolean {
     if (this.loadingDictionaries()) {
-      // Dictionaries failed to load — searching is impossible (FR-UI-SRCH-01).
       return true;
     }
-    // While sizes are still loading the user may re-run the search with the
-    // values from the URL. Blocking kicks in only when the size list resolved
-    // empty (FR-UI-SRCH-03: "На точке нет размеров для этого типа").
-    return this.selectedTypeId !== null && !this.loadingSizes() && this.sizes().length === 0;
+    if (this.loadingSizes()) {
+      return true;
+    }
+    return false;
   }
 
   protected submit(): void {
     this.form.markAllAsTouched();
+
     if (this.form.invalid) {
       return;
     }

@@ -16,6 +16,12 @@
   white-space: nowrap;
 }
 
+.gp-search-results__id {
+  color: var(--gp-text-muted);
+  font-size: var(--gp-font-xs);
+  margin-left: 4px;
+}
+
 .gp-search-results__note {
   margin: 12px 0 0;
   color: var(--gp-text-secondary);

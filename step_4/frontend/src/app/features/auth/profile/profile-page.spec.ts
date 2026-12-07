@@ -5,6 +5,7 @@ import { of } from 'rxjs';
 import { MessageService } from 'primeng/api';
 
 import { SessionService } from '@core/auth/session.service';
+import { ConfirmService } from '@core/services/confirm.service';
 import { TokenStorage, REFRESH_TOKEN_KEY } from '@core/auth/token-storage.service';
 import { NotificationPollingService } from '@core/services/notification-polling.service';
 import { ProfilePage } from './profile-page';
@@ -111,14 +112,26 @@ describe('ProfilePage', () => {
     expect(rootText(fixture)).not.toContain('Изменить профиль');
   });
 
-  it('logs out from the profile page, clears tokens, toasts, and goes to /', async () => {
+  it('logs out from the profile page after confirmation, clears tokens, toasts, and goes to /', async () => {
     create();
     flushMe();
     await fixture.whenStable();
     fixture.detectChanges();
 
+    // fixes #8: подтверждение выхода обязательно; отказ не выходит.
+    const confirm = TestBed.inject(ConfirmService);
+    const confirmSpy = vi.spyOn(confirm, 'confirm').mockResolvedValue(false);
+
     findButtonByText(fixture.nativeElement as HTMLElement, 'Выйти')?.click();
     fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(http.match((request) => request.url === `${AHEAD_API}/auth/logout`)).toHaveLength(0);
+
+    confirmSpy.mockResolvedValue(true);
+    findButtonByText(fixture.nativeElement as HTMLElement, 'Выйти')?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
 
     const req = http.expectOne(`${AHEAD_API}/auth/logout`);
     expect(req.request.method).toBe('POST');
