@@ -42,7 +42,6 @@ const POSITION_OPTIONS: PositionOption[] = [
   { value: '', label: 'Все должности' },
   { value: 'MANAGER', label: ENUM_LABELS['employeePosition']['MANAGER'] },
   { value: 'CASHIER', label: ENUM_LABELS['employeePosition']['CASHIER'] },
-  { value: 'TECHNICIAN', label: ENUM_LABELS['employeePosition']['TECHNICIAN'] },
 ];
 
 /** Сотрудники (U005–U008 поддержанное подмножество, FR-UI-ADM-01..05). */

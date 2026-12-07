@@ -196,4 +196,26 @@ public interface AnalyticsRepository extends Repository<Inventory, Long> {
             ORDER BY d.inventorytype, d.size, d.spotid
             """, nativeQuery = true)
     List<ForecastAggregateRow> sumForecastCurrent(@Param("spotId") Long spotId);
+
+    /** fixes round-3 #15: средняя длительность аренды пары (часы); null — истории нет. */
+    @Query(value = """
+            SELECT AVG(EXTRACT(EPOCH FROM r.duration) / 3600.0) FROM rent r
+            WHERE r.inventoryid IS NOT NULL
+              AND EXISTS (SELECT 1 FROM inventory i
+                          WHERE i.id = r.inventoryid AND i.type = :typeId AND i.size = :size)
+              AND r.spotid = :spotId
+            """, nativeQuery = true)
+    Double averageRentDurationHours(@Param("typeId") Long typeId, @Param("size") Float size,
+                                    @Param("spotId") Long spotId);
+
+    /** fixes round-3 #15: средняя длительность аренды по всем парам (батч, без N+1). */
+    @Query(value = """
+            SELECT i.type, i.size, r.spotid,
+                   AVG(EXTRACT(EPOCH FROM r.duration) / 3600.0)
+            FROM rent r
+            JOIN inventory i ON i.id = r.inventoryid
+            WHERE r.inventoryid IS NOT NULL
+            GROUP BY i.type, i.size, r.spotid
+            """, nativeQuery = true)
+    List<Object[]> averageRentDurations();
 }

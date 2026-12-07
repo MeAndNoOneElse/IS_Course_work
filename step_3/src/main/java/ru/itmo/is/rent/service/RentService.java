@@ -129,11 +129,13 @@ public class RentService {
     /** FR-RNT-2. */
     @Transactional(readOnly = true)
     public PageResponse<RentResponse> list(Long spotId, RentStateApi state, Long clientId,
-                                           Pageable pageable, AppPrincipal principal) {
+                                           String clientLike, Pageable pageable,
+                                           AppPrincipal principal) {
         Long effectiveSpotId = accessGuard.effectiveSpotFilter(principal, spotId);
         Page<Rent> page = rentRepository.search(
                 effectiveSpotId,
                 clientId,
+                clientLike,
                 state == RentStateApi.COMPLETED,
                 state == RentStateApi.ACTIVE,
                 state == RentStateApi.OVERDUE,
@@ -148,6 +150,7 @@ public class RentService {
         Page<Rent> page = rentRepository.search(
                 null,
                 principal.id(),
+                null,
                 state == RentStateApi.COMPLETED,
                 state == RentStateApi.ACTIVE,
                 state == RentStateApi.OVERDUE,

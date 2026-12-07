@@ -6,7 +6,6 @@ import { finalize } from 'rxjs';
 import { BookingApi } from '@api/booking.api';
 import { ErrorMapper } from '@core/errors/error-mapper';
 import { RU } from '@core/i18n/ru';
-import { ConfirmService } from '@core/services/confirm.service';
 import { ToastService } from '@core/services/toast.service';
 import { PageTitleService } from '@core/services/page-title.service';
 import type { ApiProblem } from '@models/api.model';
@@ -14,17 +13,28 @@ import type { Booking } from '@models/booking.model';
 import { toApiProblem } from '@features/public/api-problem.util';
 import { MoneyPipe } from '@shared/pipes/money.pipe';
 import { RuDatePipe } from '@shared/pipes/ru-date.pipe';
+import { EmptyState } from '@shared/ui/empty-state/empty-state';
 import { ErrorPanel } from '@shared/ui/error-panel/error-panel';
 import { LoadingSkeleton } from '@shared/ui/loading-skeleton/loading-skeleton';
 import { PageHeader } from '@shared/ui/page-header/page-header';
 import { StatusBadge } from '@shared/ui/status-badge/status-badge';
+import { FormsModule } from '@angular/forms';
 
 const CANCELLED_CONFLICT_MESSAGE = 'Бронь уже началась — отмена невозможна';
 
 @Component({
   selector: 'gp-my-booking-detail-page',
   standalone: true,
-  imports: [PageHeader, LoadingSkeleton, ErrorPanel, StatusBadge, RuDatePipe, MoneyPipe],
+  imports: [
+    PageHeader,
+    LoadingSkeleton,
+    EmptyState,
+    ErrorPanel,
+    StatusBadge,
+    RuDatePipe,
+    MoneyPipe,
+    FormsModule,
+  ],
   templateUrl: './my-booking-detail-page.html',
   styleUrl: './my-booking-detail-page.scss',
 })
@@ -36,11 +46,13 @@ export class MyBookingDetailPage implements OnInit {
   protected readonly error = signal<ApiProblem | null>(null);
   protected readonly conflictMessage = signal<string | null>(null);
   protected readonly cancelling = signal(false);
+  /** fixes #4: сообщение сотруднику при отмене брони. */
+  protected readonly cancelMessage = signal('');
+  protected readonly cancelDialogOpen = signal(false);
 
   private readonly api = inject(BookingApi);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  private readonly confirm = inject(ConfirmService);
   private readonly toast = inject(ToastService);
   private readonly errorMapper = inject(ErrorMapper);
   private readonly titles = inject(PageTitleService);
@@ -67,24 +79,24 @@ export class MyBookingDetailPage implements OnInit {
       return;
     }
 
-    const confirmed = await this.confirm.confirm({
-      header: 'Отмена брони',
-      message: 'Отменить бронь? Предмет снова станет доступен другим клиентам.',
-      acceptLabel: 'Отменить бронь',
-      destructive: true,
-    });
-    if (!confirmed) {
+    this.cancelMessage.set('');
+    this.cancelDialogOpen.set(true);
+  }
+
+  protected cancelConfirmed(): void {
+    const booking = this.item();
+    if (!booking || this.cancelling()) {
       return;
     }
 
     this.cancelling.set(true);
+    this.cancelDialogOpen.set(false);
     this.api
-      .cancel(booking.id)
+      .cancel(booking.id, this.cancelMessage())
       .pipe(finalize(() => this.cancelling.set(false)))
       .subscribe({
         next: () => {
           this.toast.success(RU.messages.bookingCancelled);
-          // Удалённую карточку не перечитываем — сразу к списку.
           void this.router.navigate(['/my/bookings']);
         },
         error: (error: unknown) => this.onCancelError(error),

@@ -30,7 +30,6 @@
         <th scope="col">Инвентарь</th>
         <th scope="col">Размер</th>
         <th scope="col">Состояние</th>
-        <th scope="col">Износ</th>
         <th scope="col">Тариф</th>
         <th scope="col"></th>
       </tr>
@@ -46,7 +45,6 @@
         <td>
           <gp-status-badge [value]="item.condition" group="inventoryCondition" />
         </td>
-        <td>{{ wearLabel(item) }}</td>
         <td>{{ item.price | money }}</td>
         <td class="gp-search-results__action">
           @if (!hasPrice(item)) {

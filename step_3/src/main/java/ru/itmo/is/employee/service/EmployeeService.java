@@ -237,12 +237,12 @@ public class EmployeeService {
 
     private static ApiException passwordValidationError() {
         return validationError("password",
-                "Пароль должен содержать от 8 до 72 байт UTF-8");
+                "Пароль должен содержать от 8 до 72 символов");
     }
 
     private static ApiException newPasswordValidationError() {
         return validationError("newPassword",
-                "Пароль должен содержать от 8 до 72 байт UTF-8");
+                "Пароль должен содержать от 8 до 72 символов");
     }
 
     private static ApiException emailTaken() {

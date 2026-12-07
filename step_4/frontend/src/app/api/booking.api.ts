@@ -37,7 +37,7 @@ export class BookingApi {
     return this.client.get<Booking>(`/bookings/${id}`);
   }
 
-  cancel(id: number): Observable<void> {
-    return this.client.delete<void>(`/bookings/${id}`);
+  cancel(id: number, message?: string): Observable<void> {
+    return this.client.post<void>(`/bookings/${id}/cancel`, { message });
   }
 }

@@ -65,6 +65,7 @@ export class StaffRentsPage implements OnInit {
 
   protected readonly spots = signal<Spot[]>([]);
   protected readonly state = signal<RentState | ''>('');
+  protected readonly clientLike = signal('');
 
   constructor() {
     // 403 при загрузке -> страница «Недостаточно прав» (§3.3 Requirements).
@@ -85,6 +86,7 @@ export class StaffRentsPage implements OnInit {
       size: parsePageSize(params.get('size')),
       spotId: this.parseSpotId(params.get('spotId')),
       state: (params.get('state') as RentState | null) ?? undefined,
+      clientLike: params.get('clientLike') ?? undefined,
     });
 
     if (this.session.isManager()) {
@@ -105,6 +107,13 @@ export class StaffRentsPage implements OnInit {
 
   protected onFilterSpot(value: number | null): void {
     this.store.patchQuery({ spotId: value ?? undefined });
+    this.store.load();
+    this.syncUrl();
+  }
+
+  protected onFilterClient(value: string): void {
+    this.clientLike.set(value);
+    this.store.patchQuery({ clientLike: value || undefined });
     this.store.load();
     this.syncUrl();
   }
@@ -149,6 +158,7 @@ export class StaffRentsPage implements OnInit {
         size: query.size,
         spotId: query.spotId,
         state: this.state() === '' ? null : this.state(),
+        clientLike: query.clientLike || undefined,
       }),
       queryParamsHandling: 'merge',
       replaceUrl: true,

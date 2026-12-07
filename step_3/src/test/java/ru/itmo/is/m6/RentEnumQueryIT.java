@@ -21,7 +21,8 @@ class RentEnumQueryIT extends AbstractIntegrationTest {
     void uppercaseStateIsAccepted() {
         String manager = manager();
 
-        assertThat(ids(list(manager, "/rents?state=ACTIVE&size=100"))).containsExactly(1L);
+        // fixes round-3 #12: просроченные считаются активными.
+        assertThat(ids(list(manager, "/rents?state=ACTIVE&size=100"))).containsExactly(1L, 2L);
         assertThat(ids(list(manager, "/rents?state=OVERDUE&size=100"))).containsExactly(2L);
         assertThat(ids(list(manager, "/rents?state=COMPLETED&size=100"))).isEmpty();
 

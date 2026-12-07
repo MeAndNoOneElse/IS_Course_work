@@ -43,7 +43,6 @@ describe('SearchResults', () => {
     const text = rootText(fixture);
     expect(text).toContain('Хорошее');
     expect(text).toContain('Изношено');
-    expect(text).toContain('Износ 15 %');
     expect(text).toContain('—');
   });
 

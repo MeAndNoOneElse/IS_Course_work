@@ -17,7 +17,12 @@ export class StaffRentsStore {
   private readonly invalidation = inject(DataInvalidationService);
 
   private readonly state = createPagedListState<Rent, RentQuery>(
-    (query) => this.api.list({ ...query, spotId: this.resolveSpotId(query.spotId) }),
+    (query) =>
+      this.api.list({
+        ...query,
+        spotId: this.resolveSpotId(query.spotId),
+        clientLike: query.clientLike,
+      }),
     { page: 0, size: 20 },
   );
 

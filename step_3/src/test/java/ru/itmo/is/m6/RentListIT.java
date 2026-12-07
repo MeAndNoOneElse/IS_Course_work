@@ -52,7 +52,8 @@ class RentListIT extends AbstractIntegrationTest {
         String cashier = cashier();
 
         assertThat(ids(list(cashier, "state=OVERDUE&size=100"))).containsExactly(2L);
-        assertThat(ids(list(cashier, "state=ACTIVE&size=100"))).containsExactly(1L);
+        // fixes round-3 #12: просроченные считаются активными.
+        assertThat(ids(list(cashier, "state=ACTIVE&size=100"))).containsExactly(1L, 2L);
         assertThat(ids(list(cashier, "state=COMPLETED&size=100"))).isEmpty();
 
         api().withToken(cashier).post("/rents/1/return", Map.of("damaged", false), 200);
@@ -60,7 +61,8 @@ class RentListIT extends AbstractIntegrationTest {
         assertThat(ids(list(cashier, "state=COMPLETED&size=100")))
                 .as("после возврата rent 1 → COMPLETED")
                 .containsExactly(1L);
-        assertThat(ids(list(cashier, "state=ACTIVE&size=100"))).isEmpty();
+        // fixes round-3 #12: rent 2 всё ещё просрочена, но считается активной.
+        assertThat(ids(list(cashier, "state=ACTIVE&size=100"))).containsExactly(2L);
     }
 
     // Covers AC-CROSS-2: пагинация списка аренд.

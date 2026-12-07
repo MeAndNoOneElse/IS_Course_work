@@ -17,12 +17,16 @@ public interface DemandForecastRepository
             select f from DemandForecast f
             where f.id.forecastDate between :from and :to
               and (:spotId is null or f.id.spotId = :spotId)
+              and (:typeId is null or f.id.inventoryTypeId = :typeId)
+              and (:size is null or f.id.size = :size)
             order by f.id.forecastDate asc, f.id.spotId asc,
                      f.id.inventoryTypeId asc, f.id.size asc
             """)
     List<DemandForecast> findForecast(@Param("from") LocalDate from,
                                       @Param("to") LocalDate to,
-                                      @Param("spotId") Long spotId);
+                                      @Param("spotId") Long spotId,
+                                      @Param("typeId") Long typeId,
+                                      @Param("size") Float size);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("delete from DemandForecast f where f.id.forecastDate >= :date")

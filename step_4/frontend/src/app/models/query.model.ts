@@ -33,6 +33,8 @@ export interface MyRentQuery extends PageQuery {
 export interface RentQuery extends PageQuery {
   spotId?: number;
   state?: RentState;
+  /** fixes #8: поиск аренд по имени клиента. */
+  clientLike?: string;
 }
 
 export interface InventoryQuery extends PageQuery {
@@ -77,6 +79,8 @@ export interface DateRangeQuery {
   from: string;
   to: string;
   spotId?: number;
+  typeId?: number;
+  size?: number;
 }
 
 export interface InventoryReportQuery extends DateRangeQuery {

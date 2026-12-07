@@ -12,7 +12,11 @@ import ru.itmo.is.common.error.ApiException;
 import ru.itmo.is.common.error.ErrorCode;
 import ru.itmo.is.common.error.FieldErrorItem;
 import ru.itmo.is.common.persistence.DbClock;
+import ru.itmo.is.inventory.repository.PricingRepository;
+import ru.itmo.is.transfer.repository.TransferRepository;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -24,19 +28,35 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
-/** FR-ANL-7: transfer advice (PLAYBOOK §14.9, OI-P1-7). */
+/** FR-ANL-7: transfer advice (PLAYBOOK §14.9, OI-P1-7).
+ *
+ *  <p>fixes round-3 #15: в советах возвращаются {@code estimatedTransferCost}
+ *  (средняя стоимость прошлых перевозок по маршруту) и {@code expectedRevenue}
+ *  (прогнозный доход аренды перемещённых предметов: количество × средний тариф
+ *  точки-получателя × средняя длительность аренды этой пары в истории);
+ *  {@code profitable} = доход ≥ стоимости (при отсутствии оценок — true).</p>
+ */
 @Service
 public class TransferAdviceService {
 
+    /** Длительность аренды по умолчанию, если истории этой пары нет. */
+    private static final double DEFAULT_RENT_HOURS = 4.0;
+
     private final AnalyticsRepository analyticsRepository;
     private final InventoryTypeRepository inventoryTypeRepository;
+    private final TransferRepository transferRepository;
+    private final PricingRepository pricingRepository;
     private final DbClock dbClock;
 
     public TransferAdviceService(AnalyticsRepository analyticsRepository,
                                  InventoryTypeRepository inventoryTypeRepository,
+                                 TransferRepository transferRepository,
+                                 PricingRepository pricingRepository,
                                  DbClock dbClock) {
         this.analyticsRepository = analyticsRepository;
         this.inventoryTypeRepository = inventoryTypeRepository;
+        this.transferRepository = transferRepository;
+        this.pricingRepository = pricingRepository;
         this.dbClock = dbClock;
     }
 
@@ -71,6 +91,24 @@ public class TransferAdviceService {
         List<PairKey> pairs = demand.keySet().stream()
                 .sorted(Comparator.comparing(PairKey::typeId).thenComparing(PairKey::size))
                 .toList();
+
+        // fixes round-3 #15: батч-запросы вместо N+1 внутри цикла.
+        Map<String, BigDecimal> routePrices = transferRepository.averageRoutePrices().stream()
+                .collect(Collectors.toMap(
+                        r -> r[0] + ":" + r[1],
+                        r -> toBigDecimal(r[2]),
+                        (a, b) -> a));
+        Map<String, Double> rentDurations = analyticsRepository.averageRentDurations().stream()
+                .collect(Collectors.toMap(
+                        r -> r[0] + ":" + r[1] + ":" + r[2],
+                        r -> ((Number) r[3]).doubleValue(),
+                        (a, b) -> a));
+        // цены тарифов паре/точке через отдельный батч-запрос
+        Map<String, BigDecimal> pairRateMap = pricingRepository.averagePairRates().stream()
+                .collect(Collectors.toMap(
+                        r -> r[0] + ":" + r[1] + ":" + r[2],
+                        r -> toBigDecimal(r[3]),
+                        (a, b) -> a));
 
         for (PairKey pair : pairs) {
             Map<Long, Long> demandBySpot = demand.getOrDefault(pair, Map.of());
@@ -109,6 +147,12 @@ public class TransferAdviceService {
                     remainingDeficit -= amount;
                     deficits.put(recipient, remainingDeficit);
 
+                    BigDecimal estimatedCost = money(routePrices.get(
+                            sender + ":" + recipient));
+                    BigDecimal expectedRevenue =
+                            expectedRevenue(amount, pair.typeId(), pair.size(), recipient,
+                                    rentDurations, pairRateMap);
+
                     result.add(new TransferAdviceResponse(
                             sender,
                             recipient,
@@ -116,9 +160,9 @@ public class TransferAdviceService {
                             typeNames.get(pair.typeId()),
                             pair.size(),
                             amount,
-                            null,
-                            null,
-                            true,
+                            estimatedCost,
+                            expectedRevenue,
+                            profitable(estimatedCost, expectedRevenue),
                             "Дефицит на точке " + recipient
                                     + ": спрос " + demandBySpot.getOrDefault(recipient, 0L)
                                     + ", доступно " + availableBySpot.getOrDefault(recipient, 0L)
@@ -181,6 +225,41 @@ public class TransferAdviceService {
     private static ApiException validationError(String field, String message) {
         return new ApiException(ErrorCode.VALIDATION_ERROR, "Тело запроса невалидно",
                 List.of(new FieldErrorItem(field, message)));
+    }
+
+    /** Средняя стоимость перевозки по маршруту из истории (null — истории нет). */
+    private static BigDecimal money(java.math.BigDecimal value) {
+        return value == null ? null : value.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private static BigDecimal toBigDecimal(Object value) {
+        return value == null ? null : new BigDecimal(((Number) value).toString());
+    }
+
+    /** Прогнозный доход: количество × тариф точки-получателя × средняя длительность аренды пары. */
+    private BigDecimal expectedRevenue(long amount, Long typeId, Float size, Long recipientSpotId,
+                                       Map<String, Double> rentDurations,
+                                       Map<String, BigDecimal> pairRates) {
+        BigDecimal rate = pairRates.get(typeId + ":" + size + ":" + recipientSpotId);
+        Double rentHours = rentDurations.get(typeId + ":" + size + ":" + recipientSpotId);
+        if (rate == null || rentHours == null) {
+            return null;
+        }
+        return BigDecimal.valueOf(amount)
+                .multiply(rate)
+                .multiply(BigDecimal.valueOf(rentHours))
+                .setScale(2, RoundingMode.HALF_UP);
+    }
+
+    /** Доход ≥ стоимости перевозки → выгодно (без оценок — true). */
+    private boolean profitable(BigDecimal estimatedCost, BigDecimal expectedRevenue) {
+        if (expectedRevenue == null) {
+            return true;
+        }
+        if (estimatedCost == null) {
+            return expectedRevenue.signum() >= 0;
+        }
+        return expectedRevenue.compareTo(estimatedCost) >= 0;
     }
 
     private record PairKey(Long typeId, Float size) {

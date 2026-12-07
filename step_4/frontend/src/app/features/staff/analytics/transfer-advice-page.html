@@ -49,8 +49,8 @@
         <tbody>
           @for (item of store.items(); track $index) {
             <tr>
-              <td>#{{ item.senderSpotId }}</td>
-              <td>#{{ item.recipientSpotId }}</td>
+              <td>{{ spotNames()[item.senderSpotId] ?? '#' + item.senderSpotId }}</td>
+              <td>{{ spotNames()[item.recipientSpotId] ?? '#' + item.recipientSpotId }}</td>
               <td>{{ item.typeName ?? `#${item.typeId}` }}</td>
               <td>{{ item.size }}</td>
               <td class="gp-transfer-advice__number">{{ item.amount }}</td>

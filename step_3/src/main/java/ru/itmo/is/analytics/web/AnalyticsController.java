@@ -131,8 +131,10 @@ public class AnalyticsController {
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(name = "to", required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-            @RequestParam(name = "spotId", required = false) Long spotId) {
-        return forecastService.forecast(from, to, spotId);
+            @RequestParam(name = "spotId", required = false) Long spotId,
+            @RequestParam(name = "typeId", required = false) Long typeId,
+            @RequestParam(name = "size", required = false) Float size) {
+        return forecastService.forecast(from, to, spotId, typeId, size);
     }
 
     @GetMapping("/analytics/transfer-advice")

@@ -19,6 +19,19 @@
         }
       </select>
     </div>
+    <div class="gp-forecast__filter">
+      <label class="gp-field--inline" for="forecast-type">Тип инвентаря</label>
+      <select id="forecast-type" class="gp-select" [ngModel]="typeId() ?? null" (ngModelChange)="typeId.set($event)">
+        <option [ngValue]="null">Все типы</option>
+        @for (type of types(); track type.id) {
+          <option [ngValue]="type.id">{{ type.name }}</option>
+        }
+      </select>
+    </div>
+    <div class="gp-forecast__filter">
+      <label class="gp-field--inline" for="forecast-size">Размер</label>
+      <input id="forecast-size" class="gp-input" type="number" min="1" [ngModel]="size()" (ngModelChange)="size.set($event)" />
+    </div>
     <button
       type="button"
       class="gp-button gp-button--primary"
@@ -52,6 +65,7 @@
             <th scope="col">Тип инвентаря</th>
             <th scope="col">Размер</th>
             <th scope="col" class="gp-forecast__number">Ожидаемое количество</th>
+            <th scope="col" class="gp-forecast__number">Свободно сейчас</th>
             <th scope="col">Уровень спроса</th>
           </tr>
         </thead>
@@ -63,6 +77,7 @@
               <td>{{ item.typeName ?? `#${item.typeId}` }}</td>
               <td>{{ item.size }}</td>
               <td class="gp-forecast__number">{{ item.amount }}</td>
+              <td class="gp-forecast__number">{{ item.availableNow }}</td>
               <td><gp-status-badge [value]="item.demandLevel" group="demandLevel" /></td>
             </tr>
           }

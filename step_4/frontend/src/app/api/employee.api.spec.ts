@@ -58,10 +58,10 @@ describe('EmployeeApi', () => {
   });
 
   it('update PATCHes /employees/{id}', () => {
-    api.update(2, { position: 'TECHNICIAN' }).subscribe();
+    api.update(2, { position: 'CASHIER' }).subscribe();
     const req = http.expectOne(`${API}/employees/2`);
     expect(req.request.method).toBe('PATCH');
-    expect(req.request.body).toEqual({ position: 'TECHNICIAN' });
+    expect(req.request.body).toEqual({ position: 'CASHIER' });
     req.flush({});
   });
 

@@ -69,6 +69,8 @@ export interface ForecastItem {
   typeId: number;
   size: number;
   amount: number;
+  /** fixes #10: текущее количество свободных предметов этой пары (тип, размер) на точке. */
+  availableNow: number;
   demandLevel: DemandLevel;
   typeName?: string | null;
 }

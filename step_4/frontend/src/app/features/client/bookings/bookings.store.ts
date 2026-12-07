@@ -54,8 +54,8 @@ export class BookingsStore {
     this.stale = true;
   }
 
-  cancel(id: number): Observable<void> {
-    return this.api.cancel(id).pipe(tap(() => this.refetchAfterCancel()));
+  cancel(id: number, message?: string): Observable<void> {
+    return this.api.cancel(id, message).pipe(tap(() => this.refetchAfterCancel()));
   }
 
   /** После удаления: та же страница; если строка была последней — страница назад. */

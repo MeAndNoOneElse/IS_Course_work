@@ -92,6 +92,8 @@ export class SearchForm {
   readonly reset = output<void>();
   readonly spotChange = output<number | null>();
   readonly typeChange = output<number | null>();
+  /** fixes #2: динамический поиск — emitting при любом изменении полей. */
+  readonly queryChange = output<SearchQuery>();
 
   protected readonly form: SearchFormGroup = new FormGroup(
     {
@@ -150,6 +152,19 @@ export class SearchForm {
     this.form.controls.typeId.valueChanges.subscribe((value) => {
       this.form.controls.size.setValue(null, { emitEvent: false });
       this.typeChange.emit(value);
+    });
+
+    // fixes #2: динамический поиск — emitting queryChange при любом изменении полей.
+    this.form.valueChanges.subscribe(() => {
+      const value = this.form.getRawValue();
+      const query: SearchQuery = {
+        spotId: toNumber(value.spotId),
+        typeId: toNumber(value.typeId),
+        size: toNumber(value.size),
+        start: DateUtil.toApiDateTime(value.start),
+        end: DateUtil.toApiDateTime(value.end),
+      };
+      this.queryChange.emit(query);
     });
   }
 

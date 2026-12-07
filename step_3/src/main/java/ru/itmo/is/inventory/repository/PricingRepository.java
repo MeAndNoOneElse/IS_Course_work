@@ -29,4 +29,24 @@ public interface PricingRepository extends JpaRepository<Pricing, PricingId> {
     PriceStatsRow priceStats(@Param("spotId") long spotId,
                              @Param("typeId") long typeId,
                              @Param("size") Float size);
+
+    /** fixes round-3 #15: средний тариф пары (тип, размер) на точке. */
+    @Query(value = """
+            SELECT AVG(p.price) FROM pricing p
+            WHERE p.spotid = :spotId
+              AND EXISTS (SELECT 1 FROM inventory i
+                          WHERE i.id = p.inventoryid AND i.type = :typeId AND i.size = :size)
+            """, nativeQuery = true)
+    java.math.BigDecimal averagePairRate(@Param("typeId") long typeId,
+                                         @Param("size") Float size,
+                                         @Param("spotId") long spotId);
+
+    /** fixes round-3 #15: средние тарифы всех пар на всех точках (батч, без N+1). */
+    @Query(value = """
+            SELECT i.type, i.size, p.spotid, AVG(p.price)
+            FROM pricing p
+            JOIN inventory i ON i.id = p.inventoryid
+            GROUP BY i.type, i.size, p.spotid
+            """, nativeQuery = true)
+    List<Object[]> averagePairRates();
 }

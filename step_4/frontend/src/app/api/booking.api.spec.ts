@@ -71,10 +71,10 @@ describe('BookingApi', () => {
     req.flush({});
   });
 
-  it('cancel DELETEs /bookings/{id}', () => {
+  it('cancel POSTs /bookings/{id}/cancel', () => {
     api.cancel(42).subscribe();
-    const req = http.expectOne(`${API}/bookings/42`);
-    expect(req.request.method).toBe('DELETE');
+    const req = http.expectOne(`${API}/bookings/42/cancel`);
+    expect(req.request.method).toBe('POST');
     req.flush(null, { status: 204, statusText: 'No Content' });
   });
 });

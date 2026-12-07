@@ -72,6 +72,8 @@ export class AnalyticsApi {
       from: query.from,
       to: query.to,
       spotId: query.spotId,
+      typeId: query.typeId,
+      size: query.size,
     });
   }
 

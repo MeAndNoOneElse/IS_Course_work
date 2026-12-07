@@ -20,6 +20,7 @@ export class RentApi {
       size: query.size,
       spotId: query.spotId,
       state: query.state,
+      clientLike: query.clientLike,
     });
   }
 

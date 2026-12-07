@@ -7,7 +7,7 @@
 -- существует для проверок доступа к перевозкам, inventory 4 + repairrequest 1 открыты.
 -- ============================================================================
 
-TRUNCATE TABLE addressto, notification, package, transfer, repairrequest, writeoff,
+TRUNCATE TABLE clientnotification, addressto, notification, package, transfer, repairrequest, writeoff,
                purchase, rent, booking, pricing, instock, inventory, employee, client,
                repaircenter, rentalspot, inventorytype, demandforecast, opponentprices,
                opponents RESTART IDENTITY CASCADE;

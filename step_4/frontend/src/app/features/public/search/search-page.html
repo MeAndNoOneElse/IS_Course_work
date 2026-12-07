@@ -23,6 +23,7 @@
       (reset)="onReset()"
       (spotChange)="onSpotChange($event)"
       (typeChange)="onTypeChange($event)"
+      (queryChange)="onQueryChange($event)"
     />
 
     @if (searchStore.sizesError(); as sizesProblem) {
@@ -47,6 +48,7 @@
   @if (bookingItem(); as item) {
     <gp-booking-dialog
       [inventoryId]="item.inventoryId"
+      [typeName]="item.typeName"
       [start]="searchStore.query().start"
       [end]="searchStore.query().end"
       [visible]="dialogVisible()"

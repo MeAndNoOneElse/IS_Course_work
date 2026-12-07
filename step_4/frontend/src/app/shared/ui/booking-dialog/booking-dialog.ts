@@ -105,6 +105,8 @@ function toInputValue(value: string | null): string {
 })
 export class BookingDialog {
   readonly inventoryId = input.required<number>();
+  /** fixes #3: название конкретного инвентаря вместо «Предмет #N». */
+  readonly typeName = input<string | null | undefined>(null);
   readonly start = input<string | null>(null);
   readonly end = input<string | null>(null);
   readonly visible = input(false);

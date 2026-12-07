@@ -33,6 +33,8 @@ type PurchaseRow = FormGroup<{
   source: FormControl<string>;
   spotId: FormControl<number | null>;
   rentalPrice: FormControl<number | null>;
+  /** fixes #13: количество единиц закупки. */
+  quantity: FormControl<number>;
 }>;
 
 interface RowError {
@@ -138,6 +140,8 @@ export class PurchaseDialog implements OnInit {
         source: row.source.trim(),
         spotId: row.spotId ?? undefined,
         rentalPrice: row.rentalPrice ?? undefined,
+        /** fixes #13: количество единиц закупки. */
+        quantity: row.quantity,
       })),
     };
 
@@ -200,6 +204,8 @@ export class PurchaseDialog implements OnInit {
       ]),
       spotId: this.fb.control<number | null>(null),
       rentalPrice: this.fb.control<number | null>(null, [Validators.min(0)]),
+      /** fixes #13: количество единиц закупки (по умолчанию 1). */
+      quantity: this.fb.nonNullable.control<number>(1, [Validators.required, Validators.min(1)]),
     });
   }
 

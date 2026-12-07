@@ -59,7 +59,6 @@ export const ENUM_LABELS: Record<EnumGroup, Record<string, string>> = {
   employeePosition: {
     MANAGER: 'Менеджер',
     CASHIER: 'Кассир',
-    TECHNICIAN: 'Техник',
   },
   role: {
     CLIENT: 'Клиент',
@@ -143,7 +142,6 @@ export const ENUM_SEVERITY: Record<EnumGroup, Record<string, BadgeSeverity>> = {
   employeePosition: {
     MANAGER: 'info',
     CASHIER: 'muted',
-    TECHNICIAN: 'muted',
   },
   role: {
     CLIENT: 'info',

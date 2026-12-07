@@ -38,11 +38,14 @@ import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+
+import ru.itmo.is.clientnotification.service.ClientNotificationService;
 
 /** FR-BKG-1…FR-BKG-5 (PLAYBOOK §9/M5). */
 @Service
@@ -54,6 +57,8 @@ public class BookingService {
             InventoryStateDb.written_off);
 
     private static final long BUFFER_MINUTES = 20L;
+    private static final DateTimeFormatter START_LABEL =
+            DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm");
 
     private final BookingRepository bookingRepository;
     private final ClientRepository clientRepository;
@@ -63,6 +68,7 @@ public class BookingService {
     private final InventoryBatchLoader inventoryBatchLoader;
     private final BookingMapper bookingMapper;
     private final BookingStateRecalculator bookingStateRecalculator;
+    private final ClientNotificationService clientNotificationService;
     private final DbClock dbClock;
     private final AccessGuard accessGuard;
 
@@ -74,6 +80,7 @@ public class BookingService {
                           InventoryBatchLoader inventoryBatchLoader,
                           BookingMapper bookingMapper,
                           BookingStateRecalculator bookingStateRecalculator,
+                          ClientNotificationService clientNotificationService,
                           DbClock dbClock,
                           AccessGuard accessGuard) {
         this.bookingRepository = bookingRepository;
@@ -84,6 +91,7 @@ public class BookingService {
         this.inventoryBatchLoader = inventoryBatchLoader;
         this.bookingMapper = bookingMapper;
         this.bookingStateRecalculator = bookingStateRecalculator;
+        this.clientNotificationService = clientNotificationService;
         this.dbClock = dbClock;
         this.accessGuard = accessGuard;
     }
@@ -187,6 +195,17 @@ public class BookingService {
     /** FR-BKG-4 + компенсация №1. */
     @Transactional
     public void cancel(long id, AppPrincipal principal) {
+        cancel(id, null, principal);
+    }
+
+    /**
+     * fixes round-3 #4: отмена бронирования сотрудником с необязательным
+     * сообщением клиенту; клиент получает уведомление (сотруднику полезно
+     * объяснить причину). Сообщение необязательно — тогда уведомление содержит
+     * только факт отмены.
+     */
+    @Transactional
+    public void cancel(long id, String message, AppPrincipal principal) {
         Booking booking = findBooking(id);
         checkReadAccess(booking, principal);
 
@@ -196,11 +215,35 @@ public class BookingService {
         }
 
         Long inventoryId = booking.getInventoryId();
+        String typeName = inventoryId == null ? null : inventoryTypeRepository
+                .findById(loadInventoryType(inventoryId)).map(InventoryType::getName).orElse(null);
+        String startLabel = formatStart(booking);
+        boolean staffCancel = principal.role() != UserRole.CLIENT;
+
+        if (staffCancel) {
+            String trimmed = message == null ? null : message.trim();
+            if (trimmed != null && trimmed.length() > 500) {
+                throw validationError("message", "Сообщение не должно превышать 500 символов");
+            }
+            clientNotificationService.createBookingCancelled(
+                    booking.getClientId(), typeName, startLabel, trimmed);
+        }
+
         bookingRepository.delete(booking);
         bookingRepository.flush();
         if (inventoryId != null) {
             bookingStateRecalculator.recalculate(inventoryId);
         }
+    }
+
+    private Long loadInventoryType(Long inventoryId) {
+        return inventoryRepository.findById(inventoryId)
+                .map(Inventory::getTypeId)
+                .orElse(null);
+    }
+
+    private String formatStart(Booking booking) {
+        return booking.getBookingStart() == null ? "" : START_LABEL.format(booking.getBookingStart());
     }
 
     private Booking findBooking(long id) {

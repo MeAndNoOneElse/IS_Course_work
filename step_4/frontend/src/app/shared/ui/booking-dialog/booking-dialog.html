@@ -4,9 +4,12 @@
   (visibleChange)="visibleChange.emit($event)"
 >
   <form class="gp-booking-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
-    <p class="gp-booking-form__hint">Предмет инвентаря №{{ inventoryId() }}</p>
+    <p class="gp-booking-form__hint">
+      {{ typeName() ? typeName() : 'Предмет #' + inventoryId() }}
+    </p>
     <p class="gp-booking-form__question">
-      Забронировать предмет #{{ inventoryId() }} на {{ startLabel() }} — {{ endLabel() }}?
+      Забронировать {{ typeName() ?? ('предмет #' + inventoryId()) }} на
+      {{ startLabel() }} — {{ endLabel() }}?
     </p>
 
     <div class="gp-field">

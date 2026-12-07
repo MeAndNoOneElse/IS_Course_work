@@ -4,7 +4,7 @@ export type UserType = (typeof USER_TYPES)[number];
 export const ROLES = ['CLIENT', 'EMPLOYEE', 'MANAGER'] as const;
 export type Role = (typeof ROLES)[number];
 
-export const EMPLOYEE_POSITIONS = ['MANAGER', 'CASHIER', 'TECHNICIAN'] as const;
+export const EMPLOYEE_POSITIONS = ['MANAGER', 'CASHIER'] as const;
 export type EmployeePosition = (typeof EMPLOYEE_POSITIONS)[number];
 
 export const INVENTORY_STATES = [

@@ -255,7 +255,7 @@ public class AuthService {
     private static ApiException passwordValidationError() {
         return new ApiException(ErrorCode.VALIDATION_ERROR, "Некорректный пароль",
                 List.of(new FieldErrorItem("password",
-                        "Пароль должен содержать от 8 до 72 байт UTF-8")));
+                        "Пароль должен содержать от 8 до 72 символов")));
     }
 
     private static ApiException emailTaken() {

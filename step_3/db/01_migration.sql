@@ -270,4 +270,25 @@ COMMENT ON COLUMN Rent.Price IS
 COMMENT ON COLUMN Rent.CompletedAt IS
     'When the rent was returned (closed).';
 
+-- ----------------------------------------------------------------------------
+-- 8. Уведомления клиенту (fixes round-3 #4): при отмене брони сотрудником
+-- клиент получает сообщение (текст от сотрудника опционален).
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS ClientNotification (
+    ID BIGSERIAL PRIMARY KEY,
+    ClientID BIGINT NOT NULL REFERENCES Client(ID) ON DELETE CASCADE,
+    Message TEXT NOT NULL,
+    IsRead BOOLEAN NOT NULL DEFAULT FALSE,
+    CreatedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ReadAt TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_clientnotification_client
+    ON ClientNotification(ClientID, CreatedAt DESC);
+
+COMMENT ON TABLE ClientNotification IS
+    'Notifications addressed to a client (e.g. staff cancelled their booking).';
+COMMENT ON COLUMN ClientNotification.Message IS
+    'Notification text shown to the client in their bookings area.';
+
 COMMIT;

@@ -2,6 +2,7 @@
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { finalize } from 'rxjs';
+import { FormsModule } from '@angular/forms';
 
 import { BookingApi } from '@api/booking.api';
 import { ErrorMapper } from '@core/errors/error-mapper';
@@ -33,6 +34,7 @@ import { StaffBookingsStore } from './staff-bookings.store';
     StatusBadge,
     RuDatePipe,
     MoneyPipe,
+    FormsModule,
     IssueRentDialog,
   ],
   templateUrl: './staff-booking-detail-page.html',
@@ -45,6 +47,9 @@ export class StaffBookingDetailPage implements OnInit {
   protected readonly loading = signal(false);
   protected readonly error = signal<ApiProblem | null>(null);
   protected readonly cancelling = signal(false);
+  /** fixes #4: сообщение клиенту при отмене брони. */
+  protected readonly cancelMessage = signal('');
+  protected readonly cancelDialogOpen = signal(false);
   protected readonly issueDialogOpen = signal(false);
 
   protected readonly store = inject(StaffBookingsStore);
@@ -106,19 +111,20 @@ export class StaffBookingDetailPage implements OnInit {
       return;
     }
 
-    const confirmed = await this.confirm.confirm({
-      header: 'Отмена брони',
-      message: 'Отменить бронь? Инвентарь вернётся в доступные остатки.',
-      acceptLabel: 'Отменить',
-      destructive: true,
-    });
-    if (!confirmed) {
+    this.cancelMessage.set('');
+    this.cancelDialogOpen.set(true);
+  }
+
+  protected cancelConfirmed(): void {
+    const booking = this.item();
+    if (!booking || this.cancelling()) {
       return;
     }
 
     this.cancelling.set(true);
+    this.cancelDialogOpen.set(false);
     this.api
-      .cancel(booking.id)
+      .cancel(booking.id, this.cancelMessage())
       .pipe(finalize(() => this.cancelling.set(false)))
       .subscribe({
         next: () => {

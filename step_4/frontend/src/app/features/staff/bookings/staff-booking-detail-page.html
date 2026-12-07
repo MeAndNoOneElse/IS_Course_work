@@ -84,4 +84,31 @@
       (closed)="issueDialogOpen.set(false)"
     />
   }
+
+  @if (cancelDialogOpen() && item(); as booking) {
+    <div class="gp-panel gp-booking-detail__cancel-dialog">
+      <h3>Отмена брони №{{ booking.id }}</h3>
+      <p>Укажите сообщение клиенту (необязательно):</p>
+      <textarea
+        class="gp-input"
+        rows="3"
+        [ngModel]="cancelMessage()"
+        (ngModelChange)="cancelMessage.set($event)"
+        placeholder="Например: не приеду, техника нет в наличии."
+      ></textarea>
+      <div class="gp-actions">
+        <button type="button" class="gp-button gp-button--secondary" (click)="cancelDialogOpen.set(false)">
+          Отмена
+        </button>
+        <button
+          type="button"
+          class="gp-button gp-button--danger"
+          [disabled]="cancelling()"
+          (click)="cancelConfirmed()"
+        >
+          Отменить бронь
+        </button>
+      </div>
+    </div>
+  }
 </section>

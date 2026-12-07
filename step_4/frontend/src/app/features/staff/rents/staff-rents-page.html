@@ -34,6 +34,17 @@
         }
       </select>
     </div>
+    <div class="gp-staff-rents__filter">
+      <label class="gp-field--inline" for="rents-client">Клиент</label>
+      <input
+        id="rents-client"
+        class="gp-input"
+        type="search"
+        placeholder="Поиск по имени клиента"
+        [ngModel]="clientLike()"
+        (ngModelChange)="onFilterClient($event)"
+      />
+    </div>
   </div>
 
   @if (store.error(); as problem) {

@@ -79,6 +79,11 @@ export class SearchPage implements OnInit {
     this.runSearch(query, true);
   }
 
+  /** fixes #2: динамический поиск при изменении любого поля формы. */
+  protected onQueryChange(query: SearchQuery): void {
+    this.runSearch(query, false);
+  }
+
   protected onReset(): void {
     this.searchStore.reset();
     this.bookingItem.set(null);

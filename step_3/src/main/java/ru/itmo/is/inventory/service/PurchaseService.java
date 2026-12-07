@@ -65,6 +65,13 @@ public class PurchaseService {
                 throw validationError(prefix + "rentalPrice",
                         "Тариф можно задать только вместе с точкой проката");
             }
+            // fixes round-3 #13: количество единиц закупки; null = 1.
+            if (item.quantity() != null && item.quantity() < 1) {
+                throw validationError(prefix + "quantity", "Количество должно быть не меньше 1");
+            }
+            if (item.quantity() != null && item.quantity() > 100) {
+                throw validationError(prefix + "quantity", "Количество не должно превышать 100");
+            }
             if (!inventoryTypeRepository.existsById(item.typeId())) {
                 throw validationError(prefix + "typeId", "Тип инвентаря не найден");
             }
@@ -75,15 +82,18 @@ public class PurchaseService {
 
         List<PurchaseResultResponse> results = new ArrayList<>(items.size());
         for (PurchaseItemRequest item : items) {
-            PlpgsqlGateway.PurchaseIds ids = plpgsqlGateway.registerInventoryPurchase(
-                    item.typeId(),
-                    item.size(),
-                    item.bookingPercent(),
-                    item.purchasePrice(),
-                    item.source(),
-                    item.spotId(),
-                    item.rentalPrice());
-            results.add(new PurchaseResultResponse(ids.inventoryId(), ids.purchaseId()));
+            int quantity = item.quantity() == null ? 1 : item.quantity();
+            for (int unit = 0; unit < quantity; unit++) {
+                PlpgsqlGateway.PurchaseIds ids = plpgsqlGateway.registerInventoryPurchase(
+                        item.typeId(),
+                        item.size(),
+                        item.bookingPercent(),
+                        item.purchasePrice(),
+                        item.source(),
+                        item.spotId(),
+                        item.rentalPrice());
+                results.add(new PurchaseResultResponse(ids.inventoryId(), ids.purchaseId()));
+            }
         }
         return new PurchaseResponse(results);
     }

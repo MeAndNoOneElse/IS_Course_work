@@ -52,8 +52,9 @@ public class RentController {
             @RequestParam(name = "spotId", required = false) Long spotId,
             @RequestParam(name = "state", required = false) RentStateApi state,
             @RequestParam(name = "clientId", required = false) Long clientId,
+            @RequestParam(name = "clientLike", required = false) String clientLike,
             @CurrentUser AppPrincipal principal) {
-        return rentService.list(spotId, state, clientId, pageable(page, size), principal);
+        return rentService.list(spotId, state, clientId, clientLike, pageable(page, size), principal);
     }
 
     @GetMapping("/rents/my")

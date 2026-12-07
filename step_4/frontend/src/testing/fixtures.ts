@@ -465,6 +465,7 @@ export function forecastItemFixture(overrides: Partial<ForecastItem> = {}): Fore
     amount: 5,
     demandLevel: 'MEDIUM',
     typeName: 'Горные лыжи',
+    availableNow: 0,
     ...overrides,
   };
 }

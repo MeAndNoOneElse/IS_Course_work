@@ -43,7 +43,6 @@ const cases: Case[] = [
   ['demandLevel', 'PEAK', 'Пиковый'],
   ['employeePosition', 'MANAGER', 'Менеджер'],
   ['employeePosition', 'CASHIER', 'Кассир'],
-  ['employeePosition', 'TECHNICIAN', 'Техник'],
   ['role', 'CLIENT', 'Клиент'],
   ['role', 'EMPLOYEE', 'Сотрудник'],
   ['role', 'MANAGER', 'Менеджер'],

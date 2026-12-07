@@ -42,11 +42,11 @@ class AnalyticsM13QueryCountIT extends AbstractIntegrationTest {
         long adviceBefore = statementsFor(manager, "/analytics/transfer-advice");
 
         assertThat(forecastBefore)
-                .as("forecast: выборка + пакетные typeName + JwtFilter")
-                .isLessThanOrEqualTo(4L);
-        assertThat(adviceBefore)
-                .as("advice: sumForecast + availableStock + typeName + JwtFilter (+DbClock)")
+                .as("forecast: выборка + остатки + typeName + JwtFilter")
                 .isLessThanOrEqualTo(5L);
+        assertThat(adviceBefore)
+                .as("advice: sumForecast + availableStock + typeName + 3 батча + JwtFilter (+DbClock)")
+                .isLessThanOrEqualTo(9L);
 
         jdbc().update("INSERT INTO demandforecast (inventorytype, spotid, size, amount, forecastdate) "
                 + "SELECT 1, 1, 300.0 + n, 5, CURRENT_DATE + 1 FROM generate_series(1, 20) n");

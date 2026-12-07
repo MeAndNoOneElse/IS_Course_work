@@ -134,7 +134,6 @@
           <select id="employee-create-position" class="gp-select" name="position" [ngModel]="'CASHIER'" required>
             <option [ngValue]="'MANAGER'">{{ positionLabels['MANAGER'] }}</option>
             <option [ngValue]="'CASHIER'">{{ positionLabels['CASHIER'] }}</option>
-            <option [ngValue]="'TECHNICIAN'">{{ positionLabels['TECHNICIAN'] }}</option>
           </select>
         </div>
         <div class="gp-field">
@@ -175,7 +174,6 @@
           <select id="employee-edit-position" class="gp-select" name="position" [ngModel]="employee.position">
             <option [ngValue]="'MANAGER'">{{ positionLabels['MANAGER'] }}</option>
             <option [ngValue]="'CASHIER'">{{ positionLabels['CASHIER'] }}</option>
-            <option [ngValue]="'TECHNICIAN'">{{ positionLabels['TECHNICIAN'] }}</option>
           </select>
         </div>
         <div class="gp-field">

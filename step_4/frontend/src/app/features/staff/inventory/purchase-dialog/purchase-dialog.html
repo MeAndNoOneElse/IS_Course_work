@@ -42,6 +42,10 @@
                 <label class="gp-field__label" [attr.for]="'purchase-rental-' + index">Тариф, ₽</label>
                 <input id="purchase-rental-{{ index }}" class="gp-input" type="number" min="0" formControlName="rentalPrice" />
               </div>
+              <div class="gp-field">
+                <label class="gp-field__label" [attr.for]="'purchase-quantity-' + index">Количество *</label>
+                <input id="purchase-quantity-{{ index }}" class="gp-input" type="number" min="1" formControlName="quantity" />
+              </div>
             </div>
             @if (rowError(index); as error) {
               <p class="gp-purchase__row-error" role="alert">{{ error.message }}</p>

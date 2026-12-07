@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import ru.itmo.is.booking.service.BookingService;
 import ru.itmo.is.booking.web.dto.BookingCreateRequest;
+import ru.itmo.is.booking.web.dto.BookingCancelRequest;
 import ru.itmo.is.booking.web.dto.BookingResponse;
 import ru.itmo.is.common.api.BookingStatusApi;
 import ru.itmo.is.common.security.AppPrincipal;
@@ -86,6 +87,20 @@ public class BookingController {
     public ResponseEntity<Void> cancel(@PathVariable("id") long id,
                                        @CurrentUser AppPrincipal principal) {
         bookingService.cancel(id, principal);
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * fixes round-3 #4: отмена сотрудником с необязательным сообщением клиенту;
+     * клиент получает уведомление.
+     */
+    @PostMapping("/bookings/{id}/cancel")
+    @PreAuthorize("hasAnyRole('CLIENT', 'EMPLOYEE')")
+    public ResponseEntity<Void> cancelWithMessage(
+            @PathVariable("id") long id,
+            @RequestBody(required = false) @Valid BookingCancelRequest request,
+            @CurrentUser AppPrincipal principal) {
+        bookingService.cancel(id, request == null ? null : request.message(), principal);
         return ResponseEntity.noContent().build();
     }
 

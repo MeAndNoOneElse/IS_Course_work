@@ -57,8 +57,8 @@ export class StaffBookingsStore {
     this.state.load();
   }
 
-  cancel(id: number): Observable<void> {
-    return this.api.cancel(id).pipe(tap(() => this.state.load()));
+  cancel(id: number, message?: string): Observable<void> {
+    return this.api.cancel(id, message).pipe(tap(() => this.state.load()));
   }
 
   /** Выдача из брони (U017, `POST /rents`). Требует `booking.spotId != null`. */
