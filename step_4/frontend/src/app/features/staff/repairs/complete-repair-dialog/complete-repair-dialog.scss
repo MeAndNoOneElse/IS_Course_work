@@ -1,0 +1,21 @@
+.gp-complete-repair {
+  &__text {
+    margin: 0;
+    font-size: var(--gp-font-sm);
+  }
+
+  &__field,
+  &__hint {
+    margin: 12px 0 0;
+    font-size: var(--gp-font-sm);
+    color: var(--gp-text-muted);
+  }
+
+  &__error {
+    margin: 12px 0 0;
+    padding: 10px 12px;
+    background: var(--gp-danger-bg);
+    color: var(--gp-danger);
+    font-size: var(--gp-font-sm);
+  }
+}

@@ -1,0 +1,72 @@
+<section class="gp-page gp-my-rents">
+  <gp-page-header
+    title="Мои аренды"
+    subtitle="Предметы, выданные вам сотрудниками точек проката, с указанием срока возврата."
+  />
+
+  <div class="gp-my-rents__toolbar">
+    <label class="gp-field--inline" for="my-rents-state">Статус</label>
+    <select
+      id="my-rents-state"
+      class="gp-select"
+      [ngModel]="state()"
+      (ngModelChange)="onFilterChange($event)"
+    >
+      @for (option of stateOptions; track option.value) {
+        <option [value]="option.value">{{ option.label }}</option>
+      }
+    </select>
+  </div>
+
+  @if (store.error(); as problem) {
+    <gp-error-panel [problem]="problem" (retry)="retry()" />
+  } @else if (!store.loading() && store.items().length === 0) {
+    <div class="gp-panel">
+      <gp-empty-state
+        icon="pi-box"
+        [title]="ru.empty.noRentsClient"
+        description="Аренда оформляется сотрудником при выдаче инвентаря."
+        actionLabel="Найти инвентарь"
+        (action)="goSearch()"
+      />
+    </div>
+  } @else {
+    <gp-data-table
+      [value]="store.items()"
+      [loading]="store.loading()"
+      [totalRecords]="store.total()"
+      [rows]="store.query().size"
+      [first]="first()"
+      emptyMessage="Пока нет аренд"
+      (pageChange)="onPageChange($event)"
+      (rowClick)="onRowClick($event)"
+    >
+      <ng-template pTemplate="header">
+        <tr>
+          <th scope="col">Номер</th>
+          <th scope="col">Инвентарь</th>
+          <th scope="col">Размер</th>
+          <th scope="col">Точка</th>
+          <th scope="col">Длительность</th>
+          <th scope="col">Выдача</th>
+          <th scope="col">Ожидаемый возврат</th>
+          <th scope="col">Статус</th>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="body" let-row>
+        <tr tabindex="0" (keydown.enter)="onRowClick(row)">
+          <td>{{ row.id }}</td>
+          <td>{{ row.typeName ?? '—' }}</td>
+          <td>{{ row.size ?? '—' }}</td>
+          <td>{{ row.spotAddress ?? '—' }}</td>
+          <td>{{ row.durationHours | duration }}</td>
+          <td>{{ row.startAt | ruDate: 'datetime' }}</td>
+          <td>{{ row.dueAt | ruDate: 'datetime' }}</td>
+          <td>
+            <gp-status-badge [value]="row.state" group="rentState" />
+          </td>
+        </tr>
+      </ng-template>
+    </gp-data-table>
+  }
+</section>

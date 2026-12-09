@@ -1,0 +1,12 @@
+<div class="gp-empty-state">
+  <i class="pi gp-empty-state__icon" [ngClass]="icon()" aria-hidden="true"></i>
+  <p class="gp-empty-state__title">{{ title() }}</p>
+  @if (description()) {
+    <p class="gp-empty-state__description">{{ description() }}</p>
+  }
+  @if (actionLabel()) {
+    <button type="button" class="gp-button gp-button--primary" (click)="action.emit()">
+      {{ actionLabel() }}
+    </button>
+  }
+</div>

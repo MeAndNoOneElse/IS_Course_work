@@ -1,0 +1,28 @@
+.gp-status-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 50vh;
+  text-align: center;
+}
+
+.gp-status-page__icon {
+  font-size: 48px;
+  color: var(--gp-text-muted);
+}
+
+.gp-status-page__title {
+  margin: 0;
+  font-size: var(--gp-font-xl);
+  font-weight: 600;
+  color: var(--gp-text);
+}
+
+.gp-status-page__description {
+  margin: 0;
+  max-width: 480px;
+  font-size: var(--gp-font-sm);
+  color: var(--gp-text-secondary);
+}

@@ -1,0 +1,92 @@
+<div class="gp-staff">
+  <aside class="gp-staff-sidebar gp-desktop-only">
+    <div class="gp-staff-sidebar__brand">
+      <a routerLink="/app" class="gp-staff-sidebar__brand-link">
+        <gp-brand-logo size="sm" />
+      </a>
+    </div>
+    <nav class="gp-staff-nav" aria-label="Служебная навигация">
+      @for (item of navItems(); track item.link) {
+        <a
+          class="gp-staff-nav__link"
+          [routerLink]="item.link"
+          routerLinkActive="gp-active"
+          [routerLinkActiveOptions]="{ exact: true }"
+        >
+          {{ item.label }}
+        </a>
+      }
+    </nav>
+  </aside>
+
+  <div class="gp-staff-main">
+    <header class="gp-staff-topbar">
+      <button
+        type="button"
+        class="gp-icon-button gp-staff-topbar__menu"
+        aria-label="Открыть меню"
+        (click)="drawerOpen.set(true)"
+      >
+        <i class="pi pi-bars" aria-hidden="true"></i>
+      </button>
+
+      <nav class="gp-staff-breadcrumbs" aria-label="Хлебные крошки">
+        <a class="gp-staff-breadcrumbs__link" routerLink="/app">Служебная часть</a>
+        @if (sectionLabel()) {
+          <span class="gp-staff-breadcrumbs__separator" aria-hidden="true">/</span>
+          <span class="gp-staff-breadcrumbs__current">{{ sectionLabel() }}</span>
+        }
+      </nav>
+
+      <div class="gp-staff-topbar__right">
+        @if (session.user()?.spotAddress; as address) {
+          <span class="gp-staff-topbar__spot">{{ address }}</span>
+        }
+        <gp-notification-bell
+          [unreadCount]="polling.unreadCount()"
+          (bellClick)="openNotifications()"
+        />
+        @if (session.user(); as user) {
+          <a class="gp-staff-topbar__user" routerLink="/profile">{{ user.name }}</a>
+        }
+        <button type="button" class="gp-button gp-button--secondary" (click)="logout()">
+          {{ ru.actions.logout }}
+        </button>
+      </div>
+    </header>
+
+    <main class="gp-staff-content">
+      <div class="gp-container">
+        <router-outlet />
+      </div>
+    </main>
+  </div>
+</div>
+
+<p-drawer
+  [visible]="drawerOpen()"
+  (visibleChange)="drawerOpen.set($event)"
+  position="left"
+  styleClass="gp-drawer"
+  header="Меню"
+>
+  <nav class="gp-staff-nav gp-staff-nav--drawer" aria-label="Служебная навигация (мобильная)">
+    @for (item of navItems(); track item.link) {
+      <a
+        class="gp-staff-nav__link"
+        [routerLink]="item.link"
+        routerLinkActive="gp-active"
+        [routerLinkActiveOptions]="{ exact: true }"
+        (click)="closeDrawer()"
+      >
+        {{ item.label }}
+      </a>
+    }
+    <a class="gp-staff-nav__link" routerLink="/profile" routerLinkActive="gp-active" (click)="closeDrawer()">
+      {{ ru.nav.profile }}
+    </a>
+    <button type="button" class="gp-staff-nav__link gp-staff-nav__link--button" (click)="logout()">
+      {{ ru.actions.logout }}
+    </button>
+  </nav>
+</p-drawer>

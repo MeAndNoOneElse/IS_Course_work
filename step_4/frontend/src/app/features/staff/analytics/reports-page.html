@@ -1,0 +1,126 @@
+<section class="gp-page gp-reports">
+  <gp-page-header title="Отчёты" subtitle="Универсальный отчёт с экспортом в CSV и XLSX." />
+
+  <div class="gp-reports__filters gp-panel">
+    <div class="gp-reports__filter">
+      <label class="gp-field--inline" for="reports-type">Тип отчёта</label>
+      <select
+        id="reports-type"
+        class="gp-select"
+        [ngModel]="type()"
+        (ngModelChange)="onTypeChange($event)"
+      >
+        <option value="FINANCIAL">{{ reportTypeLabels['FINANCIAL'] }}</option>
+        <option value="INVENTORY">{{ reportTypeLabels['INVENTORY'] }}</option>
+      </select>
+    </div>
+    <div class="gp-reports__filter">
+      <label class="gp-field--inline" for="reports-from">Дата с</label>
+      <input id="reports-from" class="gp-input" type="date" [ngModel]="from()" (ngModelChange)="from.set($event)" />
+    </div>
+    <div class="gp-reports__filter">
+      <label class="gp-field--inline" for="reports-to">Дата по</label>
+      <input id="reports-to" class="gp-input" type="date" [ngModel]="to()" (ngModelChange)="to.set($event)" />
+    </div>
+    <div class="gp-reports__filter">
+      <label class="gp-field--inline" for="reports-spot">Точка</label>
+      <select id="reports-spot" class="gp-select" [ngModel]="spotId()" (ngModelChange)="spotId.set($event)">
+        <option [ngValue]="null">Все точки</option>
+        @for (spot of spots(); track spot.id) {
+          <option [ngValue]="spot.id">{{ spot.address }}</option>
+        }
+      </select>
+    </div>
+    @if (type() === 'INVENTORY') {
+      <div class="gp-reports__filter">
+        <label class="gp-field--inline" for="reports-type-item">Тип инвентаря</label>
+        <select id="reports-type-item" class="gp-select" [ngModel]="typeId()" (ngModelChange)="typeId.set($event)">
+          <option [ngValue]="null">Любой</option>
+          @for (item of types(); track item.id) {
+            <option [ngValue]="item.id">{{ item.name }}</option>
+          }
+        </select>
+      </div>
+    }
+    <button type="button" class="gp-button gp-button--primary" (click)="load()">
+      Сформировать
+    </button>
+    <button
+      type="button"
+      class="gp-button gp-button--secondary"
+      [disabled]="store.exportLoading()"
+      (click)="onExport('CSV')"
+    >
+      CSV
+    </button>
+    <button
+      type="button"
+      class="gp-button gp-button--secondary"
+      [disabled]="store.exportLoading()"
+      (click)="onExport('XLSX')"
+    >
+      XLSX
+    </button>
+  </div>
+
+  @if (store.error(); as problem) {
+    <gp-error-panel [problem]="problem" (retry)="load()" />
+  } @else if (store.loading()) {
+    <gp-loading-skeleton [rows]="6" />
+  } @else if (store.report(); as report) {
+    <div class="gp-panel gp-reports__panel">
+      <p class="gp-reports__meta">
+        {{ reportTypeLabels[report.type] }} · период {{ report.from | ruDate }} — {{ report.to | ruDate }}
+        · Сформирован: {{ report.generatedAt | ruDate: 'datetime' }}
+      </p>
+
+      @if (report.rows.length === 0) {
+        <gp-empty-state icon="pi-file" [title]="ru.empty.noReport" />
+      } @else {
+        <table class="gp-reports__table">
+          <thead>
+            <tr>
+              @for (column of report.columns; track column) {
+                <th scope="col">
+                  @if (isNumberColumn(report.rows, column)) {
+                    <div class="gp-reports__header-number">{{ columnLabels[column] || column }}</div>
+                  } @else {
+                    {{ columnLabels[column] || column }}
+                  }
+                </th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of report.rows; track $index) {
+              <tr>
+                @for (column of report.columns; track column) {
+                  @if (isNumberColumn(report.rows, column)) {
+                    <td class="gp-reports__number">{{ formatCell(row[column]) }}</td>
+                  } @else {
+                    <td>{{ formatCell(row[column]) }}</td>
+                  }
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+
+        @if (report.totals; as totals) {
+          <div class="gp-reports__totals">
+            @for (key of totalsKeys(totals); track key) {
+              <span class="gp-reports__total">
+                {{ columnLabels[key] || key }}:
+                <strong>{{ isNumberColumn([totals], key) ? formatMoney(totals[key]) : (totals[key] || '—') }}</strong>
+              </span>
+            }
+          </div>
+        }
+      }
+    </div>
+  } @else {
+    <div class="gp-panel">
+      <gp-empty-state icon="pi-file" [title]="ru.empty.noReport" />
+    </div>
+  }
+</section>

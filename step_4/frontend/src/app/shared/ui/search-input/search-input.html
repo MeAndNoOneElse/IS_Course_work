@@ -1,0 +1,11 @@
+<div class="gp-search-input">
+  <i class="pi pi-search gp-search-input__icon" aria-hidden="true"></i>
+  <input
+    type="search"
+    class="gp-search-input__control"
+    [value]="value()"
+    [placeholder]="placeholder()"
+    [attr.aria-label]="placeholder()"
+    (input)="onInput($event)"
+  />
+</div>

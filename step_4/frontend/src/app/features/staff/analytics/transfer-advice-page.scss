@@ -1,0 +1,67 @@
+.gp-transfer-advice {
+  &__filters {
+    display: flex;
+    align-items: flex-end;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+
+  &__filter {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  &__panel {
+    overflow-x: auto;
+  }
+
+  &__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--gp-font-sm);
+
+    th,
+    td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--gp-border);
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
+
+    th {
+      background: var(--gp-blue-50);
+      color: var(--gp-blue-900);
+    }
+  }
+
+  &__number {
+    text-align: right;
+  }
+
+  &__badge {
+    padding: 2px 8px;
+    border: 1px solid var(--gp-border-strong);
+    font-size: var(--gp-font-xs);
+    color: var(--gp-text-secondary);
+    white-space: nowrap;
+
+    &--good {
+      border-color: var(--gp-success);
+      color: var(--gp-success);
+      background: var(--gp-success-bg);
+    }
+  }
+
+  &__note {
+    margin: 12px 0 0;
+    color: var(--gp-text-secondary);
+    font-size: var(--gp-font-xs);
+  }
+}
+
+.gp-field--inline {
+  font-size: var(--gp-font-sm);
+  color: var(--gp-text-secondary);
+}

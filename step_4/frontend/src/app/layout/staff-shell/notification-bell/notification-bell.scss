@@ -1,0 +1,28 @@
+.gp-bell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid transparent;
+  border-radius: var(--gp-radius-button);
+  background: transparent;
+  color: var(--gp-text-secondary);
+  cursor: pointer;
+}
+
+.gp-bell:hover {
+  background: var(--gp-blue-50);
+  color: var(--gp-blue-700);
+}
+
+.gp-bell .pi {
+  font-size: 20px;
+}
+
+.gp-bell p-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+}

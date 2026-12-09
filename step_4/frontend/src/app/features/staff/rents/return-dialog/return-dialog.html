@@ -1,0 +1,74 @@
+<gp-dialog-shell header="Принятие возврата" [visible]="true" (visibleChange)="close()">
+  <div class="gp-return-rent" [formGroup]="form">
+    <dl class="gp-return-rent__summary">
+      <div class="gp-return-rent__row">
+        <dt>Предмет</dt>
+        <dd>№{{ rent().inventoryId }}, {{ rent().typeName ?? '—' }} ({{ rent().size ?? '—' }})</dd>
+      </div>
+      <div class="gp-return-rent__row">
+        <dt>Клиент</dt>
+        <dd>{{ rent().clientName ?? '—' }}</dd>
+      </div>
+      <div class="gp-return-rent__row">
+        <dt>Ожидаемый возврат</dt>
+        <dd>{{ rent().dueAt | ruDate: 'datetime' }}</dd>
+      </div>
+    </dl>
+
+    @if (earlyReturnAvailable()) {
+      <label class="gp-return-rent__check" for="return-early">
+        <input id="return-early" type="checkbox" formControlName="earlyReturn" />
+        <span>Досрочный возврат</span>
+      </label>
+      @if (form.controls.earlyReturn.value) {
+        <p class="gp-return-rent__hint">
+          Сумма пересчитывается пропорционально фактическому времени аренды
+          (по часам, минимум 1 час) и не превышает полную стоимость.
+        </p>
+      }
+    }
+
+    <label class="gp-return-rent__check" for="return-damaged">
+      <input id="return-damaged" type="checkbox" formControlName="damaged" />
+      <span>Есть повреждение</span>
+    </label>
+
+    @if (form.controls.damaged.value) {
+      <div class="gp-field">
+        <label class="gp-field__label" for="return-description">Описание повреждения</label>
+        <textarea
+          id="return-description"
+          class="gp-input"
+          rows="3"
+          formControlName="description"
+          maxlength="2000"
+        ></textarea>
+        <p class="gp-return-rent__hint">
+          Примечание: уведомление клиенту и автоотмена будущей брони после возврата с
+          повреждением не предусмотрены — брони не изменяются.
+        </p>
+      </div>
+    }
+
+    @if (errorMessage(); as message) {
+      <p class="gp-return-rent__error" role="alert">{{ message }}</p>
+    }
+    @if (errorDetail(); as detail) {
+      <p class="gp-return-rent__error-detail">{{ detail }}</p>
+    }
+  </div>
+
+  <div gpDialogFooter class="gp-actions gp-return-rent__actions">
+    <button type="button" class="gp-button gp-button--secondary" (click)="close()">
+      {{ ru.common.cancel }}
+    </button>
+    <button
+      type="button"
+      class="gp-button gp-button--primary"
+      [disabled]="submitting()"
+      (click)="submit()"
+    >
+      {{ ru.actions.return }}
+    </button>
+  </div>
+</gp-dialog-shell>

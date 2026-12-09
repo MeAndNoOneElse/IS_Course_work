@@ -1,0 +1,7 @@
+@if (session.status() === 'restoring') {
+  <div class="gp-boot-overlay" aria-live="polite">Загрузка…</div>
+}
+
+<p-toast position="bottom-right" />
+<p-confirmDialog />
+<router-outlet />

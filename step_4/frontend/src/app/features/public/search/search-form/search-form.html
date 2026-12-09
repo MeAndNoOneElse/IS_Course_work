@@ -1,0 +1,112 @@
+<form class="gp-search-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <div class="gp-search-form__grid">
+    <div class="gp-field">
+      <label class="gp-field__label" for="search-spot">Точка проката</label>
+      <select
+        id="search-spot"
+        class="gp-select"
+        formControlName="spotId"
+        [attr.aria-invalid]="isInvalid('spotId') ? 'true' : null"
+        [attr.aria-describedby]="isInvalid('spotId') ? 'search-spot-error' : null"
+      >
+        <option [ngValue]="null">Все точки</option>
+        @for (spot of spots(); track spot.id) {
+          <option [ngValue]="spot.id">{{ spot.address }}</option>
+        }
+      </select>
+      @if (fieldError('spotId'); as message) {
+        <p class="gp-field__error" id="search-spot-error">{{ message }}</p>
+      }
+    </div>
+
+    <div class="gp-field">
+      <label class="gp-field__label" for="search-type">Тип инвентаря</label>
+      <select
+        id="search-type"
+        class="gp-select"
+        formControlName="typeId"
+        [attr.aria-invalid]="isInvalid('typeId') ? 'true' : null"
+        [attr.aria-describedby]="isInvalid('typeId') ? 'search-type-error' : null"
+      >
+        <option [ngValue]="null">Все типы</option>
+        @for (type of types(); track type.id) {
+          <option [ngValue]="type.id">{{ type.name }}</option>
+        }
+      </select>
+      @if (fieldError('typeId'); as message) {
+        <p class="gp-field__error" id="search-type-error">{{ message }}</p>
+      }
+    </div>
+
+    <div class="gp-field">
+      <label class="gp-field__label" for="search-size">Размер</label>
+      <!-- fixes #12: размер — числовое поле ввода, а не выпадающий список. -->
+      <input
+        id="search-size"
+        class="gp-input"
+        type="number"
+        formControlName="size"
+        min="1"
+        [attr.list]="'search-size-hints'"
+        [attr.aria-invalid]="isInvalid('size') ? 'true' : null"
+        [attr.aria-describedby]="isInvalid('size') ? 'search-size-error' : null"
+      />
+      <datalist id="search-size-hints">
+        @for (hint of sizes(); track hint) {
+          <option [value]="hint"></option>
+        }
+      </datalist>
+      <p class="gp-search-form__hint">Оставьте пустым, чтобы показать все доступные размеры</p>
+      @if (fieldError('size'); as message) {
+        <p class="gp-field__error" id="search-size-error">{{ message }}</p>
+      }
+    </div>
+
+    <div class="gp-field">
+      <label class="gp-field__label" for="search-start">Начало</label>
+      <input
+        id="search-start"
+        class="gp-input"
+        type="datetime-local"
+        formControlName="start"
+        step="60"
+        [attr.aria-invalid]="isInvalid('start') ? 'true' : null"
+        [attr.aria-describedby]="isInvalid('start') ? 'search-start-error' : null"
+      />
+      <p class="gp-search-form__hint">По умолчанию — сейчас</p>
+      @if (fieldError('start'); as message) {
+        <p class="gp-field__error" id="search-start-error">{{ message }}</p>
+      }
+    </div>
+
+    <div class="gp-field">
+      <label class="gp-field__label" for="search-end">Окончание</label>
+      <input
+        id="search-end"
+        class="gp-input"
+        type="datetime-local"
+        formControlName="end"
+        step="60"
+        [attr.aria-invalid]="isInvalid('end') ? 'true' : null"
+        [attr.aria-describedby]="isInvalid('end') ? 'search-end-error' : null"
+      />
+      <p class="gp-search-form__hint">По умолчанию — на 5 часов позже</p>
+      @if (fieldError('end'); as message) {
+        <p class="gp-field__error" id="search-end-error">{{ message }}</p>
+      }
+    </div>
+  </div>
+
+  @if (showEndAfterStart()) {
+    <p class="gp-search-form__error" role="alert">{{ endAfterStartMessage }}</p>
+  }
+
+  <div class="gp-search-form__actions">
+    <button type="button" class="gp-button gp-button--secondary" (click)="resetForm()">
+      Сбросить
+    </button>
+    <button type="submit" class="gp-button gp-button--primary" [disabled]="isSearchDisabled()">
+      Найти
+    </button>
+  </div>
+</form>

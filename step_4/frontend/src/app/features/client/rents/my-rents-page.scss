@@ -1,0 +1,14 @@
+.gp-my-rents {
+  &__toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+}
+
+.gp-field--inline {
+  font-size: var(--gp-font-sm);
+  color: var(--gp-text-secondary);
+}

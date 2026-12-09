@@ -1,0 +1,25 @@
+<section class="gp-chart-card" [attr.aria-label]="title()">
+  <h2 class="gp-chart-card__title">{{ title() }}</h2>
+  <div class="gp-chart-card__chart">
+    <p-chart [type]="type()" [data]="data()" [options]="options()" />
+  </div>
+
+  <table class="gp-chart-card__table">
+    <thead>
+      <tr>
+        @for (column of columns(); track column.field) {
+          <th scope="col">{{ column.header }}</th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of rows(); track $index) {
+        <tr>
+          @for (column of columns(); track column.field) {
+            <td>{{ cellValue(row, column.field) }}</td>
+          }
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>

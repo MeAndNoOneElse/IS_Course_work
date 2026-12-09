@@ -1,0 +1,105 @@
+<section class="gp-page gp-staff-rent-detail">
+  <gp-page-header
+    title="Карточка аренды"
+    [breadcrumbs]="[
+      { label: 'Обслуживание', routerLink: '/app' },
+      { label: 'Аренды', routerLink: '/app/rents' },
+      { label: 'Карточка аренды' },
+    ]"
+  />
+
+  @if (loading()) {
+    <gp-loading-skeleton variant="text" [rows]="6" />
+  } @else if (error(); as problem) {
+    <gp-error-panel [problem]="problem" (retry)="retry()" (back)="backToList()" backLabel="К списку аренд" />
+  } @else if (item(); as rent) {
+    <div class="gp-panel gp-staff-rent-detail__card">
+      <div class="gp-staff-rent-detail__head">
+        <h2 class="gp-staff-rent-detail__title">Аренда №{{ rent.id }}</h2>
+        <gp-status-badge [value]="rent.state" group="rentState" />
+      </div>
+
+      <dl class="gp-staff-rent-detail__list">
+        <div class="gp-staff-rent-detail__row">
+          <dt>Инвентарь</dt>
+          <dd>№{{ rent.inventoryId }}, {{ rent.typeName ?? '—' }} ({{ rent.size ?? '—' }})</dd>
+        </div>
+        <div class="gp-staff-rent-detail__row">
+          <dt>Клиент</dt>
+          <dd>{{ rent.clientName ?? '—' }}</dd>
+        </div>
+        <div class="gp-staff-rent-detail__row">
+          <dt>Точка проката</dt>
+          <dd>{{ rent.spotAddress ?? '—' }}</dd>
+        </div>
+        <div class="gp-staff-rent-detail__row">
+          <dt>Длительность</dt>
+          <dd>{{ rent.durationHours | duration }}</dd>
+        </div>
+        <div class="gp-staff-rent-detail__row">
+          <dt>Выдача</dt>
+          <dd>{{ rent.startAt | ruDate: 'datetime' }}</dd>
+        </div>
+        <div class="gp-staff-rent-detail__row">
+          <dt>Ожидаемый возврат</dt>
+          <dd>{{ rent.dueAt | ruDate: 'datetime' }}</dd>
+        </div>
+        @if (rent.price != null) {
+          <div class="gp-staff-rent-detail__row">
+            <dt>Оплачено</dt>
+            <dd>{{ rent.price | money }}</dd>
+          </div>
+        }
+        <div class="gp-staff-rent-detail__row">
+          <dt>Сотрудник, оформивший выдачу</dt>
+          <dd>{{ rent.employeeName ?? '—' }}</dd>
+        </div>
+      </dl>
+
+      @if (returnResult(); as result) {
+        <div class="gp-staff-rent-detail__result">
+          <p>Статус аренды: <gp-status-badge [value]="result.state" group="rentState" /></p>
+          <p>Состояние предмета: <gp-status-badge [value]="result.inventoryState" group="inventoryState" /></p>
+          @if (result.paidPrice != null) {
+            <p>Внесённая сумма: {{ result.paidPrice | money }}</p>
+          }
+          @if (result.inventoryState === 'BOOKED') {
+            <p class="gp-staff-rent-detail__hint">
+              На предмет есть будущая бронь — он остаётся забронированным
+            </p>
+          }
+          @if (result.inventoryState === 'NEEDS_REPAIR') {
+            <p class="gp-staff-rent-detail__hint">Предмет передан в ремонт</p>
+          }
+          @if (result.repairRequestId; as repairId) {
+            <p>
+              <a class="gp-link" [routerLink]="['/app/repairs', repairId]">
+                Открыть заявку на ремонт №{{ repairId }}
+              </a>
+            </p>
+          }
+        </div>
+      }
+
+      @if (canReturn() && !returnResult()) {
+        <div class="gp-actions gp-staff-rent-detail__actions">
+          <button
+            type="button"
+            class="gp-button gp-button--primary"
+            (click)="returnDialogOpen.set(true)"
+          >
+            {{ ru.actions.return }}
+          </button>
+        </div>
+      }
+
+      <p class="gp-staff-rent-detail__note">
+        Уведомление клиенту и автоматическая отмена будущей брони после возврата с повреждением не предусмотрены.
+      </p>
+    </div>
+  }
+
+  @if (returnDialogOpen() && item(); as rent) {
+    <gp-return-rent-dialog [rent]="rent" (returned)="onReturned($event)" (closed)="returnDialogOpen.set(false)" />
+  }
+</section>

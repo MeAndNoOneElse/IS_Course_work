@@ -1,0 +1,21 @@
+.gp-write-off {
+  &__subject {
+    margin: 0 0 12px;
+    font-size: var(--gp-font-sm);
+    color: var(--gp-text-secondary);
+  }
+
+  &__error {
+    margin: 12px 0 0;
+    padding: 10px 12px;
+    background: var(--gp-danger-bg);
+    color: var(--gp-danger);
+    font-size: var(--gp-font-sm);
+  }
+
+  &__error-detail {
+    margin: 4px 0 0;
+    color: var(--gp-text-secondary);
+    font-size: var(--gp-font-xs);
+  }
+}

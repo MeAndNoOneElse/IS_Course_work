@@ -1,0 +1,68 @@
+.gp-reports {
+  &__filters {
+    display: flex;
+    align-items: flex-end;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+
+  &__filter {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  &__panel {
+    overflow-x: auto;
+  }
+
+  &__meta {
+    margin: 0 0 12px;
+    color: var(--gp-text-secondary);
+    font-size: var(--gp-font-sm);
+  }
+
+  &__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--gp-font-sm);
+
+    th,
+    td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--gp-border);
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
+
+    th {
+      background: var(--gp-blue-50);
+      color: var(--gp-blue-900);
+    }
+  }
+
+  &__number {
+    text-align: right;
+  }
+
+  &__header-number {
+    text-align: right;
+  }
+
+  &__totals {
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+    padding: 12px;
+    border: 1px solid var(--gp-border);
+    background: var(--gp-blue-50);
+    font-size: var(--gp-font-sm);
+  }
+}
+
+.gp-field--inline {
+  font-size: var(--gp-font-sm);
+  color: var(--gp-text-secondary);
+}

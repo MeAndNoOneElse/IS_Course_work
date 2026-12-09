@@ -1,0 +1,4049 @@
+openapi: 3.0.3
+info:
+  title: Winter Rental System API
+  version: 1.0.0
+  description: Backend API for the winter rental information system (coursework, step 3). Base URL already includes /api. Access tokens are JWT; refresh tokens are opaque. Step-2 pl/pgsql functions and triggers are used by the corresponding endpoints.
+servers:
+- url: http://localhost:28190/api
+  description: Local backend
+- url: http://localhost:8080/api
+  description: Local backend (dev profile)
+tags:
+- name: Auth
+  description: Registration, login, refresh, logout
+- name: Employees
+  description: Employee management (manager only)
+- name: Clients
+  description: Client search and history (manager only)
+- name: Catalog
+  description: Spots, inventory types, repair centers, competitors
+- name: Availability
+  description: Search and stock summary
+- name: Inventory
+  description: Inventory lifecycle, purchases, write-offs, damage
+- name: Bookings
+  description: Client bookings
+- name: Rents
+  description: Rental issue and return
+- name: Repairs
+  description: Repair requests
+- name: Transfers
+  description: Inventory transfers between spots
+- name: Analytics
+  description: Forecasts, reports, recommendations
+- name: Notifications
+  description: Employee notifications
+- name: System
+  description: Health and service endpoints
+security:
+- bearerAuth: []
+paths:
+  /auth/client/register:
+    post:
+      tags:
+      - Auth
+      summary: Register a client
+      operationId: registerClient
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClientRegisterRequest'
+            example:
+              name: Иван Иванов
+              email: new.client@demo.ru
+              password: Password1!
+      responses:
+        '201':
+          description: Registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /auth/login:
+    post:
+      tags:
+      - Auth
+      summary: Login as client or employee
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/refresh:
+    post:
+      tags:
+      - Auth
+      summary: Rotate access and refresh tokens
+      operationId: refresh
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '200':
+          description: New token pair
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/logout:
+    post:
+      tags:
+      - Auth
+      summary: Revoke the current refresh token
+      operationId: logout
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/me:
+    get:
+      tags:
+      - Auth
+      summary: Current authenticated user
+      operationId: getCurrentUser
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /employees:
+    get:
+      tags:
+      - Employees
+      summary: List employees
+      operationId: listEmployees
+      description: '**Roles:** MANAGER'
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      - $ref: '#/components/parameters/Sort'
+      - name: position
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/EmployeePosition'
+      - $ref: '#/components/parameters/SpotIdQuery'
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Employees
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmployeePage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Employees
+      summary: Create an employee with email and password
+      operationId: createEmployee
+      description: '**Roles:** MANAGER'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmployeeCreateRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Employee'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /employees/{id}:
+    get:
+      tags:
+      - Employees
+      summary: Get an employee
+      operationId: getEmployee
+      description: '**Roles:** MANAGER'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Employee
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Employee'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags:
+      - Employees
+      summary: Update an employee
+      operationId: updateEmployee
+      description: '**Roles:** MANAGER'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmployeeUpdateRequest'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Employee'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags:
+      - Employees
+      summary: Delete an employee
+      operationId: deleteEmployee
+      description: '**Roles:** MANAGER'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /employees/{id}/reset-password:
+    post:
+      tags:
+      - Employees
+      summary: Set a new password for an employee
+      operationId: resetEmployeePassword
+      description: '**Roles:** MANAGER'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+      responses:
+        '204':
+          description: No Content
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /clients:
+    get:
+      tags:
+      - Clients
+      summary: List clients
+      operationId: listClients
+      description: '**Roles:** MANAGER'
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Clients
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClientPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /clients/{id}:
+    get:
+      tags:
+      - Clients
+      summary: Get a client
+      operationId: getClient
+      description: '**Roles:** MANAGER'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Client
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Client'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /clients/{id}/history:
+    get:
+      tags:
+      - Clients
+      summary: Client rental history and reliability
+      operationId: getClientHistory
+      description: '**Roles:** MANAGER'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Client history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClientHistory'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /spots:
+    get:
+      tags:
+      - Catalog
+      summary: List rental spots
+      operationId: listSpots
+      security: []
+      responses:
+        '200':
+          description: Spots
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Spot'
+    post:
+      tags:
+      - Catalog
+      summary: Create a rental spot
+      operationId: createSpot
+      description: '**Roles:** MANAGER'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpotRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Spot'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /spots/{id}:
+    get:
+      tags:
+      - Catalog
+      summary: Get a rental spot
+      operationId: getSpot
+      security: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Spot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Spot'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags:
+      - Catalog
+      summary: Update a rental spot
+      operationId: updateSpot
+      description: '**Roles:** MANAGER'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpotRequest'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Spot'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+      - Catalog
+      summary: Delete a rental spot
+      operationId: deleteSpot
+      description: '**Roles:** MANAGER'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /inventory-types:
+    get:
+      tags:
+      - Catalog
+      summary: List inventory types
+      operationId: listInventoryTypes
+      security: []
+      responses:
+        '200':
+          description: Inventory types
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InventoryType'
+    post:
+      tags:
+      - Catalog
+      summary: Create an inventory type
+      operationId: createInventoryType
+      description: '**Roles:** MANAGER'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InventoryTypeRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryType'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /inventory-types/{id}:
+    patch:
+      tags:
+      - Catalog
+      summary: Update an inventory type
+      operationId: updateInventoryType
+      description: '**Roles:** MANAGER'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InventoryTypeRequest'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryType'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+      - Catalog
+      summary: Delete an inventory type
+      operationId: deleteInventoryType
+      description: '**Roles:** MANAGER'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /repair-centers:
+    get:
+      tags:
+      - Catalog
+      summary: List repair centers
+      operationId: listRepairCenters
+      description: '**Roles:** EMPLOYEE'
+      responses:
+        '200':
+          description: Repair centers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RepairCenter'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Catalog
+      summary: Create a repair center
+      operationId: createRepairCenter
+      description: '**Roles:** MANAGER'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RepairCenterRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepairCenter'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /repair-centers/{id}:
+    patch:
+      tags:
+      - Catalog
+      summary: Update a repair center
+      operationId: updateRepairCenter
+      description: '**Roles:** MANAGER'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RepairCenterRequest'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepairCenter'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+      - Catalog
+      summary: Delete a repair center
+      operationId: deleteRepairCenter
+      description: '**Roles:** MANAGER'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /opponents:
+    get:
+      tags:
+      - Catalog
+      summary: List competitor organizations
+      operationId: listOpponents
+      description: '**Roles:** MANAGER'
+      responses:
+        '200':
+          description: Opponents
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Opponent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Catalog
+      summary: Create a competitor organization
+      operationId: createOpponent
+      description: '**Roles:** MANAGER'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpponentRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Opponent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /opponents/{id}:
+    patch:
+      tags:
+      - Catalog
+      summary: Update a competitor organization
+      operationId: updateOpponent
+      description: '**Roles:** MANAGER'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpponentRequest'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Opponent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+      - Catalog
+      summary: Delete a competitor organization
+      operationId: deleteOpponent
+      description: '**Roles:** MANAGER'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /opponents/{id}/prices:
+    get:
+      tags:
+      - Catalog
+      summary: List competitor prices
+      operationId: listOpponentPrices
+      description: '**Roles:** MANAGER'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Prices
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OpponentPrice'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+      - Catalog
+      summary: Replace competitor prices
+      operationId: replaceOpponentPrices
+      description: '**Roles:** MANAGER'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/OpponentPriceRequest'
+      responses:
+        '200':
+          description: Replaced prices
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OpponentPrice'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /spots/{spotId}/availability:
+    get:
+      tags:
+      - Availability
+      summary: Find available inventory for a time interval
+      operationId: findAvailableInventory
+      description: Calls the step-2 pl/pgsql function get_available_inventory.
+      security: []
+      parameters:
+      - name: spotId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: typeId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: size
+        in: query
+        required: true
+        schema:
+          type: number
+          format: float
+      - name: start
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date-time
+      - name: end
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date-time
+      responses:
+        '200':
+          description: Available items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AvailabilityItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /stock-summary:
+    get:
+      tags:
+      - Availability
+      summary: Available stock summary
+      operationId: getStockSummary
+      description: Calls the step-2 pl/pgsql function get_available_stock_summary. Omit spotId for the whole network.
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/SpotIdQuery'
+      responses:
+        '200':
+          description: Stock summary
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StockSummaryItem'
+  /spots/{spotId}/sizes:
+    get:
+      tags:
+      - Availability
+      summary: Distinct inventory sizes on a spot
+      operationId: listSpotSizes
+      security: []
+      parameters:
+      - name: spotId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: typeId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Sizes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: number
+                  format: float
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /inventory:
+    get:
+      tags:
+      - Inventory
+      summary: List inventory
+      operationId: listInventory
+      description: '**Roles:** EMPLOYEE'
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      - $ref: '#/components/parameters/Sort'
+      - $ref: '#/components/parameters/SpotIdQuery'
+      - name: typeId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: itemSize
+        in: query
+        required: false
+        schema:
+          type: number
+          format: float
+      - name: state
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/InventoryState'
+      - name: condition
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/InventoryCondition'
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Inventory page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /inventory/attention:
+    get:
+      tags:
+      - Inventory
+      summary: Inventory items requiring attention
+      operationId: listInventoryAttention
+      description: '**Roles:** MANAGER'
+      parameters:
+      - $ref: '#/components/parameters/SpotIdQuery'
+      responses:
+        '200':
+          description: Attention items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AttentionItem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /inventory/{id}:
+    get:
+      tags:
+      - Inventory
+      summary: Get an inventory item
+      operationId: getInventoryItem
+      description: '**Roles:** EMPLOYEE'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Inventory item
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryItem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /inventory/{id}/history:
+    get:
+      tags:
+      - Inventory
+      summary: Inventory item history
+      operationId: getInventoryHistory
+      description: '**Roles:** EMPLOYEE'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: History
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/HistoryEntry'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /inventory/purchases:
+    post:
+      tags:
+      - Inventory
+      summary: Register one or more purchased items
+      operationId: registerPurchases
+      description: 'Calls the step-2 pl/pgsql procedure register_inventory_purchase for every item.
+
+
+        **Roles:** MANAGER'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseRequest'
+      responses:
+        '201':
+          description: Purchased items
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /inventory/{id}/write-off:
+    post:
+      tags:
+      - Inventory
+      summary: Write off an inventory item
+      operationId: writeOffInventory
+      description: 'Inserts WriteOff; the step-2 trigger trg_process_writeoff does the state cleanup.
+
+
+        **Roles:** MANAGER'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WriteOffRequest'
+      responses:
+        '204':
+          description: No Content
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /inventory/{id}/pricing:
+    put:
+      tags:
+      - Inventory
+      summary: Set the rental price of an item on a spot
+      operationId: setInventoryPricing
+      description: '**Roles:** MANAGER'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PricingRequest'
+      responses:
+        '204':
+          description: No Content
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /inventory/{id}/damage:
+    post:
+      tags:
+      - Inventory
+      summary: Register damage and open a repair request
+      operationId: registerDamage
+      description: '**Roles:** EMPLOYEE'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DamageRequest'
+      responses:
+        '201':
+          description: Repair request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepairRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /inventory/{id}/repair-recommendation:
+    get:
+      tags:
+      - Inventory
+      summary: Repair / write-off / defer recommendation
+      operationId: getRepairRecommendation
+      description: '**Roles:** MANAGER'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Recommendation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepairRecommendation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /bookings:
+    post:
+      tags:
+      - Bookings
+      summary: Create a booking
+      operationId: createBooking
+      description: 'The step-2 trigger trg_validate_booking validates the interval and updates Inventory.State.
+
+
+        **Roles:** CLIENT'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingCreateRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    get:
+      tags:
+      - Bookings
+      summary: List bookings for employees
+      operationId: listBookings
+      description: '**Roles:** EMPLOYEE'
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      - $ref: '#/components/parameters/SpotIdQuery'
+      - name: dateFrom
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: dateTo
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: clientId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: status
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/BookingStatus'
+      responses:
+        '200':
+          description: Bookings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /bookings/my:
+    get:
+      tags:
+      - Bookings
+      summary: My bookings
+      operationId: listMyBookings
+      description: '**Roles:** CLIENT'
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      - name: status
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/BookingStatus'
+      responses:
+        '200':
+          description: My bookings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /bookings/{id}:
+    get:
+      tags:
+      - Bookings
+      summary: Get a booking
+      operationId: getBooking
+      description: '**Roles:** CLIENT or EMPLOYEE'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Booking
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+      - Bookings
+      summary: Cancel a booking
+      operationId: cancelBooking
+      description: 'Deletes the booking. The backend recalculates Inventory.State in the same transaction (step-2 triggers do not handle DELETE).
+
+
+        **Roles:** CLIENT or EMPLOYEE'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /rents:
+    post:
+      tags:
+      - Rents
+      summary: Issue inventory for rent
+      operationId: issueRent
+      description: 'Calls the step-2 pl/pgsql procedure issue_inventory_for_rent. The employee is taken from the JWT.
+
+
+        **Roles:** EMPLOYEE'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RentCreateRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rent'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    get:
+      tags:
+      - Rents
+      summary: List rents
+      operationId: listRents
+      description: '**Roles:** EMPLOYEE'
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      - $ref: '#/components/parameters/SpotIdQuery'
+      - name: state
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/RentState'
+      - name: clientId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Rents
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RentPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /rents/my:
+    get:
+      tags:
+      - Rents
+      summary: My rents
+      operationId: listMyRents
+      description: '**Roles:** CLIENT'
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      - name: state
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/RentState'
+      responses:
+        '200':
+          description: My rents
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RentPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /rents/{id}:
+    get:
+      tags:
+      - Rents
+      summary: Get a rent
+      operationId: getRent
+      description: '**Roles:** CLIENT or EMPLOYEE'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Rent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /rents/{id}/return:
+    post:
+      tags:
+      - Rents
+      summary: Return inventory from rent
+      operationId: returnRent
+      description: 'Calls the step-2 pl/pgsql procedure return_inventory_from_rent. If damaged=true, the service also creates a RepairRequest.
+
+
+        **Roles:** EMPLOYEE'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReturnRequest'
+      responses:
+        '200':
+          description: Returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReturnResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /repair-requests:
+    get:
+      tags:
+      - Repairs
+      summary: List repair requests
+      operationId: listRepairRequests
+      description: '**Roles:** EMPLOYEE'
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      - name: status
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/RequestStatus'
+      - $ref: '#/components/parameters/SpotIdQuery'
+      responses:
+        '200':
+          description: Repair requests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepairRequestPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /repair-requests/{id}:
+    get:
+      tags:
+      - Repairs
+      summary: Get a repair request
+      operationId: getRepairRequest
+      description: '**Roles:** EMPLOYEE'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Repair request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepairRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags:
+      - Repairs
+      summary: 'Update repair decision: center, price, status'
+      operationId: updateRepairRequest
+      description: '**Roles:** MANAGER or EMPLOYEE'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RepairUpdateRequest'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepairRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /repair-requests/{id}/complete:
+    post:
+      tags:
+      - Repairs
+      summary: Complete a repair
+      operationId: completeRepairRequest
+      description: '**Roles:** EMPLOYEE'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepairRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /transfers:
+    get:
+      tags:
+      - Transfers
+      summary: List transfers
+      operationId: listTransfers
+      description: '**Roles:** EMPLOYEE'
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      - name: status
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/TransferStatus'
+      - name: senderSpotId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: recipientSpotId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Transfers
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Transfers
+      summary: Create a transfer
+      operationId: createTransfer
+      description: '**Roles:** MANAGER'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferCreateRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /transfers/{id}:
+    get:
+      tags:
+      - Transfers
+      summary: Get a transfer with its package
+      operationId: getTransfer
+      description: '**Roles:** EMPLOYEE'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Transfer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /transfers/{id}/inventory:
+    post:
+      tags:
+      - Transfers
+      summary: Add inventory items to a transfer package
+      operationId: addTransferItems
+      description: 'Inserts Package rows; the step-2 trigger trg_package_add_item removes items from the sender spot.
+
+
+        **Roles:** EMPLOYEE'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferItemsRequest'
+      responses:
+        '200':
+          description: Updated transfer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /transfers/{id}/inventory/{inventoryId}:
+    delete:
+      tags:
+      - Transfers
+      summary: Remove an item from a transfer package
+      operationId: removeTransferItem
+      description: 'The backend restores the item to the sender spot (step-2 trigger handles INSERT only).
+
+
+        **Roles:** EMPLOYEE'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: inventoryId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Updated transfer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /transfers/{id}/ship:
+    post:
+      tags:
+      - Transfers
+      summary: Mark a transfer as in transit
+      operationId: shipTransfer
+      description: '**Roles:** EMPLOYEE'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Updated transfer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /transfers/{id}/deliver:
+    post:
+      tags:
+      - Transfers
+      summary: Mark a transfer as delivered
+      operationId: deliverTransfer
+      description: 'The step-2 trigger trg_transfer_status_change moves the package items to the recipient spot.
+
+
+        **Roles:** EMPLOYEE'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Updated transfer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /transfers/{id}/cancel:
+    post:
+      tags:
+      - Transfers
+      summary: Cancel a transfer
+      operationId: cancelTransfer
+      description: '**Roles:** MANAGER'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Updated transfer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /analytics/dashboard:
+    get:
+      tags:
+      - Analytics
+      summary: Dashboard KPIs
+      operationId: getDashboard
+      description: '**Roles:** MANAGER'
+      parameters:
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      - $ref: '#/components/parameters/SpotIdQuery'
+      responses:
+        '200':
+          description: Dashboard
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /analytics/financial:
+    get:
+      tags:
+      - Analytics
+      summary: Financial report
+      operationId: getFinancialReport
+      description: '**Roles:** MANAGER'
+      parameters:
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      - $ref: '#/components/parameters/SpotIdQuery'
+      responses:
+        '200':
+          description: Financial report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinancialReport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /analytics/inventory:
+    get:
+      tags:
+      - Analytics
+      summary: Inventory utilization report
+      operationId: getInventoryReport
+      description: '**Roles:** MANAGER'
+      parameters:
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      - $ref: '#/components/parameters/SpotIdQuery'
+      - name: typeId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Inventory report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryReport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /analytics/reports:
+    get:
+      tags:
+      - Analytics
+      summary: Generic report
+      operationId: getReport
+      description: '**Roles:** MANAGER'
+      parameters:
+      - name: type
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/ReportType'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      - $ref: '#/components/parameters/SpotIdQuery'
+      - name: typeId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /analytics/reports/export:
+    get:
+      tags:
+      - Analytics
+      summary: Export a report as CSV or XLSX
+      operationId: exportReport
+      description: '**Roles:** MANAGER'
+      parameters:
+      - name: type
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/ReportType'
+      - name: format
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/ExportFormat'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      - $ref: '#/components/parameters/SpotIdQuery'
+      responses:
+        '200':
+          description: File
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /analytics/forecast:
+    get:
+      tags:
+      - Analytics
+      summary: Demand forecast
+      operationId: getForecast
+      description: '**Roles:** MANAGER'
+      parameters:
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      - $ref: '#/components/parameters/SpotIdQuery'
+      responses:
+        '200':
+          description: Forecast
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ForecastItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /analytics/forecast/refresh:
+    post:
+      tags:
+      - Analytics
+      summary: Recompute the demand forecast
+      operationId: refreshForecast
+      description: '**Roles:** MANAGER'
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /analytics/transfer-advice:
+    get:
+      tags:
+      - Analytics
+      summary: Transfer recommendations
+      operationId: getTransferAdvice
+      description: '**Roles:** MANAGER'
+      parameters:
+      - name: horizonDays
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 30
+          default: 3
+      responses:
+        '200':
+          description: Transfer advice
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TransferAdvice'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /analytics/pricing-recommendation:
+    get:
+      tags:
+      - Analytics
+      summary: Price recommendation
+      operationId: getPricingRecommendation
+      description: '**Roles:** MANAGER'
+      parameters:
+      - name: spotId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: typeId
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: number
+          format: float
+      responses:
+        '200':
+          description: Pricing recommendation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PricingRecommendation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /notifications:
+    get:
+      tags:
+      - Notifications
+      summary: My notifications
+      operationId: listNotifications
+      description: '**Roles:** EMPLOYEE'
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      - $ref: '#/components/parameters/UnreadOnly'
+      responses:
+        '200':
+          description: Notifications
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Notifications
+      summary: Create a notification for employees
+      operationId: createNotification
+      description: '**Roles:** MANAGER'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationCreateRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /notifications/unread-count:
+    get:
+      tags:
+      - Notifications
+      summary: Unread notification count
+      operationId: getUnreadNotificationCount
+      description: '**Roles:** EMPLOYEE'
+      responses:
+        '200':
+          description: Unread count
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnreadCount'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /notifications/{id}/read:
+    post:
+      tags:
+      - Notifications
+      summary: Mark a notification as read
+      operationId: markNotificationRead
+      description: '**Roles:** EMPLOYEE'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /notifications/read-all:
+    post:
+      tags:
+      - Notifications
+      summary: Mark all notifications as read
+      operationId: markAllNotificationsRead
+      description: '**Roles:** EMPLOYEE'
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /health:
+    get:
+      tags:
+      - System
+      summary: Health check
+      operationId: health
+      security: []
+      responses:
+        '200':
+          description: Health
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    Page:
+      name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+      description: 0-based page index
+    Size:
+      name: size
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Sort:
+      name: sort
+      in: query
+      required: false
+      schema:
+        type: string
+      description: Sort expression, e.g. id,desc
+    SpotIdQuery:
+      name: spotId
+      in: query
+      required: false
+      schema:
+        type: integer
+        format: int64
+    From:
+      name: from
+      in: query
+      required: false
+      schema:
+        type: string
+        format: date
+    To:
+      name: to
+      in: query
+      required: false
+      schema:
+        type: string
+        format: date
+    UnreadOnly:
+      name: unreadOnly
+      in: query
+      required: false
+      schema:
+        type: boolean
+        default: false
+  schemas:
+    UserType:
+      type: string
+      enum:
+      - CLIENT
+      - EMPLOYEE
+    Role:
+      type: string
+      enum:
+      - CLIENT
+      - EMPLOYEE
+      - MANAGER
+    EmployeePosition:
+      type: string
+      enum:
+      - MANAGER
+      - CASHIER
+      - TECHNICIAN
+    InventoryState:
+      type: string
+      enum:
+      - AVAILABLE
+      - BOOKED
+      - RENTED
+      - NEEDS_REPAIR
+      - IN_REPAIR
+      - IN_TRANSFER
+      - WRITTEN_OFF
+    InventoryCondition:
+      type: string
+      enum:
+      - GOOD
+      - WORN
+      - DAMAGED
+    RentState:
+      type: string
+      enum:
+      - ACTIVE
+      - COMPLETED
+      - OVERDUE
+    RequestStatus:
+      type: string
+      enum:
+      - PENDING
+      - IN_PROGRESS
+      - COMPLETED
+      - CANCELLED
+    TransferStatus:
+      type: string
+      enum:
+      - CREATED
+      - IN_TRANSIT
+      - DELIVERED
+      - CANCELLED
+    WriteOffReason:
+      type: string
+      enum:
+      - OVER_WORN
+      - BROKEN_BEYOND_REPAIR
+      - LOST
+      - EXPIRED
+    BookingStatus:
+      type: string
+      enum:
+      - UPCOMING
+      - ACTIVE
+      - FINISHED
+    DemandLevel:
+      type: string
+      enum:
+      - LOW
+      - MEDIUM
+      - HIGH
+      - PEAK
+    RepairAction:
+      type: string
+      enum:
+      - REPAIR
+      - WRITE_OFF
+      - DEFER
+    ReportType:
+      type: string
+      enum:
+      - FINANCIAL
+      - INVENTORY
+    ExportFormat:
+      type: string
+      enum:
+      - CSV
+      - XLSX
+    FieldError:
+      type: object
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+    Problem:
+      type: object
+      description: RFC 7807 problem detail with a machine-readable code.
+      properties:
+        type:
+          type: string
+          example: about:blank
+        title:
+          type: string
+          example: Conflict
+        status:
+          type: integer
+          format: int32
+          example: 409
+        detail:
+          type: string
+        instance:
+          type: string
+          example: /api/bookings
+        code:
+          type: string
+          example: BOOKING_CONFLICT
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+    LoginRequest:
+      type: object
+      required:
+      - email
+      - password
+      properties:
+        email:
+          type: string
+          format: email
+          example: client@demo.ru
+        password:
+          type: string
+          format: password
+          example: Password1!
+    ClientRegisterRequest:
+      type: object
+      required:
+      - name
+      - email
+      - password
+      properties:
+        name:
+          type: string
+          example: Иван Иванов
+        email:
+          type: string
+          format: email
+          example: new.client@demo.ru
+        password:
+          type: string
+          format: password
+          minLength: 8
+          example: Password1!
+    RefreshRequest:
+      type: object
+      required:
+      - refreshToken
+      properties:
+        refreshToken:
+          type: string
+          example: opaque-random-string
+    User:
+      type: object
+      required:
+      - id
+      - type
+      - name
+      - email
+      - role
+      properties:
+        id:
+          type: integer
+          format: int64
+        type:
+          $ref: '#/components/schemas/UserType'
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/Role'
+        position:
+          type: string
+          enum:
+          - MANAGER
+          - CASHIER
+          - TECHNICIAN
+          nullable: true
+        spotId:
+          type: integer
+          format: int64
+          nullable: true
+        spotAddress:
+          type: string
+          nullable: true
+    TokenResponse:
+      type: object
+      required:
+      - accessToken
+      - refreshToken
+      - tokenType
+      - expiresIn
+      - user
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        tokenType:
+          type: string
+          example: Bearer
+        expiresIn:
+          type: integer
+          example: 900
+          description: Access token TTL in seconds.
+        user:
+          $ref: '#/components/schemas/User'
+    Spot:
+      type: object
+      required:
+      - id
+      - address
+      properties:
+        id:
+          type: integer
+          format: int64
+        address:
+          type: string
+          example: ул. Горная, 15 (Курорт Альфа)
+    SpotRequest:
+      type: object
+      required:
+      - address
+      properties:
+        address:
+          type: string
+          example: ул. Новая, 1
+    InventoryType:
+      type: object
+      required:
+      - id
+      - name
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+          example: Сноуборд жесткий
+        durabilityDays:
+          type: integer
+          nullable: true
+          example: 730
+    InventoryTypeRequest:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+          example: Сноуборд жесткий
+        durabilityDays:
+          type: integer
+          nullable: true
+          example: 730
+    RepairCenter:
+      type: object
+      required:
+      - id
+      - address
+      properties:
+        id:
+          type: integer
+          format: int64
+        address:
+          type: string
+          example: Промзона, ангар 4
+    RepairCenterRequest:
+      type: object
+      required:
+      - address
+      properties:
+        address:
+          type: string
+          example: Промзона, ангар 4
+    Opponent:
+      type: object
+      required:
+      - id
+      properties:
+        id:
+          type: integer
+          format: int64
+        orgName:
+          type: string
+          nullable: true
+          example: SnowRent Competitor
+        address:
+          type: string
+          nullable: true
+          example: ул. Горная, 17
+    OpponentRequest:
+      type: object
+      properties:
+        orgName:
+          type: string
+          example: SnowRent Competitor
+        address:
+          type: string
+          example: ул. Горная, 17
+    OpponentPrice:
+      type: object
+      required:
+      - id
+      properties:
+        id:
+          type: integer
+          format: int64
+        inventoryTypeId:
+          type: integer
+          format: int64
+          nullable: true
+        size:
+          type: number
+          format: float
+          nullable: true
+        amount:
+          type: number
+          format: float
+          nullable: true
+    OpponentPriceRequest:
+      type: object
+      required:
+      - inventoryTypeId
+      - size
+      - amount
+      properties:
+        inventoryTypeId:
+          type: integer
+          format: int64
+        size:
+          type: number
+          format: float
+        amount:
+          type: number
+          format: float
+    Employee:
+      type: object
+      required:
+      - id
+      - name
+      - email
+      - position
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+          nullable: true
+        email:
+          type: string
+          format: email
+          nullable: true
+        position:
+          type: string
+          enum:
+          - MANAGER
+          - CASHIER
+          - TECHNICIAN
+          nullable: true
+        spotId:
+          type: integer
+          format: int64
+          nullable: true
+        spotAddress:
+          type: string
+          nullable: true
+    EmployeeCreateRequest:
+      type: object
+      required:
+      - name
+      - email
+      - password
+      - position
+      - spotId
+      properties:
+        name:
+          type: string
+          example: Иван Петров
+        email:
+          type: string
+          format: email
+          example: ivan.petrov@demo.ru
+        password:
+          type: string
+          format: password
+          minLength: 8
+          example: Password1!
+        position:
+          $ref: '#/components/schemas/EmployeePosition'
+        spotId:
+          type: integer
+          format: int64
+          example: 1
+    EmployeeUpdateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        position:
+          $ref: '#/components/schemas/EmployeePosition'
+        spotId:
+          type: integer
+          format: int64
+          nullable: true
+    ResetPasswordRequest:
+      type: object
+      required:
+      - newPassword
+      properties:
+        newPassword:
+          type: string
+          format: password
+          minLength: 8
+    AvailabilityItem:
+      type: object
+      required:
+      - inventoryId
+      - condition
+      - wearPercent
+      - typeName
+      - size
+      properties:
+        inventoryId:
+          type: integer
+          format: int64
+        condition:
+          $ref: '#/components/schemas/InventoryCondition'
+        wearPercent:
+          type: number
+          format: float
+          example: 10.0
+        price:
+          type: number
+          format: float
+          nullable: true
+          example: 1500.0
+        typeName:
+          type: string
+          nullable: true
+          example: Сноуборд жесткий
+        size:
+          type: number
+          format: float
+          nullable: true
+          example: 155.0
+    StockSummaryItem:
+      type: object
+      required:
+      - spotId
+      - spotAddress
+      - typeId
+      - typeName
+      - size
+      - availableCount
+      properties:
+        spotId:
+          type: integer
+          format: int64
+        spotAddress:
+          type: string
+        typeId:
+          type: integer
+          format: int64
+        typeName:
+          type: string
+        size:
+          type: number
+          format: float
+        availableCount:
+          type: integer
+          format: int64
+    InventoryItem:
+      type: object
+      required:
+      - id
+      - typeId
+      - typeName
+      - size
+      - state
+      - condition
+      - wearPercent
+      properties:
+        id:
+          type: integer
+          format: int64
+        typeId:
+          type: integer
+          format: int64
+        typeName:
+          type: string
+        size:
+          type: number
+          format: float
+        state:
+          $ref: '#/components/schemas/InventoryState'
+        condition:
+          $ref: '#/components/schemas/InventoryCondition'
+        wearPercent:
+          type: number
+          format: float
+        spotId:
+          type: integer
+          format: int64
+          nullable: true
+        spotAddress:
+          type: string
+          nullable: true
+        price:
+          type: number
+          format: float
+          nullable: true
+    HistoryEntry:
+      type: object
+      required:
+      - type
+      - date
+      properties:
+        type:
+          type: string
+          example: RENT
+        date:
+          type: string
+          format: date-time
+        description:
+          type: string
+        amount:
+          type: number
+          format: float
+          nullable: true
+        referenceId:
+          type: integer
+          format: int64
+          nullable: true
+    PurchaseItem:
+      type: object
+      required:
+      - typeId
+      - size
+      - bookingPercent
+      - purchasePrice
+      - source
+      properties:
+        typeId:
+          type: integer
+          format: int64
+          example: 1
+        size:
+          type: number
+          format: float
+          example: 155.0
+        bookingPercent:
+          type: number
+          format: float
+          example: 10.0
+        purchasePrice:
+          type: number
+          format: float
+          example: 25000.0
+        source:
+          type: string
+          example: SportShop
+        spotId:
+          type: integer
+          format: int64
+          nullable: true
+          example: 1
+        rentalPrice:
+          type: number
+          format: float
+          nullable: true
+          example: 1500.0
+    PurchaseRequest:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/PurchaseItem'
+    PurchaseResult:
+      type: object
+      required:
+      - inventoryId
+      - purchaseId
+      properties:
+        inventoryId:
+          type: integer
+          format: int64
+        purchaseId:
+          type: integer
+          format: int64
+    PurchaseResponse:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseResult'
+    WriteOffRequest:
+      type: object
+      required:
+      - reason
+      properties:
+        reason:
+          $ref: '#/components/schemas/WriteOffReason'
+        exploitationDays:
+          type: integer
+          nullable: true
+          example: 400
+    PricingRequest:
+      type: object
+      required:
+      - spotId
+      - price
+      properties:
+        spotId:
+          type: integer
+          format: int64
+        price:
+          type: number
+          format: float
+          example: 1500.0
+    DamageRequest:
+      type: object
+      required:
+      - description
+      properties:
+        description:
+          type: string
+          example: Трещина на канте
+        repairCenterId:
+          type: integer
+          format: int64
+          nullable: true
+    RepairRequest:
+      type: object
+      required:
+      - id
+      - inventoryId
+      - price
+      - status
+      - createdAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        inventoryId:
+          type: integer
+          format: int64
+        typeName:
+          type: string
+          nullable: true
+        size:
+          type: number
+          format: float
+          nullable: true
+        spotId:
+          type: integer
+          format: int64
+          nullable: true
+        repairCenterId:
+          type: integer
+          format: int64
+          nullable: true
+        repairCenterAddress:
+          type: string
+          nullable: true
+        price:
+          type: number
+          format: float
+          example: 0.0
+        status:
+          $ref: '#/components/schemas/RequestStatus'
+        description:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+    RepairUpdateRequest:
+      type: object
+      properties:
+        repairCenterId:
+          type: integer
+          format: int64
+          nullable: true
+        price:
+          type: number
+          format: float
+          nullable: true
+        status:
+          $ref: '#/components/schemas/RequestStatus'
+    RepairRecommendation:
+      type: object
+      required:
+      - inventoryId
+      - recommendedAction
+      - reasons
+      properties:
+        inventoryId:
+          type: integer
+          format: int64
+        recommendedAction:
+          $ref: '#/components/schemas/RepairAction'
+        repairCost:
+          type: number
+          format: float
+          nullable: true
+        newItemPrice:
+          type: number
+          format: float
+          nullable: true
+        remainingDurabilityDays:
+          type: integer
+          nullable: true
+        reasons:
+          type: array
+          items:
+            type: string
+    AttentionItem:
+      type: object
+      properties:
+        inventoryId:
+          type: integer
+          format: int64
+        typeName:
+          type: string
+        size:
+          type: number
+          format: float
+        spotId:
+          type: integer
+          format: int64
+          nullable: true
+        spotAddress:
+          type: string
+          nullable: true
+        state:
+          $ref: '#/components/schemas/InventoryState'
+        condition:
+          $ref: '#/components/schemas/InventoryCondition'
+        wearPercent:
+          type: number
+          format: float
+        reason:
+          type: string
+    BookingCreateRequest:
+      type: object
+      required:
+      - inventoryId
+      - start
+      - end
+      properties:
+        inventoryId:
+          type: integer
+          format: int64
+          example: 1
+        start:
+          type: string
+          format: date-time
+          example: '2026-12-10T10:00:00'
+        end:
+          type: string
+          format: date-time
+          example: '2026-12-10T18:00:00'
+    Booking:
+      type: object
+      required:
+      - id
+      - clientId
+      - inventoryId
+      - start
+      - end
+      - price
+      - status
+      properties:
+        id:
+          type: integer
+          format: int64
+        clientId:
+          type: integer
+          format: int64
+        clientName:
+          type: string
+          nullable: true
+        inventoryId:
+          type: integer
+          format: int64
+        typeName:
+          type: string
+          nullable: true
+        size:
+          type: number
+          format: float
+          nullable: true
+        spotId:
+          type: integer
+          format: int64
+          nullable: true
+        spotAddress:
+          type: string
+          nullable: true
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        price:
+          type: number
+          format: float
+        status:
+          $ref: '#/components/schemas/BookingStatus'
+    RentCreateRequest:
+      type: object
+      required:
+      - clientId
+      - inventoryId
+      - spotId
+      - durationHours
+      properties:
+        clientId:
+          type: integer
+          format: int64
+          example: 1
+        inventoryId:
+          type: integer
+          format: int64
+          example: 1
+        spotId:
+          type: integer
+          format: int64
+          example: 1
+        durationHours:
+          type: integer
+          minimum: 1
+          example: 4
+    Rent:
+      type: object
+      required:
+      - id
+      - clientId
+      - inventoryId
+      - spotId
+      - durationHours
+      - state
+      - startAt
+      - dueAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        clientId:
+          type: integer
+          format: int64
+        clientName:
+          type: string
+          nullable: true
+        inventoryId:
+          type: integer
+          format: int64
+        typeName:
+          type: string
+          nullable: true
+        size:
+          type: number
+          format: float
+          nullable: true
+        employeeId:
+          type: integer
+          format: int64
+          nullable: true
+        employeeName:
+          type: string
+          nullable: true
+        spotId:
+          type: integer
+          format: int64
+        spotAddress:
+          type: string
+          nullable: true
+        durationHours:
+          type: integer
+        state:
+          $ref: '#/components/schemas/RentState'
+        startAt:
+          type: string
+          format: date-time
+        dueAt:
+          type: string
+          format: date-time
+        price:
+          type: number
+          format: float
+          nullable: true
+          description: >
+            Фактическая сумма аренды (заполняется при закрытии аренды: полная или
+            пропорциональная за досрочный возврат, fixes #16); null — аренда открыта.
+    ReturnRequest:
+      type: object
+      properties:
+        damaged:
+          type: boolean
+          default: false
+        description:
+          type: string
+          nullable: true
+          example: Трещина на канте
+        earlyReturn:
+          type: boolean
+          default: false
+          description: >
+            fixes #16: досрочный возврат — сумма пересчитывается пропорционально
+            фактическому времени (по часам, округление вверх), но не менее чем
+            за 1 час и не больше полной стоимости.
+    ReturnResponse:
+      type: object
+      required:
+      - id
+      - state
+      - inventoryState
+      properties:
+        id:
+          type: integer
+          format: int64
+        state:
+          $ref: '#/components/schemas/RentState'
+        inventoryState:
+          $ref: '#/components/schemas/InventoryState'
+        repairRequestId:
+          type: integer
+          format: int64
+          nullable: true
+        paidPrice:
+          type: number
+          format: double
+          nullable: true
+          description: fixes #16 — зафиксированная сумма аренды (0.00 при отсутствии тарифа).
+    TransferItem:
+      type: object
+      required:
+      - inventoryId
+      properties:
+        inventoryId:
+          type: integer
+          format: int64
+        typeName:
+          type: string
+          nullable: true
+        size:
+          type: number
+          format: float
+          nullable: true
+    Transfer:
+      type: object
+      required:
+      - id
+      - senderSpotId
+      - recipientSpotId
+      - price
+      - status
+      - items
+      properties:
+        id:
+          type: integer
+          format: int64
+        senderSpotId:
+          type: integer
+          format: int64
+        senderAddress:
+          type: string
+          nullable: true
+        recipientSpotId:
+          type: integer
+          format: int64
+        recipientAddress:
+          type: string
+          nullable: true
+        price:
+          type: number
+          format: float
+        status:
+          $ref: '#/components/schemas/TransferStatus'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransferItem'
+    TransferCreateRequest:
+      type: object
+      required:
+      - senderSpotId
+      - recipientSpotId
+      - price
+      properties:
+        senderSpotId:
+          type: integer
+          format: int64
+          example: 1
+        recipientSpotId:
+          type: integer
+          format: int64
+          example: 2
+        price:
+          type: number
+          format: float
+          example: 5000.0
+        inventoryIds:
+          type: array
+          items:
+            type: integer
+            format: int64
+          nullable: true
+    TransferItemsRequest:
+      type: object
+      required:
+      - inventoryIds
+      properties:
+        inventoryIds:
+          type: array
+          minItems: 1
+          items:
+            type: integer
+            format: int64
+    Notification:
+      type: object
+      required:
+      - id
+      - message
+      - createdAt
+      - isRead
+      properties:
+        id:
+          type: integer
+          format: int64
+        message:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        isRead:
+          type: boolean
+        readAt:
+          type: string
+          format: date-time
+          nullable: true
+    NotificationCreateRequest:
+      type: object
+      required:
+      - employeeIds
+      - message
+      properties:
+        employeeIds:
+          type: array
+          minItems: 1
+          items:
+            type: integer
+            format: int64
+        message:
+          type: string
+          example: Подготовьте инвентарь к перевозке
+    UnreadCount:
+      type: object
+      required:
+      - count
+      properties:
+        count:
+          type: integer
+          format: int64
+    Client:
+      type: object
+      required:
+      - id
+      - name
+      - email
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+    ClientHistory:
+      type: object
+      properties:
+        clientId:
+          type: integer
+          format: int64
+        rentsCount:
+          type: integer
+        completedRents:
+          type: integer
+        overdueRents:
+          type: integer
+        damagesCount:
+          type: integer
+        totalSpent:
+          type: number
+          format: float
+        lastRentAt:
+          type: string
+          format: date-time
+          nullable: true
+        reliabilityScore:
+          type: integer
+          minimum: 0
+          maximum: 100
+    Dashboard:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        spotId:
+          type: integer
+          format: int64
+          nullable: true
+        revenue:
+          type: number
+          format: float
+        expenses:
+          type: number
+          format: float
+        profit:
+          type: number
+          format: float
+        rentsCount:
+          type: integer
+          format: int64
+        bookingsCount:
+          type: integer
+          format: int64
+        returnsCount:
+          type: integer
+          format: int64
+        damagesCount:
+          type: integer
+          format: int64
+        writeOffsCount:
+          type: integer
+          format: int64
+        purchasesCount:
+          type: integer
+          format: int64
+        repairsCount:
+          type: integer
+          format: int64
+        transfersCount:
+          type: integer
+          format: int64
+        utilizationPercent:
+          type: number
+          format: float
+    FinancialRow:
+      type: object
+      properties:
+        category:
+          type: string
+        amount:
+          type: number
+          format: float
+    FinancialReport:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        spotId:
+          type: integer
+          format: int64
+          nullable: true
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/FinancialRow'
+        income:
+          type: number
+          format: float
+        expenses:
+          type: number
+          format: float
+        profit:
+          type: number
+          format: float
+    InventoryReportRow:
+      type: object
+      properties:
+        typeId:
+          type: integer
+          format: int64
+        typeName:
+          type: string
+        size:
+          type: number
+          format: float
+        total:
+          type: integer
+          format: int64
+        rented:
+          type: integer
+          format: int64
+        available:
+          type: integer
+          format: int64
+        needsRepair:
+          type: integer
+          format: int64
+        writtenOff:
+          type: integer
+          format: int64
+        utilizationPercent:
+          type: number
+          format: float
+    InventoryReport:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        spotId:
+          type: integer
+          format: int64
+          nullable: true
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/InventoryReportRow'
+    ReportResponse:
+      type: object
+      required:
+      - type
+      - from
+      - to
+      - generatedAt
+      - columns
+      - rows
+      properties:
+        type:
+          $ref: '#/components/schemas/ReportType'
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        spotId:
+          type: integer
+          format: int64
+          nullable: true
+        generatedAt:
+          type: string
+          format: date-time
+        columns:
+          type: array
+          items:
+            type: string
+        rows:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        totals:
+          type: object
+          additionalProperties: true
+    ForecastItem:
+      type: object
+      required:
+      - forecastDate
+      - spotId
+      - typeId
+      - size
+      - amount
+      - demandLevel
+      properties:
+        forecastDate:
+          type: string
+          format: date
+        spotId:
+          type: integer
+          format: int64
+        typeId:
+          type: integer
+          format: int64
+        typeName:
+          type: string
+          nullable: true
+        size:
+          type: number
+          format: float
+        amount:
+          type: integer
+          format: int64
+        demandLevel:
+          $ref: '#/components/schemas/DemandLevel'
+    TransferAdvice:
+      type: object
+      required:
+      - senderSpotId
+      - recipientSpotId
+      - typeId
+      - size
+      - amount
+      - profitable
+      properties:
+        senderSpotId:
+          type: integer
+          format: int64
+        recipientSpotId:
+          type: integer
+          format: int64
+        typeId:
+          type: integer
+          format: int64
+        typeName:
+          type: string
+          nullable: true
+        size:
+          type: number
+          format: float
+        amount:
+          type: integer
+          format: int64
+        estimatedTransferCost:
+          type: number
+          format: float
+          nullable: true
+        expectedRevenue:
+          type: number
+          format: float
+          nullable: true
+        profitable:
+          type: boolean
+        reason:
+          type: string
+          nullable: true
+    PricingRecommendation:
+      type: object
+      required:
+      - spotId
+      - typeId
+      - currentPrice
+      - recommendedPrice
+      properties:
+        spotId:
+          type: integer
+          format: int64
+        typeId:
+          type: integer
+          format: int64
+        size:
+          type: number
+          format: float
+          nullable: true
+        currentPrice:
+          type: number
+          format: float
+          nullable: true
+        recommendedPrice:
+          type: number
+          format: float
+        minPrice:
+          type: number
+          format: float
+          nullable: true
+        maxPrice:
+          type: number
+          format: float
+          nullable: true
+        reason:
+          type: string
+          nullable: true
+    Health:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          type: string
+          example: UP
+        version:
+          type: string
+          nullable: true
+        timestamp:
+          type: string
+          format: date-time
+    EmployeePage:
+      type: object
+      required:
+      - content
+      - page
+      - size
+      - totalElements
+      - totalPages
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/Employee'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+    ClientPage:
+      type: object
+      required:
+      - content
+      - page
+      - size
+      - totalElements
+      - totalPages
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/Client'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+    InventoryPage:
+      type: object
+      required:
+      - content
+      - page
+      - size
+      - totalElements
+      - totalPages
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/InventoryItem'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+    BookingPage:
+      type: object
+      required:
+      - content
+      - page
+      - size
+      - totalElements
+      - totalPages
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/Booking'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+    RentPage:
+      type: object
+      required:
+      - content
+      - page
+      - size
+      - totalElements
+      - totalPages
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/Rent'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+    RepairRequestPage:
+      type: object
+      required:
+      - content
+      - page
+      - size
+      - totalElements
+      - totalPages
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/RepairRequest'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+    TransferPage:
+      type: object
+      required:
+      - content
+      - page
+      - size
+      - totalElements
+      - totalPages
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/Transfer'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+    NotificationPage:
+      type: object
+      required:
+      - content
+      - page
+      - size
+      - totalElements
+      - totalPages
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+  responses:
+    BadRequest:
+      description: Validation error
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Missing or invalid access token
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: The current role cannot perform this operation
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Object not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: Domain conflict (overlapping booking, invalid state, duplicate email, ...)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'

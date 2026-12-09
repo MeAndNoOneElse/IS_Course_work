@@ -1,0 +1,43 @@
+@mixin gp-mobile {
+  @media (max-width: 599px) {
+    @content;
+  }
+}
+
+@mixin gp-tablet {
+  @media (min-width: 600px) and (max-width: 899px) {
+    @content;
+  }
+}
+
+@mixin gp-small-desktop {
+  @media (min-width: 900px) and (max-width: 1279px) {
+    @content;
+  }
+}
+
+@mixin gp-desktop {
+  @media (min-width: 1280px) {
+    @content;
+  }
+}
+
+@layer app {
+  .gp-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 16px;
+  }
+
+  .gp-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  @include gp-mobile {
+    .gp-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+}

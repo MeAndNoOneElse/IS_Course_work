@@ -1,0 +1,11 @@
+<button
+  type="button"
+  class="gp-bell"
+  aria-label="Уведомления"
+  (click)="bellClick.emit()"
+>
+  <i class="pi pi-bell" aria-hidden="true"></i>
+  @if (unreadCount() > 0) {
+    <p-badge [value]="unreadCount()" severity="danger" />
+  }
+</button>

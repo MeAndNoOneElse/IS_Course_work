@@ -1,0 +1,24 @@
+<section class="gp-page gp-transfer-create">
+  <gp-page-header
+    title="Новая перевозка"
+    [breadcrumbs]="[
+      { label: 'Обслуживание', routerLink: '/app' },
+      { label: 'Перевозки', routerLink: '/app/transfers' },
+      { label: 'Новая перевозка' },
+    ]"
+  />
+
+  <div class="gp-panel gp-transfer-create__panel">
+    <gp-transfer-create-form
+      [spots]="spots()"
+      [inventoryItems]="inventoryItems()"
+      [query]="prefill()"
+      [submitting]="submitting()"
+      (create)="onCreate($event)"
+      (cancel)="backToList()"
+    />
+    <p class="gp-transfer-create__hint">
+      «Не создавать» = отклонить рекомендацию. Перевозка создаётся кнопкой «Создать перевозку».
+    </p>
+  </div>
+</section>

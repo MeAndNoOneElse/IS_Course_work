@@ -1,0 +1,129 @@
+<gp-dialog-shell header="Создать уведомление" [visible]="true" (visibleChange)="close()" width="560px">
+  <form class="gp-create-notification" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div class="gp-field">
+      <span class="gp-field__label">Кому *</span>
+      <div class="gp-create-notification__modes" role="radiogroup" aria-label="Получатели">
+        <label>
+          <input
+            type="radio"
+            name="recipient-mode"
+            value="MANUAL"
+            [checked]="isManual()"
+            (change)="setMode('MANUAL')"
+          />
+          <span>Выбрать вручную</span>
+        </label>
+        <label>
+          <input
+            type="radio"
+            name="recipient-mode"
+            value="ALL"
+            [checked]="mode() === 'ALL'"
+            (change)="setMode('ALL')"
+          />
+          <span>Всем сотрудникам</span>
+        </label>
+        <label>
+          <input
+            type="radio"
+            name="recipient-mode"
+            value="SPOT"
+            [checked]="isSpot()"
+            (change)="setMode('SPOT')"
+          />
+          <span>Сотрудникам точки</span>
+        </label>
+      </div>
+
+      @if (isSpot()) {
+        <div class="gp-field">
+          <label class="gp-field__label" for="notification-spot">Точка рассылки *</label>
+          <select
+            id="notification-spot"
+            class="gp-select"
+            [ngModel]="spotId()"
+            [ngModelOptions]="{ standalone: true }"
+            (ngModelChange)="onSpotChange($event)"
+          >
+            <option [ngValue]="null">Выберите точку</option>
+            @for (spot of spots(); track spot.id) {
+              <option [ngValue]="spot.id">{{ spot.label }}</option>
+            }
+          </select>
+        </div>
+        @if (spotId() !== null) {
+          <p class="gp-create-notification__hint">
+            Уведомление отправится {{ spotOptions().length }} сотрудникам выбранной точки.
+          </p>
+        }
+      }
+
+      @if (mode() === 'ALL') {
+        <p class="gp-create-notification__hint">
+          Уведомление отправится {{ employeeOptions().length }} сотрудникам.
+        </p>
+      }
+
+      @if (isManual()) {
+        <input
+          class="gp-input"
+          id="notification-employees"
+          type="search"
+          placeholder="Поиск по имени или email"
+          [ngModel]="employeeTerm()"
+          [ngModelOptions]="{ standalone: true }"
+          (ngModelChange)="employeeTerm.set($event)"
+        />
+        <ul class="gp-create-notification__list">
+          @for (option of filteredOptions(); track option.id) {
+            <li>
+              <label>
+                <input
+                  type="checkbox"
+                  [checked]="isChecked(option.id)"
+                  (change)="toggle(option.id, $any($event.target).checked)"
+                />
+                <span>{{ option.label }}</span>
+              </label>
+            </li>
+          }
+        </ul>
+        @if (selectedIds().size === 0) {
+          <p class="gp-create-notification__hint">Выберите хотя бы одного получателя</p>
+        }
+      }
+    </div>
+
+    <div class="gp-field">
+      <label class="gp-field__label" for="notification-message">Текст уведомления *</label>
+      <textarea
+        id="notification-message"
+        class="gp-input"
+        rows="3"
+        formControlName="message"
+        maxlength="2000"
+      ></textarea>
+      @if (form.controls.message.invalid && form.controls.message.touched) {
+        <p class="gp-field__error" role="alert">Введите текст уведомления</p>
+      }
+    </div>
+
+    @if (errorMessage(); as message) {
+      <p class="gp-create-notification__error" role="alert">{{ message }}</p>
+    }
+  </form>
+
+  <div gpDialogFooter class="gp-actions">
+    <button type="button" class="gp-button gp-button--secondary" (click)="close()">
+      {{ ru.common.cancel }}
+    </button>
+    <button
+      type="button"
+      class="gp-button gp-button--primary"
+      [disabled]="submitting()"
+      (click)="submit()"
+    >
+      {{ ru.actions.send }}
+    </button>
+  </div>
+</gp-dialog-shell>

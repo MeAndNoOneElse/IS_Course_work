@@ -1,0 +1,53 @@
+.gp-staff-booking-detail {
+  &__card {
+    max-width: 760px;
+  }
+
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  &__title {
+    margin: 0;
+    font-size: var(--gp-font-xl);
+    font-weight: 600;
+  }
+
+  &__list {
+    margin: 0;
+  }
+
+  &__row {
+    display: flex;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--gp-border);
+
+    dt {
+      color: var(--gp-text-secondary);
+      font-size: var(--gp-font-sm);
+    }
+
+    dd {
+      margin: 0;
+      text-align: right;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  &__actions {
+    margin-top: 16px;
+  }
+
+  &__explanation {
+    margin: 12px 0 0;
+    padding: 10px 12px;
+    background: var(--gp-warning-bg);
+    color: var(--gp-warning);
+    font-size: var(--gp-font-sm);
+  }
+}

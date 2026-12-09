@@ -1,0 +1,48 @@
+<section class="gp-page gp-spot-list">
+  <gp-page-header
+    title="Точки проката"
+    subtitle="Выберите точку, чтобы посмотреть остатки и подобрать инвентарь."
+  />
+
+  <div class="gp-spot-list__toolbar">
+    <gp-search-input
+      [value]="searchTerm()"
+      placeholder="Поиск по адресу"
+      (searchChange)="onSearch($event)"
+    />
+  </div>
+
+  @if (catalog.errorSpots(); as problem) {
+    <gp-error-panel [problem]="problem" (retry)="retry()" />
+  } @else {
+    <gp-data-table
+      [value]="rows()"
+      [loading]="catalog.loadingSpots()"
+      [totalRecords]="rows().length"
+      [lazy]="false"
+      emptyMessage="Точки не найдены"
+      (rowClick)="openSpot($event)"
+    >
+      <ng-template pTemplate="header">
+        <tr>
+          <th scope="col" (click)="sortBy('id')">
+            <button type="button" class="gp-sort">ID</button>
+          </th>
+          <th scope="col" (click)="sortBy('address')">
+            <button type="button" class="gp-sort">Адрес</button>
+          </th>
+          <th scope="col" class="gp-spot-list__number">Доступно</th>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="body" let-row>
+        <tr>
+          <td>{{ row.id }}</td>
+          <td>{{ row.address }}</td>
+          <td class="gp-spot-list__number">{{ row.availableCount }}</td>
+        </tr>
+      </ng-template>
+    </gp-data-table>
+  }
+
+  <p class="gp-spot-list__note">Доступно сейчас, без учёта броней на будущие даты</p>
+</section>

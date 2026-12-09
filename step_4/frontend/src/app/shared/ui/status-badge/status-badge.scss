@@ -1,0 +1,35 @@
+.gp-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--gp-radius-badge);
+  font-size: var(--gp-font-xs);
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.gp-badge--success {
+  color: var(--gp-success);
+  background: var(--gp-status-success-bg);
+}
+
+.gp-badge--info {
+  color: var(--gp-info);
+  background: var(--gp-status-info-bg);
+}
+
+.gp-badge--warning {
+  color: var(--gp-warning);
+  background: var(--gp-status-warning-bg);
+}
+
+.gp-badge--danger {
+  color: var(--gp-danger);
+  background: var(--gp-status-danger-bg);
+}
+
+.gp-badge--muted {
+  color: var(--gp-text-secondary);
+  background: var(--gp-status-muted-bg);
+}

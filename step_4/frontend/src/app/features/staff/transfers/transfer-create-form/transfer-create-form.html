@@ -1,0 +1,79 @@
+<form class="gp-transfer-create" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <div class="gp-transfer-create__fields">
+    <div class="gp-field">
+      <label class="gp-field__label" for="transfer-sender">Точка-отправитель *</label>
+      <select id="transfer-sender" class="gp-select" formControlName="senderSpotId">
+        <option [ngValue]="null">Выберите точку</option>
+        @for (spot of spots(); track spot.id) {
+          <option [ngValue]="spot.id">{{ spot.address }}</option>
+        }
+      </select>
+      @if (form.controls.senderSpotId.invalid && form.controls.senderSpotId.touched) {
+        <p class="gp-field__error" role="alert">Выберите точку-отправитель</p>
+      }
+    </div>
+
+    <div class="gp-field">
+      <label class="gp-field__label" for="transfer-recipient">Точка-получатель *</label>
+      <select id="transfer-recipient" class="gp-select" formControlName="recipientSpotId">
+        <option [ngValue]="null">Выберите точку</option>
+        @for (spot of spots(); track spot.id) {
+          <option [ngValue]="spot.id">{{ spot.address }}</option>
+        }
+      </select>
+      @if (form.controls.recipientSpotId.invalid && form.controls.recipientSpotId.touched) {
+        <p class="gp-field__error" role="alert">Выберите точку-получатель</p>
+      }
+    </div>
+
+    <div class="gp-field">
+      <label class="gp-field__label" for="transfer-price">Стоимость перевозки, ₽ *</label>
+      <input id="transfer-price" class="gp-input" type="number" min="0" formControlName="price" />
+      @if (form.controls.price.invalid && form.controls.price.touched) {
+        <p class="gp-field__error" role="alert">Укажите неотрицательную стоимость</p>
+      }
+    </div>
+  </div>
+
+  @if (form.controls.senderSpotId.value !== null) {
+    <div class="gp-transfer-create__items">
+      <h3 class="gp-transfer-create__items-title">Предметы точки-отправителя (необязательно)</h3>
+      @if (inventoryItems().length === 0) {
+        <p class="gp-transfer-create__empty">
+          Доступных предметов на этой точке нет — посылку можно собрать позже.
+        </p>
+      } @else {
+        <ul class="gp-transfer-create__list">
+          @for (item of inventoryItems(); track item.id) {
+            <li class="gp-transfer-create__row">
+              <label>
+                <input
+                  type="checkbox"
+                  [checked]="isChecked(item.id)"
+                  (change)="onToggleItem(item.id, $any($event.target).checked)"
+                />
+                <span>№{{ item.id }}. {{ item.typeName }} ({{ item.size }})</span>
+              </label>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  }
+
+  @if (errorMessage(); as message) {
+    <p class="gp-transfer-create__error" role="alert">{{ message }}</p>
+  }
+
+  <div class="gp-actions gp-transfer-create__actions">
+    <button type="button" class="gp-button gp-button--secondary" (click)="close()">
+      Не создавать
+    </button>    <button
+      type="submit"
+      class="gp-button gp-button--primary"
+      [disabled]="submitting()"
+    >
+      Создать перевозку
+    </button>
+  </div>
+</form>

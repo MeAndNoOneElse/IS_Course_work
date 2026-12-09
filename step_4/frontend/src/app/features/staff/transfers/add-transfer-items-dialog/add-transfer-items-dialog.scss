@@ -1,0 +1,40 @@
+.gp-add-items {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  &__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    max-height: 320px;
+    overflow-y: auto;
+  }
+
+  &__row {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--gp-border);
+    font-size: var(--gp-font-sm);
+
+    label {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      cursor: pointer;
+    }
+  }
+
+  &__empty {
+    margin: 0;
+    color: var(--gp-text-secondary);
+    font-size: var(--gp-font-sm);
+  }
+
+  &__error {
+    margin: 0;
+    padding: 10px 12px;
+    background: var(--gp-danger-bg);
+    color: var(--gp-danger);
+    font-size: var(--gp-font-sm);
+  }
+}

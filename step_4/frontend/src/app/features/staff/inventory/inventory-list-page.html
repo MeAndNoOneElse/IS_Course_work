@@ -1,0 +1,167 @@
+<section class="gp-page gp-inventory">
+  <gp-page-header
+    title="Инвентарь"
+    subtitle="Учёт предметов с состоянием, износом и тарифом. Повреждение фиксируется в карточке."
+  >
+    @if (session.isManager()) {
+      <button type="button" class="gp-button gp-button--primary" (click)="purchaseOpen.set(true)">
+        Закупить
+      </button>
+    }
+  </gp-page-header>
+
+  <div class="gp-inventory__filters">
+    @if (session.isManager()) {
+      <div class="gp-inventory__filter">
+        <label class="gp-field--inline" for="inventory-spot">Точка</label>
+        <select
+          id="inventory-spot"
+          class="gp-select"
+          [ngModel]="store.query().spotId ?? ''"
+          (ngModelChange)="onFilterSpot($event === '' ? null : $event)"
+        >
+          <option [ngValue]="null">Все точки</option>
+          @for (spot of spots(); track spot.id) {
+            <option [ngValue]="spot.id">{{ spot.address }}</option>
+          }
+        </select>
+      </div>
+    }
+    <div class="gp-inventory__filter">
+      <label class="gp-field--inline" for="inventory-type">Тип</label>
+      <select
+        id="inventory-type"
+        class="gp-select"
+        [ngModel]="typeId() ?? ''"
+        (ngModelChange)="onFilterSelect('typeId', $event)"
+      >
+        <option value="">Любой тип</option>
+        @for (type of types(); track type.id) {
+          <option [value]="type.id">{{ type.name }}</option>
+        }
+      </select>
+    </div>
+    <div class="gp-inventory__filter">
+      <label class="gp-field--inline" for="inventory-size">Размер</label>
+      <input
+        id="inventory-size"
+        class="gp-input"
+        type="number"
+        min="1"
+        [ngModel]="itemSize() ?? ''"
+        (ngModelChange)="onFilterItemSize($event)"
+      />
+    </div>
+    <div class="gp-inventory__filter">
+      <label class="gp-field--inline" for="inventory-state">Статус</label>
+      <select
+        id="inventory-state"
+        class="gp-select"
+        [ngModel]="state()"
+        (ngModelChange)="onFilterSelect('state', $event)"
+      >
+        @for (option of stateOptions; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </div>
+    <div class="gp-inventory__filter">
+      <label class="gp-field--inline" for="inventory-condition">Состояние</label>
+      <select
+        id="inventory-condition"
+        class="gp-select"
+        [ngModel]="condition()"
+        (ngModelChange)="onFilterSelect('condition', $event)"
+      >
+        @for (option of conditionOptions; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </div>
+    <button type="button" class="gp-button gp-button--secondary" (click)="resetFilters()">
+      Сбросить
+    </button>
+  </div>
+
+  <div class="gp-inventory__search">
+    <gp-search-input
+      [value]="store.query().search ?? ''"
+      placeholder="Поиск по названию типа"
+      (searchChange)="onSearch($event)"
+    />
+  </div>
+
+  @if (store.error(); as problem) {
+    <gp-error-panel [problem]="problem" (retry)="retry()" />
+  } @else if (!store.loading() && store.items().length === 0) {
+    <div class="gp-panel">
+      <gp-empty-state
+        icon="pi-box"
+        [title]="ru.empty.noInventory"
+        actionLabel="Сбросить фильтры"
+        (action)="resetFilters()"
+      />
+    </div>
+  } @else {
+    <gp-data-table
+      [value]="store.items()"
+      [loading]="store.loading()"
+      [totalRecords]="store.total()"
+      [rows]="store.query().size"
+      [first]="first()"
+      (pageChange)="onPageChange($event)"
+      (sortChange)="onSort($event)"
+      (rowClick)="onRowClick($event)"
+      emptyMessage="Инвентарь не найден"
+    >
+      <ng-template pTemplate="header">
+        <tr>
+          <th scope="col" pSortableColumn="id">
+            <span class="gp-sort">Номер</span>
+            <p-sortIcon field="id" />
+          </th>
+          <th scope="col">Инвентарь</th>
+          <th scope="col" pSortableColumn="size">
+            <span class="gp-sort">Размер</span>
+            <p-sortIcon field="size" />
+          </th>
+          <th scope="col" pSortableColumn="state">
+            <span class="gp-sort">Статус</span>
+            <p-sortIcon field="state" />
+          </th>
+          <th scope="col" pSortableColumn="condition">
+            <span class="gp-sort">Состояние</span>
+            <p-sortIcon field="condition" />
+          </th>
+          <th scope="col" pSortableColumn="wearPercent">
+            <span class="gp-sort">Износ</span>
+            <p-sortIcon field="wearPercent" />
+          </th>
+          <th scope="col">Точка</th>
+          <th scope="col" class="gp-inventory__number">Тариф</th>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="body" let-row>
+        <tr tabindex="0" (keydown.enter)="onRowClick(row)">
+          <td>{{ row.id }}</td>
+          <td>{{ row.typeName }}</td>
+          <td>{{ row.size }}</td>
+          <td><gp-status-badge [value]="row.state" group="inventoryState" /></td>
+          <td><gp-status-badge [value]="row.condition" group="inventoryCondition" /></td>
+          <td>{{ row.wearPercent }} %</td>
+          <td>{{ row.spotAddress ?? '—' }}</td>
+          <td class="gp-inventory__number">{{ row.price | money }}</td>
+        </tr>
+      </ng-template>
+    </gp-data-table>
+  }
+
+  @if (purchaseOpen()) {
+    <gp-purchase-dialog
+      [types]="types()"
+      [spots]="spots()"
+      (purchased)="onPurchased()"
+      (closed)="purchaseOpen.set(false)"
+    />
+  }
+</section>

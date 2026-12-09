@@ -1,0 +1,51 @@
+<gp-dialog-shell header="Добавить предметы в посылку" [visible]="true" (visibleChange)="close()" width="560px">
+  <div class="gp-add-items">
+    <input
+      class="gp-input"
+      type="search"
+      placeholder="Поиск по типу, размеру или номеру"
+      [ngModel]="searchTerm()"
+      (ngModelChange)="searchTerm.set($event)"
+    />
+
+    @if (filteredCandidates().length === 0) {
+      <p class="gp-add-items__empty">Нет доступных предметов на точке-отправителе</p>
+    } @else {
+      <ul class="gp-add-items__list">
+        @for (item of filteredCandidates(); track item.id) {
+          <li class="gp-add-items__row">
+            <label>
+              <input
+                type="checkbox"
+                [checked]="isChecked(item.id)"
+                (change)="toggle(item.id, $any($event.target).checked)"
+              />
+              <span>
+                №{{ item.id }}. {{ item.typeName }} ({{ item.size }}),
+                износ {{ item.wearPercent }} %
+              </span>
+            </label>
+          </li>
+        }
+      </ul>
+    }
+
+    @if (errorMessage(); as message) {
+      <p class="gp-add-items__error" role="alert">{{ message }}</p>
+    }
+  </div>
+
+  <div gpDialogFooter class="gp-actions">
+    <button type="button" class="gp-button gp-button--secondary" (click)="close()">
+      {{ ru.common.cancel }}
+    </button>
+    <button
+      type="button"
+      class="gp-button gp-button--primary"
+      [disabled]="submitting() || selected().size === 0"
+      (click)="submit()"
+    >
+      {{ ru.actions.addItems }}
+    </button>
+  </div>
+</gp-dialog-shell>

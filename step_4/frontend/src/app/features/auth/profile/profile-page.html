@@ -1,0 +1,57 @@
+<section class="gp-page gp-profile">
+  <gp-page-header title="Профиль" subtitle="Данные учетной записи доступны только для просмотра." />
+
+  @if (networkProblem(); as problem) {
+    <gp-error-panel [problem]="problem" (retry)="load()" />
+  }
+
+  @if (loading()) {
+    <gp-loading-skeleton variant="text" [rows]="5" />
+  } @else if (user(); as user) {
+    <div class="gp-panel gp-profile__card">
+      <dl class="gp-profile__list">
+        <div class="gp-profile__row">
+          <dt class="gp-profile__label">Имя</dt>
+          <dd class="gp-profile__value">{{ user.name }}</dd>
+        </div>
+        <div class="gp-profile__row">
+          <dt class="gp-profile__label">Email</dt>
+          <dd class="gp-profile__value">
+            <a [href]="'mailto:' + user.email">{{ user.email }}</a>
+          </dd>
+        </div>
+        <div class="gp-profile__row">
+          <dt class="gp-profile__label">Тип пользователя</dt>
+          <dd class="gp-profile__value">{{ user.type | enumLabel: 'userType' }}</dd>
+        </div>
+        <div class="gp-profile__row">
+          <dt class="gp-profile__label">Роль</dt>
+          <dd class="gp-profile__value">{{ user.role | enumLabel: 'role' }}</dd>
+        </div>
+        @if (user.position) {
+          <div class="gp-profile__row">
+            <dt class="gp-profile__label">Должность</dt>
+            <dd class="gp-profile__value">{{ user.position | enumLabel: 'employeePosition' }}</dd>
+          </div>
+        }
+        @if (user.spotAddress) {
+          <div class="gp-profile__row">
+            <dt class="gp-profile__label">Точка проката</dt>
+            <dd class="gp-profile__value">{{ user.spotAddress }}</dd>
+          </div>
+        }
+      </dl>
+
+      <div class="gp-actions gp-profile__actions">
+        <button
+          type="button"
+          class="gp-button gp-button--secondary"
+          [disabled]="loggingOut()"
+          (click)="logout()"
+        >
+          {{ ru.actions.logout }}
+        </button>
+      </div>
+    </div>
+  }
+</section>

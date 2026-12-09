@@ -1,0 +1,20 @@
+<p-dialog
+  [visible]="visible()"
+  (visibleChange)="visibleChange.emit($event)"
+  [header]="header()"
+  [style]="dialogStyle()"
+  [styleClass]="'gp-dialog'"
+  [breakpoints]="{ '599px': '100vw' }"
+  [position]="dialogPosition()"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [dismissableMask]="true"
+>
+  <ng-content />
+  @if (showFooter()) {
+    <div class="gp-dialog-shell__footer">
+      <ng-content select="[gpDialogFooter]" />
+    </div>
+  }
+</p-dialog>

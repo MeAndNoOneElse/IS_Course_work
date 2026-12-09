@@ -1,0 +1,24 @@
+.gp-transfers {
+  &__filters {
+    display: flex;
+    align-items: flex-end;
+    gap: 16px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+
+  &__filter {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  &__number {
+    text-align: right;
+  }
+}
+
+.gp-field--inline {
+  font-size: var(--gp-font-sm);
+  color: var(--gp-text-secondary);
+}

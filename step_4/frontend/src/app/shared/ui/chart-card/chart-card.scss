@@ -1,0 +1,39 @@
+.gp-chart-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px;
+  border: 1px solid var(--gp-border);
+  background: var(--gp-white);
+}
+
+.gp-chart-card__title {
+  margin: 0;
+  font-size: var(--gp-font-md);
+  font-weight: 600;
+  color: var(--gp-text);
+}
+
+.gp-chart-card__chart {
+  position: relative;
+  min-height: 220px;
+}
+
+.gp-chart-card__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--gp-font-xs);
+}
+
+.gp-chart-card__table th,
+.gp-chart-card__table td {
+  padding: 6px 8px;
+  border: 1px solid var(--gp-border);
+  text-align: left;
+}
+
+.gp-chart-card__table th {
+  background: var(--gp-blue-50);
+  color: var(--gp-blue-900);
+  font-weight: 600;
+}

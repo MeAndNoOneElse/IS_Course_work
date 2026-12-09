@@ -1,0 +1,114 @@
+<section class="gp-page gp-staff-booking-detail">
+  <gp-page-header
+    title="Карточка брони"
+    [breadcrumbs]="[
+      { label: 'Обслуживание', routerLink: '/app' },
+      { label: 'Брони', routerLink: '/app/bookings' },
+      { label: 'Карточка брони' },
+    ]"
+  />
+
+  @if (loading()) {
+    <gp-loading-skeleton variant="text" [rows]="6" />
+  } @else if (error(); as problem) {
+    <gp-error-panel [problem]="problem" (retry)="retry()" (back)="backToList()" backLabel="К списку броней" />
+  } @else if (item(); as booking) {
+    <div class="gp-panel gp-staff-booking-detail__card">
+      <div class="gp-staff-booking-detail__head">
+        <h2 class="gp-staff-booking-detail__title">Бронь №{{ booking.id }}</h2>
+        <gp-status-badge [value]="booking.status" group="bookingStatus" />
+      </div>
+
+      <dl class="gp-staff-booking-detail__list">
+        <div class="gp-staff-booking-detail__row">
+          <dt>Клиент</dt>
+          <dd>{{ booking.clientName ?? '—' }}</dd>
+        </div>
+        <div class="gp-staff-booking-detail__row">
+          <dt>Инвентарь</dt>
+          <dd>№{{ booking.inventoryId }}, {{ booking.typeName ?? '—' }} ({{ booking.size ?? '—' }})</dd>
+        </div>
+        <div class="gp-staff-booking-detail__row">
+          <dt>Точка проката</dt>
+          <dd>{{ booking.spotAddress ?? '—' }}</dd>
+        </div>
+        <div class="gp-staff-booking-detail__row">
+          <dt>Начало</dt>
+          <dd>{{ booking.start | ruDate: 'datetime' }}</dd>
+        </div>
+        <div class="gp-staff-booking-detail__row">
+          <dt>Окончание</dt>
+          <dd>{{ booking.end | ruDate: 'datetime' }}</dd>
+        </div>
+        <div class="gp-staff-booking-detail__row">
+          <dt>Стоимость</dt>
+          <dd>{{ booking.price | money }}</dd>
+        </div>
+      </dl>
+
+      @if (notFinished()) {
+        <div class="gp-staff-booking-detail__actions gp-actions">
+          @if (canIssue()) {
+            <button
+              type="button"
+              class="gp-button gp-button--primary"
+              (click)="issueDialogOpen.set(true)"
+            >
+              {{ ru.actions.issue }}
+            </button>
+          }
+          <button
+            type="button"
+            class="gp-button gp-button--danger"
+            [disabled]="cancelling()"
+            (click)="onCancel()"
+          >
+            Отменить
+          </button>
+        </div>
+
+        @if (spotMissing()) {
+          <p class="gp-staff-booking-detail__explanation">
+            Точка брони не определена — выдача недоступна
+          </p>
+        }
+      }
+    </div>
+  }
+
+  @if (issueDialogOpen() && item(); as booking) {
+    <gp-issue-rent-dialog
+      [booking]="booking"
+      [userSpotId]="userSpotId()"
+      (issued)="onIssueIssued($event.id)"
+      (closed)="issueDialogOpen.set(false)"
+    />
+  }
+
+  @if (cancelDialogOpen() && item(); as booking) {
+    <div class="gp-panel gp-booking-detail__cancel-dialog">
+      <h3>Отмена брони №{{ booking.id }}</h3>
+      <p>Укажите сообщение клиенту (необязательно):</p>
+      <textarea
+        class="gp-input"
+        rows="3"
+        [ngModel]="cancelMessage()"
+        (ngModelChange)="cancelMessage.set($event)"
+        placeholder="Например: не приеду, техника нет в наличии."
+      ></textarea>
+      <div class="gp-actions">
+        <button type="button" class="gp-button gp-button--secondary" (click)="cancelDialogOpen.set(false)">
+          Отмена
+        </button>
+        <button
+          type="button"
+          class="gp-button gp-button--danger"
+          [disabled]="cancelling()"
+          (click)="cancelConfirmed()"
+        >
+          Отменить бронь
+        </button>
+      </div>
+    </div>
+  }
+</section>

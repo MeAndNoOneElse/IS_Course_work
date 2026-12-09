@@ -1,0 +1,75 @@
+<gp-dialog-shell
+  header="Бронирование"
+  [visible]="visible()"
+  (visibleChange)="visibleChange.emit($event)"
+>
+  <form class="gp-booking-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <p class="gp-booking-form__hint">
+      {{ typeName() ? typeName() : 'Предмет #' + inventoryId() }}
+    </p>
+    <p class="gp-booking-form__question">
+      Забронировать {{ typeName() ?? ('предмет #' + inventoryId()) }} на
+      {{ startLabel() }} — {{ endLabel() }}?
+    </p>
+
+    <div class="gp-field">
+      <label class="gp-field__label" for="booking-start">Начало</label>
+      <input
+        id="booking-start"
+        class="gp-field__control"
+        type="datetime-local"
+        formControlName="start"
+        step="60"
+        [attr.aria-invalid]="showStartInPast || showRequired ? 'true' : null"
+      />
+    </div>
+
+    <div class="gp-field">
+      <label class="gp-field__label" for="booking-end">Окончание</label>
+      <input
+        id="booking-end"
+        class="gp-field__control"
+        type="datetime-local"
+        formControlName="end"
+        step="60"
+        [attr.aria-invalid]="showEndAfterStart || showRequired ? 'true' : null"
+      />
+    </div>
+
+    @if (showRequired) {
+      <p class="gp-booking-form__error" role="alert">{{ requiredMessage }}</p>
+    }
+    @if (showEndAfterStart) {
+      <p class="gp-booking-form__error" role="alert">{{ endAfterStartMessage }}</p>
+    }
+    @if (showStartInPast) {
+      <p class="gp-booking-form__error" role="alert">{{ startInPastMessage }}</p>
+    }
+
+    @if (errorMessage(); as message) {
+      <p class="gp-booking-form__error" role="alert">{{ message }}</p>
+    }
+    @if (errorDetail(); as detail) {
+      <p class="gp-booking-form__detail">{{ detail }}</p>
+    }
+    @if (errorFields().length > 0) {
+      <ul class="gp-booking-form__fields">
+        @for (fieldError of errorFields(); track fieldError) {
+          <li>{{ fieldError }}</li>
+        }
+      </ul>
+    }
+
+    <div gpDialogFooter class="gp-booking-form__actions">
+      <button type="button" class="gp-button gp-button--secondary" (click)="close()">
+        Отмена
+      </button>
+      <button type="submit" class="gp-button gp-button--primary" [disabled]="submitting()">
+        @if (submitting()) {
+          <i class="pi pi-spinner pi-spin" aria-hidden="true"></i>
+        }
+        <span>Забронировать</span>
+      </button>
+    </div>
+  </form>
+</gp-dialog-shell>

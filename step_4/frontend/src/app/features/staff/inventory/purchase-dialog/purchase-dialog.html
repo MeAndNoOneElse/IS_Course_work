@@ -1,0 +1,89 @@
+<gp-dialog-shell header="Закупка инвентаря" [visible]="true" (visibleChange)="close()" width="720px">
+  <form class="gp-purchase" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div class="gp-purchase__rows" formArrayName="items">
+      @for (row of items.controls; track row; let index = $index) {
+        <div class="gp-purchase__row" [class.gp-purchase__row--error]="rowError(index)">
+          <div [formGroupName]="index">
+            <div class="gp-purchase__row-grid">
+              <div class="gp-field">
+                <label class="gp-field__label" [attr.for]="'purchase-type-' + index">Тип *</label>
+                <select id="purchase-type-{{ index }}" class="gp-select" formControlName="typeId">
+                  @for (type of types(); track type.id) {
+                    <option [ngValue]="type.id">{{ type.name }}</option>
+                  }
+                </select>
+              </div>
+              <div class="gp-field">
+                <label class="gp-field__label" [attr.for]="'purchase-size-' + index">Размер *</label>
+                <input id="purchase-size-{{ index }}" class="gp-input" type="number" min="1" formControlName="size" />
+              </div>
+              <div class="gp-field">
+                <label class="gp-field__label" [attr.for]="'purchase-wear-' + index">Износ, % *</label>
+                <input id="purchase-wear-{{ index }}" class="gp-input" type="number" min="0" max="100" formControlName="bookingPercent" />
+              </div>
+              <div class="gp-field">
+                <label class="gp-field__label" [attr.for]="'purchase-cost-' + index">Цена закупки, ₽ *</label>
+                <input id="purchase-cost-{{ index }}" class="gp-input" type="number" min="0" formControlName="purchasePrice" />
+              </div>
+              <div class="gp-field">
+                <label class="gp-field__label" [attr.for]="'purchase-source-' + index">Поставщик *</label>
+                <input id="purchase-source-{{ index }}" class="gp-input" type="text" formControlName="source" maxlength="255" />
+              </div>
+              <div class="gp-field">
+                <label class="gp-field__label" [attr.for]="'purchase-spot-' + index">Точка тарифа</label>
+                <select id="purchase-spot-{{ index }}" class="gp-select" formControlName="spotId">
+                  <option [ngValue]="null">Без тарифа</option>
+                  @for (spot of spots(); track spot.id) {
+                    <option [ngValue]="spot.id">{{ spot.address }}</option>
+                  }
+                </select>
+              </div>
+              <div class="gp-field">
+                <label class="gp-field__label" [attr.for]="'purchase-rental-' + index">Тариф, ₽</label>
+                <input id="purchase-rental-{{ index }}" class="gp-input" type="number" min="0" formControlName="rentalPrice" />
+              </div>
+              <div class="gp-field">
+                <label class="gp-field__label" [attr.for]="'purchase-quantity-' + index">Количество *</label>
+                <input id="purchase-quantity-{{ index }}" class="gp-input" type="number" min="1" formControlName="quantity" />
+              </div>
+            </div>
+            @if (rowError(index); as error) {
+              <p class="gp-purchase__row-error" role="alert">{{ error.message }}</p>
+            }
+          </div>
+          @if (items.length > 1) {
+            <button
+              type="button"
+              class="gp-button gp-button--secondary gp-purchase__remove"
+              (click)="removeRow(index)"
+            >
+              Удалить строку
+            </button>
+          }
+        </div>
+      }
+    </div>
+
+    <button type="button" class="gp-button gp-button--secondary" (click)="addRow()">
+      Добавить строку
+    </button>
+
+    @if (generalError(); as message) {
+      <p class="gp-purchase__error" role="alert">{{ message }}</p>
+    }
+  </form>
+
+  <div gpDialogFooter class="gp-actions">
+    <button type="button" class="gp-button gp-button--secondary" (click)="close()">
+      {{ ru.common.cancel }}
+    </button>
+    <button
+      type="button"
+      class="gp-button gp-button--primary"
+      [disabled]="submitting()"
+      (click)="submit()"
+    >
+      Закупить
+    </button>
+  </div>
+</gp-dialog-shell>

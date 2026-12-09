@@ -1,0 +1,47 @@
+<div class="gp-recommendation">
+  <p class="gp-recommendation__action">
+    Рекомендация:
+    <strong>{{
+      recommendation().recommendedAction === 'REPAIR'
+        ? actionLabels['REPAIR']
+        : recommendation().recommendedAction === 'WRITE_OFF'
+          ? actionLabels['WRITE_OFF']
+          : actionLabels['DEFER']
+    }}</strong>
+  </p>
+
+  @if (recommendation().reasons.length > 0) {
+    <ul class="gp-recommendation__reasons">
+      @for (reason of recommendation().reasons; track reason) {
+        <li>{{ reason }}</li>
+      }
+    </ul>
+  }
+
+  <dl class="gp-recommendation__list">
+    <div class="gp-recommendation__row">
+      <dt>Стоимость ремонта</dt>
+      <dd>{{ recommendation().repairCost === null ? '—' : recommendation().repairCost! | money }}</dd>
+    </div>
+    <div class="gp-recommendation__row">
+      <dt>Цена нового предмета</dt>
+      <dd>{{ recommendation().newItemPrice === null ? '—' : recommendation().newItemPrice! | money }}</dd>
+    </div>
+    <div class="gp-recommendation__row">
+      <dt>Остаток срока</dt>
+      <dd>{{ recommendation().remainingDurabilityDays === null ? '—' : recommendation().remainingDurabilityDays! + ' дн.' }}</dd>
+    </div>
+  </dl>
+
+  <div class="gp-recommendation__actions gp-actions">
+    <button type="button" class="gp-button gp-button--secondary" (click)="repair.emit()">
+      Оформить ремонт
+    </button>
+    <button type="button" class="gp-button gp-button--secondary" (click)="writeOff.emit()">
+      Списать
+    </button>
+    <button type="button" class="gp-button gp-button--secondary" (click)="purchase.emit()">
+      Закупить
+    </button>
+  </div>
+</div>

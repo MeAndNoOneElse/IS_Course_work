@@ -1,0 +1,98 @@
+<section class="gp-page gp-types">
+  <gp-page-header title="Типы инвентаря" subtitle="Справочник типов и сроков эксплуатации (FR-UI-ADM-07).">
+    <button type="button" class="gp-button gp-button--primary" (click)="creating.set(true)">
+      Добавить тип
+    </button>
+  </gp-page-header>
+
+  @if (error(); as problem) {
+    <gp-error-panel [problem]="problem" (retry)="load()" />
+  } @else if (loading()) {
+    <gp-loading-skeleton [rows]="4" />
+  } @else if (items().length === 0) {
+    <div class="gp-panel">
+      <gp-empty-state icon="pi-tags" [title]="ru.empty.noTypes" />
+    </div>
+  } @else {
+    <div class="gp-panel gp-types__panel">
+      <table class="gp-types__table">
+        <thead>
+          <tr>
+            <th scope="col">ID</th>
+            <th scope="col">Название</th>
+            <th scope="col">Срок эксплуатации</th>
+            <th scope="col">Действия</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (type of items(); track type.id) {
+            <tr>
+              <td>{{ type.id }}</td>
+              <td>{{ type.name }}</td>
+              <td>{{ durabilityLabel(type) }}</td>
+              <td class="gp-types__actions">
+                <button type="button" class="gp-button gp-button--secondary" (click)="editing.set(type)">
+                  {{ ru.actions.edit }}
+                </button>
+                <button
+                  type="button"
+                  class="gp-button gp-button--danger"
+                  [disabled]="busy()"
+                  (click)="onDelete(type)"
+                >
+                  {{ ru.actions.delete }}
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  @if (creating()) {
+    <gp-dialog-shell header="Новый тип инвентаря" [visible]="true" width="460px" (visibleChange)="creating.set(false)">
+      <form #createForm="ngForm" class="gp-types__form" novalidate>
+        <div class="gp-field">
+          <label class="gp-field__label" for="type-create-name">Название *</label>
+          <input id="type-create-name" class="gp-input" name="name" [ngModel]="''" required maxlength="50" />
+        </div>
+        <div class="gp-field">
+          <label class="gp-field__label" for="type-create-durability">Срок эксплуатации, дней (необязательно)</label>
+          <input id="type-create-durability" class="gp-input" type="number" min="0" name="durabilityDays" [ngModel]="null" />
+        </div>
+      </form>
+      <div gpDialogFooter class="gp-actions">
+        <button type="button" class="gp-button gp-button--secondary" (click)="creating.set(false)">
+          {{ ru.common.cancel }}
+        </button>
+        <button type="button" class="gp-button gp-button--primary" (click)="submitCreate(createForm)">
+          Создать
+        </button>
+      </div>
+    </gp-dialog-shell>
+  }
+
+  @if (editing(); as type) {
+    <gp-dialog-shell header="Изменить тип" [visible]="true" width="460px" (visibleChange)="editing.set(null)">
+      <form #editForm="ngForm" class="gp-types__form" novalidate>
+        <div class="gp-field">
+          <label class="gp-field__label" for="type-edit-name">Название *</label>
+          <input id="type-edit-name" class="gp-input" name="name" [ngModel]="type.name" required maxlength="50" />
+        </div>
+        <div class="gp-field">
+          <label class="gp-field__label" for="type-edit-durability">Срок эксплуатации, дней</label>
+          <input id="type-edit-durability" class="gp-input" type="number" min="0" name="durabilityDays" [ngModel]="type.durabilityDays" />
+        </div>
+      </form>
+      <div gpDialogFooter class="gp-actions">
+        <button type="button" class="gp-button gp-button--secondary" (click)="editing.set(null)">
+          {{ ru.common.cancel }}
+        </button>
+        <button type="button" class="gp-button gp-button--primary" (click)="submitEdit(editForm, type)">
+          {{ ru.common.save }}
+        </button>
+      </div>
+    </gp-dialog-shell>
+  }
+</section>

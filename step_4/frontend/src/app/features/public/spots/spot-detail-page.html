@@ -1,0 +1,89 @@
+@if (isNotFound()) {
+  <section class="gp-page gp-spot-detail">
+    <gp-empty-state
+      icon="pi-map-marker"
+      title="Точка не найдена"
+      description="Возможно, точка была удалена или адрес указан неверно."
+      actionLabel="К списку точек"
+      (action)="goList()"
+    />
+  </section>
+} @else if (spotError(); as problem) {
+  <section class="gp-page gp-spot-detail">
+    <gp-error-panel [problem]="problem" (retry)="retry()" backLabel="К списку точек" (back)="goList()" />
+  </section>
+} @else {
+  <section class="gp-page gp-spot-detail">
+    <gp-page-header
+      [title]="spot()?.address ?? 'Точка проката'"
+      subtitle="Остатки точки и подбор инвентаря по размерам."
+    />
+
+    @if (spotLoading() && !spot()) {
+      <gp-loading-skeleton variant="text" [rows]="2" />
+    }
+
+    <section class="gp-panel gp-spot-detail__block">
+      <div class="gp-spot-detail__head">
+        <h2 class="gp-spot-detail__title">Остатки на точке</h2>
+        <button type="button" class="gp-button gp-button--primary" (click)="goSearch()">
+          Найти на этой точке
+        </button>
+      </div>
+
+      <gp-data-table
+        [value]="catalog.stockSummary()"
+        [loading]="catalog.loadingStock()"
+        [totalRecords]="catalog.stockSummary().length"
+        [lazy]="false"
+        emptyMessage="На точке нет доступного инвентаря"
+      >
+        <ng-template pTemplate="header">
+          <tr>
+            <th scope="col">Тип</th>
+            <th scope="col">Размер</th>
+            <th scope="col" class="gp-spot-detail__number">Доступно</th>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="body" let-row>
+          <tr>
+            <td>{{ row.typeName }}</td>
+            <td>{{ row.size }}</td>
+            <td class="gp-spot-detail__number">{{ row.availableCount }}</td>
+          </tr>
+        </ng-template>
+      </gp-data-table>
+
+      <p class="gp-spot-detail__note">
+        Доступно сейчас, без учёта броней на будущие даты
+      </p>
+    </section>
+
+    <section class="gp-panel gp-spot-detail__block">
+      <h2 class="gp-spot-detail__title">Подсказка по размерам</h2>
+      <p class="gp-spot-detail__hint">
+        Выберите тип инвентаря, чтобы увидеть доступные размеры на этой точке.
+      </p>
+
+      <form [formGroup]="hintForm">
+        <div class="gp-field">
+          <label class="gp-field__label" for="spot-type">Тип инвентаря</label>
+          <select id="spot-type" class="gp-select" formControlName="typeId">
+            <option [ngValue]="null">Выберите тип</option>
+            @for (type of catalog.types(); track type.id) {
+              <option [ngValue]="type.id">{{ type.name }}</option>
+            }
+          </select>
+        </div>
+      </form>
+
+      @if (sizing()) {
+        <gp-loading-skeleton variant="text" [rows]="1" />
+      } @else if (hintForm.controls.typeId.value !== null && sizes().length === 0) {
+        <p class="gp-spot-detail__sizes">На точке нет размеров для этого типа</p>
+      } @else if (sizes().length > 0) {
+        <p class="gp-spot-detail__sizes">Доступные размеры: {{ sizes().join(', ') }}</p>
+      }
+    </section>
+  </section>
+}

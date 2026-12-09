@@ -1,0 +1,53 @@
+<gp-dialog-shell header="Списание инвентаря" [visible]="true" (visibleChange)="close()">
+  <form class="gp-write-off" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <p class="gp-write-off__subject">
+      Предмет №{{ inventory().id }}, {{ inventory().typeName }} ({{ inventory().size }}).
+      Списание снимет предмет с остатков и удалит будущие брони. Действие необратимо.
+    </p>
+
+    <div class="gp-field">
+      <label class="gp-field__label" for="write-off-reason">Причина *</label>
+      <select id="write-off-reason" class="gp-select" formControlName="reason">
+        <option [ngValue]="null">Выберите причину</option>
+        @for (option of reasonOptions; track option.value) {
+          <option [ngValue]="option.value">{{ option.label }}</option>
+        }
+      </select>
+      @if (form.controls.reason.invalid && form.controls.reason.touched) {
+        <p class="gp-field__error" role="alert">Выберите причину</p>
+      }
+    </div>
+
+    <div class="gp-field">
+      <label class="gp-field__label" for="write-off-days">Дней эксплуатации (необязательно)</label>
+      <input
+        id="write-off-days"
+        class="gp-input"
+        type="number"
+        min="0"
+        formControlName="exploitationDays"
+      />
+    </div>
+
+    @if (errorMessage(); as message) {
+      <p class="gp-write-off__error" role="alert">{{ message }}</p>
+    }
+    @if (errorDetail(); as detail) {
+      <p class="gp-write-off__error-detail">{{ detail }}</p>
+    }
+  </form>
+
+  <div gpDialogFooter class="gp-actions">
+    <button type="button" class="gp-button gp-button--secondary" (click)="close()">
+      {{ ru.common.cancel }}
+    </button>
+    <button
+      type="button"
+      class="gp-button gp-button--danger"
+      [disabled]="submitting()"
+      (click)="submit()"
+    >
+      Списать
+    </button>
+  </div>
+</gp-dialog-shell>

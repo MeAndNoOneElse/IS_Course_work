@@ -1,0 +1,11 @@
+.gp-transfer-create {
+  &__panel {
+    max-width: 860px;
+
+    p {
+      margin: 12px 0 0;
+      color: var(--gp-text-secondary);
+      font-size: var(--gp-font-xs);
+    }
+  }
+}

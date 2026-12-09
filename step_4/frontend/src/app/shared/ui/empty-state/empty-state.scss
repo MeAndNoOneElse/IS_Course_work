@@ -1,0 +1,28 @@
+.gp-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 32px 16px;
+  text-align: center;
+}
+
+.gp-empty-state__icon {
+  font-size: 32px;
+  color: var(--gp-text-muted);
+}
+
+.gp-empty-state__title {
+  margin: 0;
+  font-size: var(--gp-font-md);
+  font-weight: 600;
+  color: var(--gp-text);
+}
+
+.gp-empty-state__description {
+  margin: 0;
+  max-width: 420px;
+  font-size: var(--gp-font-sm);
+  color: var(--gp-text-secondary);
+}

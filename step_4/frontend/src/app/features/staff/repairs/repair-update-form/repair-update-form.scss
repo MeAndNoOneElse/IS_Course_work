@@ -1,0 +1,26 @@
+.gp-repair-update {
+  &__grid {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    align-items: flex-end;
+  }
+
+  &__note {
+    margin: 4px 0 0;
+    color: var(--gp-warning);
+    font-size: var(--gp-font-xs);
+  }
+
+  &__error {
+    margin: 12px 0 0;
+    padding: 10px 12px;
+    background: var(--gp-danger-bg);
+    color: var(--gp-danger);
+    font-size: var(--gp-font-sm);
+  }
+
+  &__actions {
+    margin-top: 16px;
+  }
+}

@@ -1,0 +1,56 @@
+server:
+  port: ${PORT:28190}
+  servlet:
+    context-path: /api
+
+spring:
+  application:
+    name: winter-rental-system
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      connection-init-sql: "SET search_path TO ${DB_SCHEMA:public}"
+      maximum-pool-size: 10
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+      default_schema: ${DB_SCHEMA:public}
+    properties:
+      hibernate:
+        default_batch_fetch_size: 32
+        format_sql: false
+  jackson:
+    default-property-inclusion: always
+    datatype:
+      datetime:
+        write-dates-as-timestamps: false
+    deserialization:
+      fail-on-unknown-properties: false
+  mvc:
+    problemdetails:
+      enabled: false
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:}
+    access-ttl-seconds: 900
+    refresh-ttl-days: 7
+    issuer: winter-rental
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}
+  booking:
+    expire-fixed-delay-ms: ${BOOKING_EXPIRE_FIXED_DELAY_MS:600000}
+    expire-initial-delay-ms: ${BOOKING_EXPIRE_INITIAL_DELAY_MS:600000}
+  health:
+    version: ${APP_VERSION:0.0.1-SNAPSHOT}

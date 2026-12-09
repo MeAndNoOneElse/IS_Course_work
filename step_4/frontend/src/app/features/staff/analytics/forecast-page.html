@@ -1,0 +1,88 @@
+<section class="gp-page gp-forecast">
+  <gp-page-header title="Прогноз спроса" subtitle="Ожидаемое количество аренд по типам и точкам." />
+
+  <div class="gp-forecast__filters gp-panel">
+    <div class="gp-forecast__filter">
+      <label class="gp-field--inline" for="forecast-from">Дата с</label>
+      <input id="forecast-from" class="gp-input" type="date" [ngModel]="from()" (ngModelChange)="from.set($event)" />
+    </div>
+    <div class="gp-forecast__filter">
+      <label class="gp-field--inline" for="forecast-to">Дата по</label>
+      <input id="forecast-to" class="gp-input" type="date" [ngModel]="to()" (ngModelChange)="to.set($event)" />
+    </div>
+    <div class="gp-forecast__filter">
+      <label class="gp-field--inline" for="forecast-spot">Точка</label>
+      <select id="forecast-spot" class="gp-select" [ngModel]="spotId()" (ngModelChange)="spotId.set($event)">
+        <option [ngValue]="null">Все точки</option>
+        @for (spot of spots(); track spot.id) {
+          <option [ngValue]="spot.id">{{ spot.address }}</option>
+        }
+      </select>
+    </div>
+    <div class="gp-forecast__filter">
+      <label class="gp-field--inline" for="forecast-type">Тип инвентаря</label>
+      <select id="forecast-type" class="gp-select" [ngModel]="typeId() ?? null" (ngModelChange)="typeId.set($event)">
+        <option [ngValue]="null">Все типы</option>
+        @for (type of types(); track type.id) {
+          <option [ngValue]="type.id">{{ type.name }}</option>
+        }
+      </select>
+    </div>
+    <div class="gp-forecast__filter">
+      <label class="gp-field--inline" for="forecast-size">Размер</label>
+      <input id="forecast-size" class="gp-input" type="number" min="1" [ngModel]="size()" (ngModelChange)="size.set($event)" />
+    </div>
+    <button
+      type="button"
+      class="gp-button gp-button--primary"
+      [disabled]="store.refreshing()"
+      (click)="refresh()"
+    >
+      {{ ru.actions.refreshForecast }}
+    </button>
+  </div>
+
+  <p class="gp-forecast__note">
+    Прогноз строится по истории аренд. Внешние источники (погода, праздники, конкуренты) не используются.
+  </p>
+
+  @if (store.error(); as problem) {
+    <gp-error-panel [problem]="problem" (retry)="load()" />
+  } @else if (store.loading()) {
+    <gp-loading-skeleton [rows]="5" />
+  } @else if (store.items().length === 0) {
+    <div class="gp-panel">
+      <gp-empty-state icon="pi-chart-line" [title]="ru.empty.noForecast">
+      </gp-empty-state>
+    </div>
+  } @else {
+    <div class="gp-panel gp-forecast__panel">
+      <table class="gp-forecast__table">
+        <thead>
+          <tr>
+            <th scope="col">Дата</th>
+            <th scope="col">Точка</th>
+            <th scope="col">Тип инвентаря</th>
+            <th scope="col">Размер</th>
+            <th scope="col" class="gp-forecast__number">Ожидаемое количество</th>
+            <th scope="col" class="gp-forecast__number">Свободно сейчас</th>
+            <th scope="col">Уровень спроса</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of store.items(); track $index) {
+            <tr>
+              <td>{{ item.forecastDate | ruDate }}</td>
+              <td>#{{ item.spotId }}</td>
+              <td>{{ item.typeName ?? `#${item.typeId}` }}</td>
+              <td>{{ item.size }}</td>
+              <td class="gp-forecast__number">{{ item.amount }}</td>
+              <td class="gp-forecast__number">{{ item.availableNow }}</td>
+              <td><gp-status-badge [value]="item.demandLevel" group="demandLevel" /></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

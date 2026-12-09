@@ -1,0 +1,211 @@
+<section class="gp-page gp-analytics">
+  <gp-page-header title="Аналитика" subtitle="Ключевые показатели сети проката за выбранный период." />
+
+  <div class="gp-analytics__filters gp-panel">
+    <div class="gp-analytics__filter">
+      <label class="gp-field--inline" for="analytics-from">Дата с</label>
+      <input
+        id="analytics-from"
+        class="gp-input"
+        type="date"
+        [ngModel]="from()"
+        (ngModelChange)="from.set($event); onFilterChange()"
+      />
+    </div>
+    <div class="gp-analytics__filter">
+      <label class="gp-field--inline" for="analytics-to">Дата по</label>
+      <input
+        id="analytics-to"
+        class="gp-input"
+        type="date"
+        [ngModel]="to()"
+        (ngModelChange)="to.set($event); onFilterChange()"
+      />
+    </div>
+    @if (session.isManager()) {
+      <div class="gp-analytics__filter">
+        <label class="gp-field--inline" for="analytics-spot">Точка</label>
+        <select
+          id="analytics-spot"
+          class="gp-select"
+          [ngModel]="spotId()"
+          (ngModelChange)="spotId.set($event); onFilterChange()"
+        >
+          <option [ngValue]="null">Все точки</option>
+          @for (spot of spots(); track spot.id) {
+            <option [ngValue]="spot.id">{{ spot.address }}</option>
+          }
+        </select>
+      </div>
+    }
+    <button type="button" class="gp-button gp-button--secondary" (click)="goReports()">
+      Отчёты и экспорт
+    </button>
+    <a class="gp-button gp-button--secondary gp-analytics__nav-link" routerLink="/app/analytics/forecast">
+      Прогноз загрузки
+    </a>
+    <a class="gp-button gp-button--secondary gp-analytics__nav-link" routerLink="/app/analytics/transfers">
+      Потребность в перевозке
+    </a>
+  </div>
+
+  @if (store.rangeError(); as message) {
+    <p class="gp-analytics__range-error" role="alert">{{ message }}</p>
+  }
+
+  <div class="gp-analytics__grid">
+    <div class="gp-panel gp-analytics__block">
+      <h3 class="gp-analytics__block-title">Финансовые показатели</h3>
+      @if (store.errorDashboard(); as problem) {
+        <gp-error-panel [problem]="problem" (retry)="loadAll()" />
+      } @else if (store.loadingDashboard()) {
+        <gp-loading-skeleton [rows]="3" variant="cards" />
+      } @else if (store.dashboard(); as dashboard) {
+        <dl class="gp-analytics__kpi">
+          <div class="gp-analytics__kpi-item">
+            <dt>Доход</dt>
+            <dd class="gp-analytics__kpi-value">{{ dashboard.revenue ?? 0 | money }}</dd>
+          </div>
+          <div class="gp-analytics__kpi-item">
+            <dt>Расходы</dt>
+            <dd class="gp-analytics__kpi-value">{{ dashboard.expenses ?? 0 | money }}</dd>
+          </div>
+          <div class="gp-analytics__kpi-item">
+            <dt>Прибыль</dt>
+            <dd class="gp-analytics__kpi-value">{{ dashboard.profit ?? 0 | money }}</dd>
+          </div>
+          <div class="gp-analytics__kpi-item">
+            <dt>Загрузка инвентаря</dt>
+            <dd class="gp-analytics__kpi-value">{{ dashboard.utilizationPercent ?? 0 }} %</dd>
+          </div>
+        </dl>
+        <dl class="gp-analytics__kpi gp-analytics__kpi--secondary">
+          <div class="gp-analytics__kpi-item">
+            <dt>Аренд выдано</dt>
+            <dd>{{ dashboard.rentsCount ?? 0 }}</dd>
+          </div>
+          <div class="gp-analytics__kpi-item">
+            <dt>Броней создано</dt>
+            <dd>{{ dashboard.bookingsCount ?? 0 }}</dd>
+          </div>
+          <div class="gp-analytics__kpi-item">
+            <dt>Возвратов</dt>
+            <dd>{{ dashboard.returnsCount ?? 0 }}</dd>
+          </div>
+          <div class="gp-analytics__kpi-item">
+            <dt>Повреждений</dt>
+            <dd>{{ dashboard.damagesCount ?? 0 }}</dd>
+          </div>
+          <div class="gp-analytics__kpi-item">
+            <dt>Списаний</dt>
+            <dd>{{ dashboard.writeOffsCount ?? 0 }}</dd>
+          </div>
+          <div class="gp-analytics__kpi-item">
+            <dt>Закупок</dt>
+            <dd>{{ dashboard.purchasesCount ?? 0 }}</dd>
+          </div>
+          <div class="gp-analytics__kpi-item">
+            <dt>Ремонтов</dt>
+            <dd>{{ dashboard.repairsCount ?? 0 }}</dd>
+          </div>
+          <div class="gp-analytics__kpi-item">
+            <dt>Перевозок</dt>
+            <dd>{{ dashboard.transfersCount ?? 0 }}</dd>
+          </div>
+        </dl>
+      } @else {
+        <gp-empty-state [title]="'За период данных нет'" />
+      }
+    </div>
+
+    <div class="gp-panel gp-analytics__block">
+      <h3 class="gp-analytics__block-title">Финансы по категориям</h3>
+      @if (store.errorFinancial(); as problem) {
+        <gp-error-panel [problem]="problem" (retry)="loadAll()" />
+      } @else if (store.loadingFinancial()) {
+        <gp-loading-skeleton [rows]="3" />
+      } @else if (store.financial(); as report) {
+        @if ((report.rows ?? []).length === 0) {
+          <gp-empty-state [title]="'Нет операций за период'" />
+        } @else {
+          <table class="gp-analytics__table">
+            <thead>
+              <tr>
+                <th scope="col">Категория</th>
+                <th scope="col" class="gp-analytics__number">Сумма</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of report.rows; track $index) {
+                <tr>
+                  <td>{{ row.category | categoryLabel }}</td>
+                  <td class="gp-analytics__number">{{ row.amount | money }}</td>
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr>
+                <td>Итого доход</td>
+                <td class="gp-analytics__number">{{ report.income ?? 0 | money }}</td>
+              </tr>
+              <tr>
+                <td>Итого расходы</td>
+                <td class="gp-analytics__number">{{ report.expenses ?? 0 | money }}</td>
+              </tr>
+              <tr>
+                <td>Итого прибыль</td>
+                <td class="gp-analytics__number">{{ report.profit ?? 0 | money }}</td>
+              </tr>
+            </tfoot>
+          </table>
+        }
+      } @else {
+        <gp-empty-state [title]="'Нет операций за период'" />
+      }
+    </div>
+
+    <div class="gp-panel gp-analytics__block">
+      <h3 class="gp-analytics__block-title">Инвентарь</h3>
+      @if (store.errorInventory(); as problem) {
+        <gp-error-panel [problem]="problem" (retry)="loadAll()" />
+      } @else if (store.loadingInventory()) {
+        <gp-loading-skeleton [rows]="3" />
+      } @else if (store.inventory(); as report) {
+        @if ((report.rows ?? []).length === 0) {
+          <gp-empty-state [title]="'Нет данных по инвентарю'" />
+        } @else {
+          <table class="gp-analytics__table">
+            <thead>
+              <tr>
+                <th scope="col">Тип</th>
+                <th scope="col">Размер</th>
+                <th scope="col">Всего</th>
+                <th scope="col">В аренде</th>
+                <th scope="col">Доступно</th>
+                <th scope="col">На ремонте</th>
+                <th scope="col">Списано</th>
+                <th scope="col">Загрузка</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of report.rows; track $index) {
+                <tr>
+                  <td>{{ row.typeName ?? row.typeId }}</td>
+                  <td>{{ row.size }}</td>
+                  <td>{{ row.total ?? 0 }}</td>
+                  <td>{{ row.rented ?? 0 }}</td>
+                  <td>{{ row.available ?? 0 }}</td>
+                  <td>{{ row.needsRepair ?? 0 }}</td>
+                  <td>{{ row.writtenOff ?? 0 }}</td>
+                  <td>{{ row.utilizationPercent ?? 0 }} %</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+      } @else {
+        <gp-empty-state [title]="'Нет данных по инвентарю'" />
+      }
+    </div>
+  </div>
+</section>

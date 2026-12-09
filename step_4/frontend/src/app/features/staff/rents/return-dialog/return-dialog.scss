@@ -1,0 +1,56 @@
+.gp-return-rent {
+  &__summary {
+    margin: 0 0 16px;
+  }
+
+  &__row {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--gp-border);
+
+    dt {
+      color: var(--gp-text-secondary);
+      font-size: var(--gp-font-sm);
+    }
+
+    dd {
+      margin: 0;
+      text-align: right;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  &__check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    font-size: var(--gp-font-sm);
+  }
+
+  &__hint {
+    margin: 8px 0 0;
+    color: var(--gp-text-secondary);
+    font-size: var(--gp-font-xs);
+  }
+
+  &__error {
+    margin: 16px 0 0;
+    padding: 10px 12px;
+    background: var(--gp-danger-bg);
+    color: var(--gp-danger);
+    font-size: var(--gp-font-sm);
+  }
+
+  &__error-detail {
+    margin: 4px 0 0;
+    color: var(--gp-text-secondary);
+    font-size: var(--gp-font-xs);
+  }
+
+  &__actions {
+    margin-top: 8px;
+  }
+}

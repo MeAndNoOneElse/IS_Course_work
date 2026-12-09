@@ -1,0 +1,97 @@
+<section class="gp-page gp-repair-detail">
+  <gp-page-header
+    title="Заявка на ремонт"
+    [breadcrumbs]="[
+      { label: 'Обслуживание', routerLink: '/app' },
+      { label: 'Ремонт', routerLink: '/app/repairs' },
+      { label: 'Заявка' },
+    ]"
+  />
+
+  @if (store.loading()) {
+    <gp-loading-skeleton variant="text" [rows]="5" />
+  } @else if (store.error(); as problem) {
+    <gp-error-panel [problem]="problem" (retry)="retry()" (back)="backToList()" backLabel="К списку заявок" />
+  } @else if (store.item(); as repair) {
+    <div class="gp-panel gp-repair-detail__card">
+      <div class="gp-repair-detail__head">
+        <h2 class="gp-repair-detail__title">Заявка №{{ repair.id }}</h2>
+        <gp-status-badge [value]="repair.status" group="requestStatus" />
+      </div>
+
+      <dl class="gp-repair-detail__list">
+        <div class="gp-repair-detail__row">
+          <dt>Инвентарь</dt>
+          <dd>
+            <a class="gp-link" [routerLink]="['/app/inventory', repair.inventoryId]">
+              №{{ repair.inventoryId }}, {{ repair.typeName ?? '—' }} ({{ repair.size ?? '—' }})
+            </a>
+          </dd>
+        </div>
+        <div class="gp-repair-detail__row">
+          <dt>Описание повреждения</dt>
+          <dd>{{ repair.description ?? '—' }}</dd>
+        </div>
+        <div class="gp-repair-detail__row">
+          <dt>Пункт ремонта</dt>
+          <dd>{{ repair.repairCenterAddress ?? '—' }}</dd>
+        </div>
+        <div class="gp-repair-detail__row">
+          <dt>Оценка стоимости</dt>
+          <dd>{{ repair.price === 0 ? 'Цена не оценена' : (repair.price | money) }}</dd>
+        </div>
+        <div class="gp-repair-detail__row">
+          <dt>Создана</dt>
+          <dd>{{ repair.createdAt | ruDate: 'datetime' }}</dd>
+        </div>
+        <div class="gp-repair-detail__row">
+          <dt>Завершена</dt>
+          <dd>{{ repair.completedAt === null ? '—' : (repair.completedAt | ruDate: 'datetime') }}</dd>
+        </div>
+      </dl>
+
+      @if (repair.status !== 'COMPLETED' && repair.status !== 'CANCELLED') {
+        <h3 class="gp-repair-detail__section-title">Решение</h3>
+        <gp-repair-update-form
+          [repair]="repair"
+          [repairCenters]="repairCenters()"
+          (submitUpdate)="onFormSubmit($event)"
+        />
+
+        <div class="gp-actions gp-repair-detail__actions">
+          <button
+            type="button"
+            class="gp-button gp-button--primary"
+            (click)="completeDialogOpen.set(true)"
+          >
+            {{ ru.actions.completeRepair }}
+          </button>
+          @if (isManager()) {
+            <a
+              class="gp-button gp-button--secondary"
+              [routerLink]="['/app/inventory', repair.inventoryId]"
+            >
+              Списать предмет
+            </a>
+            <a class="gp-button gp-button--secondary" routerLink="/app/inventory">
+              Закупить
+            </a>
+          }
+        </div>
+      }
+
+      <p class="gp-repair-detail__note">
+        Для решения «списать предмет» и «закупить» используются карточки инвентаря и список
+        инвентаря (кнопка «Закупить», только менеджер). Журнала решений API не поддерживает.
+      </p>
+    </div>
+  }
+
+  @if (completeDialogOpen() && store.item(); as repair) {
+    <gp-complete-repair-dialog
+      [repair]="repair"
+      (completed)="completeDialogOpen.set(false)"
+      (closed)="completeDialogOpen.set(false)"
+    />
+  }
+</section>

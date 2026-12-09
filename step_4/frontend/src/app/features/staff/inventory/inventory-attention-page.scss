@@ -1,0 +1,51 @@
+.gp-attention {
+  &__filters {
+    display: flex;
+    align-items: flex-end;
+    gap: 16px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+
+  &__filter {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  &__panel {
+    overflow-x: auto;
+  }
+
+  &__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--gp-font-sm);
+
+    th,
+    td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--gp-border);
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    th {
+      background: var(--gp-blue-50);
+      color: var(--gp-blue-900);
+    }
+
+    tbody tr {
+      cursor: pointer;
+
+      &:hover {
+        background: var(--gp-blue-50);
+      }
+    }
+  }
+}
+
+.gp-field--inline {
+  font-size: var(--gp-font-sm);
+  color: var(--gp-text-secondary);
+}

@@ -1,0 +1,57 @@
+<gp-dialog-shell header="Тариф на точке" [visible]="true" (visibleChange)="close()">
+  <form class="gp-pricing" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <p class="gp-pricing__subject">
+      Предмет №{{ inventory().id }}, {{ inventory().typeName }} ({{ inventory().size }})
+    </p>
+
+    <div class="gp-field">
+      <label class="gp-field__label" for="pricing-spot">Точка проката *</label>
+      <select id="pricing-spot" class="gp-select" formControlName="spotId">
+        <option [ngValue]="null">Выберите точку</option>
+        @for (spot of spots(); track spot.id) {
+          <option [ngValue]="spot.id">{{ spot.address }}</option>
+        }
+      </select>
+      @if (form.controls.spotId.invalid && form.controls.spotId.touched) {
+        <p class="gp-field__error" role="alert">Выберите точку</p>
+      }
+    </div>
+
+    <div class="gp-field">
+      <label class="gp-field__label" for="pricing-price">Суточный тариф, ₽ *</label>
+      <input
+        id="pricing-price"
+        class="gp-input"
+        type="number"
+        min="0"
+        step="0.01"
+        formControlName="price"
+        aria-required="true"
+      />
+      @if (form.controls.price.invalid && form.controls.price.touched) {
+        <p class="gp-field__error" role="alert">Укажите неотрицательную цену</p>
+      }
+    </div>
+
+    @if (errorMessage(); as message) {
+      <p class="gp-pricing__error" role="alert">{{ message }}</p>
+    }
+    @if (errorDetail(); as detail) {
+      <p class="gp-pricing__error-detail">{{ detail }}</p>
+    }
+  </form>
+
+  <div gpDialogFooter class="gp-actions">
+    <button type="button" class="gp-button gp-button--secondary" (click)="close()">
+      {{ ru.common.cancel }}
+    </button>
+    <button
+      type="button"
+      class="gp-button gp-button--primary"
+      [disabled]="submitting()"
+      (click)="submit()"
+    >
+      {{ ru.common.save }}
+    </button>
+  </div>
+</gp-dialog-shell>

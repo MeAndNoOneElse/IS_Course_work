@@ -1,0 +1,113 @@
+<section class="gp-page gp-transfer-detail">
+  <gp-page-header
+    title="Карточка перевозки"
+    [breadcrumbs]="[
+      { label: 'Обслуживание', routerLink: '/app' },
+      { label: 'Перевозки', routerLink: '/app/transfers' },
+      { label: 'Карточка' },
+    ]"
+  />
+
+  @if (store.loading()) {
+    <gp-loading-skeleton variant="text" [rows]="5" />
+  } @else if (store.error(); as problem) {
+    <gp-error-panel [problem]="problem" (retry)="retry()" (back)="backToList()" backLabel="К списку перевозок" />
+  } @else if (store.item(); as transfer) {
+    <div class="gp-panel gp-transfer-detail__card">
+      <div class="gp-transfer-detail__head">
+        <h2 class="gp-transfer-detail__title">Перевозка №{{ transfer.id }}</h2>
+        <gp-status-badge [value]="transfer.status" group="transferStatus" />
+      </div>
+
+      <dl class="gp-transfer-detail__list">
+        <div class="gp-transfer-detail__row">
+          <dt>Точка-отправитель</dt>
+          <dd>{{ transfer.senderAddress ?? '—' }}</dd>
+        </div>
+        <div class="gp-transfer-detail__row">
+          <dt>Точка-получатель</dt>
+          <dd>{{ transfer.recipientAddress ?? '—' }}</dd>
+        </div>
+        <div class="gp-transfer-detail__row">
+          <dt>Стоимость перевозки</dt>
+          <dd>{{ transfer.price | money }}</dd>
+        </div>
+      </dl>
+
+      <div class="gp-actions gp-transfer-detail__actions">
+        @if (canManageItems()) {
+          <button type="button" class="gp-button gp-button--secondary" (click)="openAddItems()">
+            {{ ru.actions.addItems }}
+          </button>
+        }
+        @if (canShip()) {
+          <button type="button" class="gp-button gp-button--primary" (click)="onShip()">
+            {{ ru.actions.ship }}
+          </button>
+        }
+        @if (canDeliver()) {
+          <button type="button" class="gp-button gp-button--primary" (click)="onDeliver()">
+            {{ ru.actions.deliver }}
+          </button>
+        }
+        @if (canCancel()) {
+          <button type="button" class="gp-button gp-button--danger" (click)="onCancel()">
+            Отменить
+          </button>
+        }
+      </div>
+
+      <h3 class="gp-transfer-detail__section-title">Состав посылки</h3>
+      @if (transfer.items.length === 0) {
+        <p class="gp-transfer-detail__empty">{{ ru.empty.noPackage }}</p>
+      } @else {
+        <table class="gp-transfer-detail__table">
+          <thead>
+            <tr>
+              <th scope="col">Номер предмета</th>
+              <th scope="col">Инвентарь</th>
+              <th scope="col">Размер</th>
+              @if (canManageItems()) {
+                <th scope="col">Действие</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of transfer.items; track item.inventoryId) {
+              <tr>
+                <td>{{ item.inventoryId }}</td>
+                <td>{{ item.typeName ?? '—' }}</td>
+                <td>{{ item.size ?? '—' }}</td>
+                @if (canManageItems()) {
+                  <td>
+                    <button
+                      type="button"
+                      class="gp-button gp-button--secondary"
+                      [disabled]="busy()"
+                      (click)="onRemoveItem(item.inventoryId)"
+                    >
+                      Убрать
+                    </button>
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+
+      <p class="gp-transfer-detail__note">
+        Фиксация недостачи и повреждений при приёмке не предусмотрена.
+      </p>
+    </div>
+  }
+
+  @if (addItemsOpen() && store.item(); as transfer) {
+    <gp-add-items-dialog
+      [transfer]="transfer"
+      [candidates]="candidates()"
+      (added)="onItemsAdded()"
+      (closed)="addItemsOpen.set(false)"
+    />
+  }
+</section>
